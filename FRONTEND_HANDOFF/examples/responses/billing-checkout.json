@@ -1,0 +1,21 @@
+{
+  "order": {
+    "id": "abdb04b5-11f4-4791-bf7f-c97249cada2f",
+    "planId": "plus",
+    "interval": "yearly",
+    "amountInr": 499,
+    "currency": "INR",
+    "status": "PENDING",
+    "provider": "sandbox",
+    "createdAt": "2026-11-28T18:04:55.497Z",
+    "periodStart": null,
+    "periodEnd": null
+  },
+  "replayed": false,
+  "provider": "sandbox",
+  "sandbox": {
+    "label": "SANDBOX — simulated payment. No real money moves and no card details are collected.",
+    "completeWith": "POST /api/v1/me/billing/sandbox/orders/abdb04b5-11f4-4791-bf7f-c97249cada2f/complete {\"outcome\":\"success\"|\"failure\"}"
+  },
+  "governmentFeesNote": "This is a FairShare subscription fee. It is separate from, and never includes, any government application fee."
+}

@@ -1,0 +1,538 @@
+{
+  "actionPlan": [
+    {
+      "priority": 1,
+      "key": "doc:bank_account_details",
+      "type": "MISSING_DOCUMENT",
+      "docType": "bank_account_details",
+      "label": "Missing document: Bank account (passbook / account number and IFSC)",
+      "alternatives": [],
+      "citation": {
+        "url": "https://financialservices.gov.in/pradhan-mantri-jeevan-jyoti-bima-yojana-pmjjby",
+        "quote": "available to people in the age group of 18 to 50 years having a bank account"
+      },
+      "resolution": {
+        "kind": "DOCUMENT",
+        "docType": "bank_account_details",
+        "title": "Get your Bank account (passbook / account number and IFSC)",
+        "issuer": "Any bank or Business Correspondent (Bank Mitra)",
+        "steps": [
+          "Open a zero-balance basic savings account under Pradhan Mantri Jan Dhan Yojana at any bank branch or Bank Mitra outlet.",
+          "Carry your Aadhaar or another officially valid identity document."
+        ],
+        "officialLinks": [
+          "https://pmjdy.gov.in/scheme"
+        ],
+        "guidanceType": "cited",
+        "citation": {
+          "url": "https://pmjdy.gov.in/scheme",
+          "quote": "a basic savings bank deposit (BSBD) account can be opened in any bank branch or Business Correspondent (Bank Mitra) outlet, by persons not having any other account."
+        },
+        "viaScheme": {
+          "id": "pmjdy",
+          "name": "Pradhan Mantri Jan Dhan Yojana (PMJDY)"
+        }
+      },
+      "affects": [
+        {
+          "schemeId": "pmjjby",
+          "schemeName": "Pradhan Mantri Jeevan Jyoti Bima Yojana (PMJJBY)",
+          "blocks": "APPLICATION_READINESS"
+        },
+        {
+          "schemeId": "pmmvy",
+          "schemeName": "Pradhan Mantri Matru Vandana Yojana (PMMVY)",
+          "blocks": "APPLICATION_READINESS"
+        },
+        {
+          "schemeId": "pmsby",
+          "schemeName": "Pradhan Mantri Suraksha Bima Yojana (PMSBY)",
+          "blocks": "APPLICATION_READINESS"
+        },
+        {
+          "schemeId": "pmuy",
+          "schemeName": "Pradhan Mantri Ujjwala Yojana (PMUY)",
+          "blocks": "APPLICATION_READINESS"
+        }
+      ],
+      "sharedAcross": 4,
+      "hypothetical": {
+        "change": {
+          "documents": [
+            "bank_account_details"
+          ]
+        },
+        "label": "HYPOTHETICAL — what would change if you legitimately obtain this",
+        "wouldBecomeEligible": [],
+        "wouldBecomeApplicationReady": [
+          "pmjjby",
+          "pmsby"
+        ]
+      },
+      "priorityScore": 50
+    },
+    {
+      "priority": 2,
+      "key": "field:hasBankAccount=false",
+      "type": "ELIGIBILITY_REQUIREMENT",
+      "field": "hasBankAccount",
+      "requiredValue": false,
+      "label": "Does not already have a bank account",
+      "citation": {
+        "url": "https://pmjdy.gov.in/scheme",
+        "quote": "by persons not having any other account."
+      },
+      "resolution": null,
+      "affects": [
+        {
+          "schemeId": "pmjdy",
+          "schemeName": "Pradhan Mantri Jan Dhan Yojana (PMJDY)",
+          "blocks": "ELIGIBILITY"
+        }
+      ],
+      "sharedAcross": 1,
+      "hypothetical": {
+        "change": {
+          "hasBankAccount": false
+        },
+        "label": "HYPOTHETICAL — what would change if you legitimately obtain this",
+        "wouldBecomeEligible": [
+          "pmjdy"
+        ],
+        "wouldBecomeApplicationReady": []
+      },
+      "priorityScore": 36
+    },
+    {
+      "priority": 3,
+      "key": "doc:vending_certificate",
+      "type": "MISSING_DOCUMENT",
+      "docType": "vending_certificate",
+      "label": "Missing document: Certificate of Vending / street vendor Identity Card",
+      "alternatives": [
+        {
+          "docType": "letter_of_recommendation",
+          "name": "Letter of Recommendation (LoR) for street vendors"
+        }
+      ],
+      "citation": {
+        "url": "https://pmsvanidhi.mohua.gov.in/Default/ViewFile/?id=Scheme+Guidelines.pdf&path=MiscFiles",
+        "quote": "In statutory towns, the Certificate of Vending (CoV)/Identity Card/Letter of Recommendation (LoR) to the street vendors will be issued by TVC/ ULBs."
+      },
+      "resolution": {
+        "kind": "DOCUMENT",
+        "docType": "vending_certificate",
+        "title": "Get your Certificate of Vending / street vendor Identity Card",
+        "issuer": "Town Vending Committee / Urban Local Body",
+        "steps": [
+          "Ask your Urban Local Body (municipality) or Town Vending Committee whether you are in the vendor survey and how to get your Certificate of Vending / ID card."
+        ],
+        "officialLinks": [
+          "https://pmsvanidhi.mohua.gov.in/"
+        ],
+        "guidanceType": "cited",
+        "citation": {
+          "url": "https://pmsvanidhi.mohua.gov.in/Default/ViewFile/?id=Scheme+Guidelines.pdf&path=MiscFiles",
+          "quote": "In statutory towns, the Certificate of Vending (CoV)/Identity Card/Letter of Recommendation (LoR) to the street vendors will be issued by TVC/ ULBs."
+        },
+        "viaScheme": null
+      },
+      "affects": [
+        {
+          "schemeId": "pm_svanidhi",
+          "schemeName": "PM Street Vendor's AtmaNirbhar Nidhi (PM SVANidhi)",
+          "blocks": "APPLICATION_READINESS"
+        }
+      ],
+      "sharedAcross": 1,
+      "hypothetical": {
+        "change": {
+          "documents": [
+            "vending_certificate"
+          ]
+        },
+        "label": "HYPOTHETICAL — what would change if you legitimately obtain this",
+        "wouldBecomeEligible": [],
+        "wouldBecomeApplicationReady": [
+          "pm_svanidhi"
+        ]
+      },
+      "priorityScore": 15
+    },
+    {
+      "priority": 4,
+      "key": "doc:disability_certificate",
+      "type": "MISSING_DOCUMENT",
+      "docType": "disability_certificate",
+      "label": "Missing document: Disability certificate / UDID card",
+      "alternatives": [],
+      "citation": {
+        "url": "https://nsap.dord.gov.in/Guidelines/nsap_guidelines_oct2014.pdf",
+        "quote": "The eligible age for the pensioner is 18 years and above and the disability level has to be 80%."
+      },
+      "resolution": {
+        "kind": "DOCUMENT",
+        "docType": "disability_certificate",
+        "title": "Get your Disability certificate / UDID card",
+        "issuer": "Medical authority notified by the State (UDID project)",
+        "steps": [
+          "Apply online for a UDID card on the Swavlamban Card portal.",
+          "Attend the medical assessment at the hospital assigned to you; the certificate states the disability percentage."
+        ],
+        "officialLinks": [
+          "https://swavlambancard.gov.in/"
+        ],
+        "guidanceType": "general",
+        "citation": null,
+        "viaScheme": null
+      },
+      "affects": [
+        {
+          "schemeId": "igndps",
+          "schemeName": "Indira Gandhi National Disability Pension Scheme (IGNDPS)",
+          "blocks": "APPLICATION_READINESS"
+        }
+      ],
+      "sharedAcross": 1,
+      "hypothetical": {
+        "change": {
+          "documents": [
+            "disability_certificate"
+          ]
+        },
+        "label": "HYPOTHETICAL — what would change if you legitimately obtain this",
+        "wouldBecomeEligible": [],
+        "wouldBecomeApplicationReady": []
+      },
+      "priorityScore": 10
+    },
+    {
+      "priority": 5,
+      "key": "doc:bpl_certificate",
+      "type": "MISSING_DOCUMENT",
+      "docType": "bpl_certificate",
+      "label": "Missing document: BPL card / certificate",
+      "alternatives": [],
+      "citation": {
+        "url": "https://nsap.dord.gov.in/Guidelines/nsap_guidelines_oct2014.pdf",
+        "quote": "The assistance under the sub-schemes of NSAP are applicable for persons belonging to Below Poverty Line (BPL) category."
+      },
+      "resolution": {
+        "kind": "DOCUMENT",
+        "docType": "bpl_certificate",
+        "title": "Get your BPL card / certificate",
+        "issuer": "State Rural Development / Urban Local Body",
+        "steps": [
+          "Ask your Gram Panchayat / Block office (rural) or municipal office (urban) whether your household is on the BPL list and how to get a certificate."
+        ],
+        "officialLinks": [],
+        "guidanceType": "general",
+        "citation": null,
+        "viaScheme": null
+      },
+      "affects": [
+        {
+          "schemeId": "igndps",
+          "schemeName": "Indira Gandhi National Disability Pension Scheme (IGNDPS)",
+          "blocks": "APPLICATION_READINESS"
+        }
+      ],
+      "sharedAcross": 1,
+      "hypothetical": {
+        "change": {
+          "documents": [
+            "bpl_certificate"
+          ]
+        },
+        "label": "HYPOTHETICAL — what would change if you legitimately obtain this",
+        "wouldBecomeEligible": [],
+        "wouldBecomeApplicationReady": []
+      },
+      "priorityScore": 10
+    },
+    {
+      "priority": 6,
+      "key": "doc:mcp_card",
+      "type": "MISSING_DOCUMENT",
+      "docType": "mcp_card",
+      "label": "Missing document: Mother and Child Protection (MCP) card",
+      "alternatives": [],
+      "citation": null,
+      "resolution": {
+        "kind": "DOCUMENT",
+        "docType": "mcp_card",
+        "title": "Get your Mother and Child Protection (MCP) card",
+        "issuer": "Anganwadi Centre / Health facility",
+        "steps": [
+          "Register your pregnancy at the nearest Anganwadi Centre or government health facility to receive the MCP card."
+        ],
+        "officialLinks": [],
+        "guidanceType": "general",
+        "citation": null,
+        "viaScheme": null
+      },
+      "affects": [
+        {
+          "schemeId": "pmmvy",
+          "schemeName": "Pradhan Mantri Matru Vandana Yojana (PMMVY)",
+          "blocks": "APPLICATION_READINESS"
+        }
+      ],
+      "sharedAcross": 1,
+      "hypothetical": {
+        "change": {
+          "documents": [
+            "mcp_card"
+          ]
+        },
+        "label": "HYPOTHETICAL — what would change if you legitimately obtain this",
+        "wouldBecomeEligible": [],
+        "wouldBecomeApplicationReady": []
+      },
+      "priorityScore": 10
+    },
+    {
+      "priority": 7,
+      "key": "doc:ration_card",
+      "type": "MISSING_DOCUMENT",
+      "docType": "ration_card",
+      "label": "Missing document: Ration card",
+      "alternatives": [
+        {
+          "docType": "family_composition_certificate",
+          "name": "State Government document certifying family composition"
+        },
+        {
+          "docType": "migrant_self_declaration",
+          "name": "Self-declaration (Annexure I, for migrant applicants under PMUY)"
+        }
+      ],
+      "citation": {
+        "url": "https://www.pmuy.gov.in/about.html",
+        "quote": "Ration Card issued by the State from which application is being made/ other State Govt. document certifying family composition/ Self-Declaration as per Annexure I (for migrant applicants)"
+      },
+      "resolution": {
+        "kind": "DOCUMENT",
+        "docType": "ration_card",
+        "title": "Get your Ration card",
+        "issuer": "State Food & Civil Supplies Department (National Food Security Act)",
+        "steps": [
+          "Apply to your State's Food & Civil Supplies department (online State portal, ration office or Common Service Centre).",
+          "Carry Aadhaar of family members, address proof and a family photograph as asked by your State."
+        ],
+        "officialLinks": [
+          "https://nfsa.gov.in/"
+        ],
+        "guidanceType": "general",
+        "citation": null,
+        "viaScheme": null
+      },
+      "affects": [
+        {
+          "schemeId": "pmuy",
+          "schemeName": "Pradhan Mantri Ujjwala Yojana (PMUY)",
+          "blocks": "APPLICATION_READINESS"
+        }
+      ],
+      "sharedAcross": 1,
+      "hypothetical": {
+        "change": {
+          "documents": [
+            "ration_card"
+          ]
+        },
+        "label": "HYPOTHETICAL — what would change if you legitimately obtain this",
+        "wouldBecomeEligible": [],
+        "wouldBecomeApplicationReady": []
+      },
+      "priorityScore": 10
+    }
+  ],
+  "sharedBlockers": [
+    {
+      "key": "doc:bank_account_details",
+      "type": "MISSING_DOCUMENT",
+      "docType": "bank_account_details",
+      "label": "Missing document: Bank account (passbook / account number and IFSC)",
+      "alternatives": [],
+      "citation": {
+        "url": "https://financialservices.gov.in/pradhan-mantri-jeevan-jyoti-bima-yojana-pmjjby",
+        "quote": "available to people in the age group of 18 to 50 years having a bank account"
+      },
+      "resolution": {
+        "kind": "DOCUMENT",
+        "docType": "bank_account_details",
+        "title": "Get your Bank account (passbook / account number and IFSC)",
+        "issuer": "Any bank or Business Correspondent (Bank Mitra)",
+        "steps": [
+          "Open a zero-balance basic savings account under Pradhan Mantri Jan Dhan Yojana at any bank branch or Bank Mitra outlet.",
+          "Carry your Aadhaar or another officially valid identity document."
+        ],
+        "officialLinks": [
+          "https://pmjdy.gov.in/scheme"
+        ],
+        "guidanceType": "cited",
+        "citation": {
+          "url": "https://pmjdy.gov.in/scheme",
+          "quote": "a basic savings bank deposit (BSBD) account can be opened in any bank branch or Business Correspondent (Bank Mitra) outlet, by persons not having any other account."
+        },
+        "viaScheme": {
+          "id": "pmjdy",
+          "name": "Pradhan Mantri Jan Dhan Yojana (PMJDY)"
+        }
+      },
+      "affects": [
+        {
+          "schemeId": "pmjjby",
+          "schemeName": "Pradhan Mantri Jeevan Jyoti Bima Yojana (PMJJBY)",
+          "blocks": "APPLICATION_READINESS"
+        },
+        {
+          "schemeId": "pmmvy",
+          "schemeName": "Pradhan Mantri Matru Vandana Yojana (PMMVY)",
+          "blocks": "APPLICATION_READINESS"
+        },
+        {
+          "schemeId": "pmsby",
+          "schemeName": "Pradhan Mantri Suraksha Bima Yojana (PMSBY)",
+          "blocks": "APPLICATION_READINESS"
+        },
+        {
+          "schemeId": "pmuy",
+          "schemeName": "Pradhan Mantri Ujjwala Yojana (PMUY)",
+          "blocks": "APPLICATION_READINESS"
+        }
+      ],
+      "sharedAcross": 4,
+      "hypothetical": {
+        "change": {
+          "documents": [
+            "bank_account_details"
+          ]
+        },
+        "label": "HYPOTHETICAL — what would change if you legitimately obtain this",
+        "wouldBecomeEligible": [],
+        "wouldBecomeApplicationReady": [
+          "pmjjby",
+          "pmsby"
+        ]
+      },
+      "priorityScore": 50
+    }
+  ],
+  "questionsToAnswer": [
+    {
+      "field": "disabilityPercent",
+      "question": "What disability percentage is written on your disability certificate?",
+      "schemes": [
+        "igndps"
+      ]
+    },
+    {
+      "field": "hasDwarfism",
+      "question": "Do you have dwarfism?",
+      "schemes": [
+        "igndps"
+      ]
+    },
+    {
+      "field": "occupation",
+      "question": "What kind of work do you do?",
+      "schemes": [
+        "pm_svanidhi"
+      ]
+    },
+    {
+      "field": "engagedInTraditionalTrade",
+      "question": "Do you work in a traditional trade with your hands and tools, such as carpentry, pottery, smithy, tailoring or masonry?",
+      "schemes": [
+        "pm_vishwakarma"
+      ]
+    },
+    {
+      "field": "hadPmegpLoanLast5Years",
+      "question": "In the last 5 years, did you take a loan under PMEGP (Prime Minister's Employment Generation Programme)?",
+      "schemes": [
+        "pm_vishwakarma"
+      ]
+    },
+    {
+      "field": "hadMudraOrSvanidhiLoanLast5Years",
+      "question": "In the last 5 years, did you take a MUDRA or PM SVANidhi loan?",
+      "schemes": [
+        "pm_vishwakarma"
+      ]
+    },
+    {
+      "field": "mudraOrSvanidhiLoanFullyRepaid",
+      "question": "Have you fully repaid that MUDRA or PM SVANidhi loan?",
+      "schemes": [
+        "pm_vishwakarma"
+      ]
+    },
+    {
+      "field": "familyMemberRegisteredVishwakarma",
+      "question": "Is anyone else in your family already registered under PM Vishwakarma?",
+      "schemes": [
+        "pm_vishwakarma"
+      ]
+    },
+    {
+      "field": "isGovtEmployeeFamily",
+      "question": "Are you or anyone in your family (spouse, unmarried children) in government service?",
+      "schemes": [
+        "pm_vishwakarma"
+      ]
+    },
+    {
+      "field": "isPregnantOrLactating",
+      "question": "Are you currently pregnant or breastfeeding?",
+      "schemes": [
+        "pmmvy"
+      ]
+    },
+    {
+      "field": "isRegularGovtOrPsuEmployee",
+      "question": "Are you in regular employment with the Central or State Government or a Public Sector Undertaking?",
+      "schemes": [
+        "pmmvy"
+      ]
+    },
+    {
+      "field": "receivesSimilarMaternityBenefit",
+      "question": "Do you already receive maternity benefits (such as paid maternity leave) under any law or employer scheme?",
+      "schemes": [
+        "pmmvy"
+      ]
+    },
+    {
+      "field": "childOrder",
+      "question": "Is this (or your newborn) your first child, second child, or later?",
+      "schemes": [
+        "pmmvy"
+      ]
+    },
+    {
+      "field": "childIsGirl",
+      "question": "Is the second child a girl?",
+      "schemes": [
+        "pmmvy"
+      ]
+    },
+    {
+      "field": "plansMicroEnterprise",
+      "question": "Do you run or plan to start a small non-farm business (shop, service, dairy, poultry, etc.)?",
+      "schemes": [
+        "pmmy"
+      ]
+    },
+    {
+      "field": "plansGreenfieldEnterprise",
+      "question": "Are you planning to start a new business (manufacturing, services, trading or agri-allied)?",
+      "schemes": [
+        "stand_up_india"
+      ]
+    }
+  ],
+  "nonCorrectableNote": "Some requirements (such as age, income, category or family situation) cannot be changed and are never suggested. Never change or misstate facts to qualify — giving false information is an offence and leads to rejection."
+}

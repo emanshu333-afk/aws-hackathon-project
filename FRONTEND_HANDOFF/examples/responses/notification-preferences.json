@@ -1,0 +1,41 @@
+{
+  "types": [
+    {
+      "type": "NEWLY_ELIGIBLE",
+      "enabled": true,
+      "canDisable": true,
+      "description": "You newly qualify for a scheme"
+    },
+    {
+      "type": "RULES_CHANGED",
+      "enabled": true,
+      "canDisable": true,
+      "description": "Official rules changed for a scheme you qualified for"
+    },
+    {
+      "type": "DEADLINE_APPROACHING",
+      "enabled": true,
+      "canDisable": true,
+      "description": "A verified application deadline is approaching"
+    },
+    {
+      "type": "DOCUMENT_EXPIRING",
+      "enabled": true,
+      "canDisable": true,
+      "description": "A document you saved is about to expire"
+    },
+    {
+      "type": "APPLICATION_REMINDER",
+      "enabled": true,
+      "canDisable": true,
+      "description": "Reminder to continue an application you started"
+    },
+    {
+      "type": "SUBSCRIPTION",
+      "enabled": true,
+      "canDisable": false,
+      "description": "Changes to your FairShare subscription"
+    }
+  ],
+  "dailyCap": 10
+}

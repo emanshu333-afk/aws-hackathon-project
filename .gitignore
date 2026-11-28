@@ -9,3 +9,6 @@ coverage/
 .pg-*/
 *.pem
 *.key
+
+# Generated handoff archive (rebuild with: node backend/scripts/build-handoff.js)
+FRONTEND_HANDOFF.zip

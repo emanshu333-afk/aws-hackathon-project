@@ -1,0 +1,276 @@
+{
+  "stored": false,
+  "eligible": [
+    {
+      "id": "ignoaps",
+      "name": "Indira Gandhi National Old Age Pension Scheme (IGNOAPS)",
+      "documentReadiness": "MISSING_DOCUMENTS",
+      "missingDocuments": [
+        "bpl_certificate",
+        "age_proof"
+      ],
+      "reasons": [
+        {
+          "label": "60 years of age or above",
+          "citation": {
+            "url": "https://nsap.dord.gov.in/Guidelines/nsap_guidelines_oct2014.pdf",
+            "quote": "The eligible age for IGNOAPS is 60 years."
+          }
+        },
+        {
+          "label": "Household is below the poverty line (BPL)",
+          "citation": {
+            "url": "https://nsap.dord.gov.in/Guidelines/nsap_guidelines_oct2014.pdf",
+            "quote": "The assistance under the sub-schemes of NSAP are applicable for persons belonging to Below Poverty Line (BPL) category."
+          }
+        }
+      ],
+      "relevance": {
+        "score": 24,
+        "reasons": [
+          "Benefit value"
+        ],
+        "note": "Relevance for sorting only — not a chance of approval."
+      }
+    }
+  ],
+  "eligibleToConfirm": [
+    {
+      "id": "ignwps",
+      "name": "Indira Gandhi National Widow Pension Scheme (IGNWPS)",
+      "knownGaps": [
+        "The undated NSAP FAQ still states an age group of 40-59 years; the October 2014 guidelines (encoded here) state only a minimum age of 40. Team should confirm the current upper age practice with the State nodal office."
+      ],
+      "note": "Modelled rules pass; some official conditions are not modelled or the source is under review."
+    }
+  ],
+  "needsMoreInformation": [
+    {
+      "id": "igndps",
+      "name": "Indira Gandhi National Disability Pension Scheme (IGNDPS)",
+      "questions": [
+        {
+          "field": "disabilityPercent",
+          "question": "What disability percentage is written on your disability certificate?",
+          "neededFor": "Disability level of 80% or more"
+        },
+        {
+          "field": "hasDwarfism",
+          "question": "Do you have dwarfism?",
+          "neededFor": "Person with dwarfism"
+        }
+      ]
+    },
+    {
+      "id": "pm_svanidhi",
+      "name": "PM Street Vendor's AtmaNirbhar Nidhi (PM SVANidhi)",
+      "questions": [
+        {
+          "field": "occupation",
+          "question": "What kind of work do you do?",
+          "neededFor": "Street vendor vending in a city-region (statutory town, census town or peri-urban area)"
+        }
+      ]
+    },
+    {
+      "id": "pm_vishwakarma",
+      "name": "PM Vishwakarma",
+      "questions": [
+        {
+          "field": "engagedInTraditionalTrade",
+          "question": "Do you work in a traditional trade with your hands and tools, such as carpentry, pottery, smithy, tailoring or masonry?",
+          "neededFor": "Engaged in that trade on the date of registration"
+        },
+        {
+          "field": "hadPmegpLoanLast5Years",
+          "question": "In the last 5 years, did you take a loan under PMEGP (Prime Minister's Employment Generation Programme)?",
+          "neededFor": "No PMEGP loan in the past 5 years"
+        },
+        {
+          "field": "hadMudraOrSvanidhiLoanLast5Years",
+          "question": "In the last 5 years, did you take a MUDRA or PM SVANidhi loan?",
+          "neededFor": "No MUDRA / PM SVANidhi loan in the past 5 years"
+        },
+        {
+          "field": "mudraOrSvanidhiLoanFullyRepaid",
+          "question": "Have you fully repaid that MUDRA or PM SVANidhi loan?",
+          "neededFor": "Any MUDRA / PM SVANidhi loan has been fully repaid"
+        },
+        {
+          "field": "familyMemberRegisteredVishwakarma",
+          "question": "Is anyone else in your family already registered under PM Vishwakarma?",
+          "neededFor": "No other family member already registered (one member per family)"
+        },
+        {
+          "field": "isGovtEmployeeFamily",
+          "question": "Are you or anyone in your family (spouse, unmarried children) in government service?",
+          "neededFor": "Neither you nor your family members are in government service"
+        }
+      ]
+    },
+    {
+      "id": "pmay_u",
+      "name": "Pradhan Mantri Awas Yojana – Urban 2.0 (PMAY-U 2.0)",
+      "questions": [
+        {
+          "field": "areaType",
+          "question": "Do you live in a rural (village) or urban (town/city) area?",
+          "neededFor": "Family lives in an urban area"
+        },
+        {
+          "field": "ownsPuccaHouse",
+          "question": "Does you or anyone in your family own a pucca (all-weather) house anywhere in India?",
+          "neededFor": "Family has no pucca house anywhere in India"
+        },
+        {
+          "field": "annualFamilyIncome",
+          "question": "What is your household's total annual income in rupees?",
+          "neededFor": "Annual household income up to ₹9 lakh (EWS ≤ ₹3 lakh, LIG ≤ ₹6 lakh, MIG ≤ ₹9 lakh)"
+        },
+        {
+          "field": "receivedGovtHouseLast20Years",
+          "question": "In the last 20 years, were you or your family allotted a house under any Central, State or local government housing scheme?",
+          "neededFor": "Not allotted a house under any government housing scheme in the last 20 years"
+        }
+      ]
+    },
+    {
+      "id": "pmjdy",
+      "name": "Pradhan Mantri Jan Dhan Yojana (PMJDY)",
+      "questions": [
+        {
+          "field": "hasBankAccount",
+          "question": "Do you have a bank account in your own name?",
+          "neededFor": "Does not already have a bank account"
+        }
+      ]
+    },
+    {
+      "id": "pmmvy",
+      "name": "Pradhan Mantri Matru Vandana Yojana (PMMVY)",
+      "questions": [
+        {
+          "field": "isPregnantOrLactating",
+          "question": "Are you currently pregnant or breastfeeding?",
+          "neededFor": "Pregnant woman or lactating mother"
+        },
+        {
+          "field": "isRegularGovtOrPsuEmployee",
+          "question": "Are you in regular employment with the Central or State Government or a Public Sector Undertaking?",
+          "neededFor": "Not in regular Central/State Government or PSU employment"
+        },
+        {
+          "field": "receivesSimilarMaternityBenefit",
+          "question": "Do you already receive maternity benefits (such as paid maternity leave) under any law or employer scheme?",
+          "neededFor": "Not already receiving similar benefits under any law"
+        },
+        {
+          "field": "childOrder",
+          "question": "Is this (or your newborn) your first child, second child, or later?",
+          "neededFor": "Second child"
+        },
+        {
+          "field": "childIsGirl",
+          "question": "Is the second child a girl?",
+          "neededFor": "The second child is a girl"
+        },
+        {
+          "field": "socialCategory",
+          "question": "Which social category do you belong to (General, OBC, SC or ST)?",
+          "neededFor": "Belongs to a Scheduled Caste or Scheduled Tribe"
+        },
+        {
+          "field": "disabilityPercent",
+          "question": "What disability percentage is written on your disability certificate?",
+          "neededFor": "Partially (40%) or fully disabled"
+        },
+        {
+          "field": "rationCardType",
+          "question": "What type of ration card does your household have (AAY, Priority/PHH, BPL, APL or none)?",
+          "neededFor": "Holds a BPL ration card"
+        },
+        {
+          "field": "existingBenefits",
+          "question": "Which of these do you already have: e-Shram card, MGNREGA job card, Ayushman Bharat (PM-JAY) card, PM-KISAN benefit?",
+          "neededFor": "Holds an MGNREGA job card"
+        },
+        {
+          "field": "annualFamilyIncome",
+          "question": "What is your household's total annual income in rupees?",
+          "neededFor": "Net family income less than ₹8 lakh per year"
+        },
+        {
+          "field": "isAnganwadiOrAshaWorker",
+          "question": "Are you an Anganwadi worker, Anganwadi helper or ASHA?",
+          "neededFor": "Pregnant/lactating Anganwadi worker, helper or ASHA"
+        }
+      ]
+    },
+    {
+      "id": "pmmy",
+      "name": "Pradhan Mantri MUDRA Yojana (PMMY)",
+      "questions": [
+        {
+          "field": "plansMicroEnterprise",
+          "question": "Do you run or plan to start a small non-farm business (shop, service, dairy, poultry, etc.)?",
+          "neededFor": "Runs or plans a non-agricultural micro enterprise (incl. allied activities like poultry, dairy, beekeeping)"
+        }
+      ]
+    },
+    {
+      "id": "pmsby",
+      "name": "Pradhan Mantri Suraksha Bima Yojana (PMSBY)",
+      "questions": [
+        {
+          "field": "hasBankAccount",
+          "question": "Do you have a bank account in your own name?",
+          "neededFor": "Has a bank account"
+        }
+      ]
+    },
+    {
+      "id": "pmuy",
+      "name": "Pradhan Mantri Ujjwala Yojana (PMUY)",
+      "questions": [
+        {
+          "field": "householdHasLpgConnection",
+          "question": "Does anyone in your household already have an LPG gas connection?",
+          "neededFor": "No other LPG connection in the same household"
+        },
+        {
+          "field": "socialCategory",
+          "question": "Which social category do you belong to (General, OBC, SC or ST)?",
+          "neededFor": "Belongs to an SC or ST household"
+        },
+        {
+          "field": "rationCardType",
+          "question": "What type of ration card does your household have (AAY, Priority/PHH, BPL, APL or none)?",
+          "neededFor": "Antyodaya Anna Yojana (AAY) household"
+        },
+        {
+          "field": "poorHouseholdDeclaration",
+          "question": "Would your household qualify as poor under the Ujjwala 14-point deprivation declaration (self-declaration form available from the LPG distributor)?",
+          "neededFor": "Poor household as per the 14-point declaration"
+        },
+        {
+          "field": "pmuyOtherCategory",
+          "question": "Does your household belong to any of these: PMAY-Gramin beneficiary, Most Backward Classes, tea or ex-tea garden tribe, forest dwellers, island/river-island residents, or SECC-listed household?",
+          "neededFor": "PMAY-Gramin beneficiary, Most Backward Classes, tea/ex-tea garden tribe, forest dweller, island/river-island resident or SECC household"
+        }
+      ]
+    },
+    {
+      "id": "stand_up_india",
+      "name": "Stand-Up India",
+      "questions": [
+        {
+          "field": "plansGreenfieldEnterprise",
+          "question": "Are you planning to start a new business (manufacturing, services, trading or agri-allied)?",
+          "neededFor": "Setting up a new (greenfield) enterprise in manufacturing, services, trading or agri-allied activities"
+        }
+      ]
+    }
+  ],
+  "notEligibleCount": 2,
+  "disclaimer": "Policy eligibility from official rules only; approval is decided by the government office."
+}

@@ -1,5 +1,7 @@
 # API reference — Fairshare backend
 
+> **Frontend developers: use [FRONTEND_HANDOFF/API.md](FRONTEND_HANDOFF/API.md)** — the complete, test-verified endpoint reference, with the client library and real example responses in [FRONTEND_HANDOFF/](FRONTEND_HANDOFF/README.md). This file is the cumulative backend history.
+
 Base URL (local): `http://127.0.0.1:5002/api/v1` · Swagger UI (development only): `http://127.0.0.1:5002/docs/` · Machine-readable: `backend/docs/openapi.json` (64 paths).
 
 ## Conventions

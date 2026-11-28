@@ -1,0 +1,420 @@
+{
+  "hypothetical": true,
+  "label": "HYPOTHETICAL PLAN — your profile is not changed. Documents prove eligibility; they do not create it. Final approval is decided by the office.",
+  "method": "EXACT",
+  "complete": true,
+  "searchSpace": {
+    "relevantActions": 5,
+    "exactLimit": 18,
+    "explored": 32,
+    "elapsedMs": 1.09
+  },
+  "objective": "Maximise ready applications (weighted), then minimise known cost, unknown-cost actions, visits, number of actions; ties broken by action id.",
+  "plan": [
+    {
+      "step": 1,
+      "actionId": "open_jan_dhan_account",
+      "title": "Open a zero-balance Jan Dhan bank account",
+      "provides": [
+        "bank_account_details",
+        "fact:hasBankAccount"
+      ],
+      "requires": [
+        [
+          "aadhaar",
+          "voter_id"
+        ]
+      ],
+      "enables": [],
+      "satisfies": [
+        {
+          "targetId": "pmjjby",
+          "requirementIndex": 0,
+          "evidence": [
+            "bank_account_details"
+          ]
+        },
+        {
+          "targetId": "pmsby",
+          "requirementIndex": 0,
+          "evidence": [
+            "bank_account_details"
+          ]
+        },
+        {
+          "targetId": "pmuy",
+          "requirementIndex": 2,
+          "evidence": [
+            "bank_account_details"
+          ]
+        }
+      ],
+      "targetsHelped": [
+        "pmjjby",
+        "pmsby",
+        "pmuy"
+      ],
+      "cost": {
+        "inr": null,
+        "basis": "UNKNOWN"
+      },
+      "visits": 1,
+      "days": null,
+      "reason": "Completes a requirement for 3 application(s) at once (shared blocker).",
+      "providesNames": [
+        "Bank account (passbook / account number and IFSC)",
+        "Bank account"
+      ],
+      "targetsHelpedNames": [
+        "Pradhan Mantri Jeevan Jyoti Bima Yojana (PMJJBY)",
+        "Pradhan Mantri Suraksha Bima Yojana (PMSBY)",
+        "Pradhan Mantri Ujjwala Yojana (PMUY)"
+      ],
+      "citation": {
+        "url": "https://pmjdy.gov.in/scheme",
+        "quote": "a basic savings bank deposit (BSBD) account can be opened in any bank branch or Business Correspondent (Bank Mitra) outlet, by persons not having any other account."
+      },
+      "prerequisiteBasis": "cited"
+    }
+  ],
+  "readyBefore": [
+    "apy"
+  ],
+  "readyAfter": [
+    "apy",
+    "pmjjby",
+    "pmsby",
+    "pmuy"
+  ],
+  "newlyReady": [
+    "pmjjby",
+    "pmsby",
+    "pmuy"
+  ],
+  "remaining": [],
+  "totals": {
+    "actions": 1,
+    "visits": 1,
+    "knownCostInr": 0,
+    "actionsWithUnknownCost": 1,
+    "costNote": "At least ₹0; 1 action(s) have unknown cost.",
+    "budgetInr": null
+  },
+  "deadlineUnknown": [],
+  "cycles": [],
+  "excludedActions": [],
+  "graph": {
+    "nodes": [
+      {
+        "id": "target:apy",
+        "type": "application",
+        "label": "Atal Pension Yojana (APY)",
+        "ready": true,
+        "alreadyReady": true
+      },
+      {
+        "id": "target:pmjjby",
+        "type": "application",
+        "label": "Pradhan Mantri Jeevan Jyoti Bima Yojana (PMJJBY)",
+        "ready": true,
+        "alreadyReady": false
+      },
+      {
+        "id": "target:pmsby",
+        "type": "application",
+        "label": "Pradhan Mantri Suraksha Bima Yojana (PMSBY)",
+        "ready": true,
+        "alreadyReady": false
+      },
+      {
+        "id": "target:pmuy",
+        "type": "application",
+        "label": "Pradhan Mantri Ujjwala Yojana (PMUY)",
+        "ready": true,
+        "alreadyReady": false
+      },
+      {
+        "id": "evidence:bank_account_details",
+        "type": "evidence",
+        "label": "bank_account_details",
+        "held": false,
+        "obtainedByPlan": true
+      },
+      {
+        "id": "evidence:ration_card",
+        "type": "evidence",
+        "label": "ration_card",
+        "held": true,
+        "obtainedByPlan": false
+      },
+      {
+        "id": "evidence:family_composition_certificate",
+        "type": "evidence",
+        "label": "family_composition_certificate",
+        "held": false,
+        "obtainedByPlan": false
+      },
+      {
+        "id": "evidence:migrant_self_declaration",
+        "type": "evidence",
+        "label": "migrant_self_declaration",
+        "held": false,
+        "obtainedByPlan": false
+      },
+      {
+        "id": "evidence:aadhaar",
+        "type": "evidence",
+        "label": "aadhaar",
+        "held": true,
+        "obtainedByPlan": false
+      },
+      {
+        "id": "evidence:fact:hasBankAccount",
+        "type": "evidence",
+        "label": "fact:hasBankAccount",
+        "held": true,
+        "obtainedByPlan": false
+      },
+      {
+        "id": "evidence:voter_id",
+        "type": "evidence",
+        "label": "voter_id",
+        "held": false,
+        "obtainedByPlan": false
+      },
+      {
+        "id": "action:open_jan_dhan_account",
+        "type": "action",
+        "label": "Open a zero-balance Jan Dhan bank account",
+        "step": 1
+      }
+    ],
+    "edges": [
+      {
+        "from": "evidence:bank_account_details",
+        "to": "target:pmjjby",
+        "kind": "REQUIRED",
+        "group": 0
+      },
+      {
+        "from": "evidence:bank_account_details",
+        "to": "target:pmsby",
+        "kind": "REQUIRED",
+        "group": 0
+      },
+      {
+        "from": "evidence:ration_card",
+        "to": "target:pmuy",
+        "kind": "ANY_OF",
+        "group": 0
+      },
+      {
+        "from": "evidence:family_composition_certificate",
+        "to": "target:pmuy",
+        "kind": "ANY_OF",
+        "group": 0
+      },
+      {
+        "from": "evidence:migrant_self_declaration",
+        "to": "target:pmuy",
+        "kind": "ANY_OF",
+        "group": 0
+      },
+      {
+        "from": "evidence:aadhaar",
+        "to": "target:pmuy",
+        "kind": "REQUIRED",
+        "group": 1
+      },
+      {
+        "from": "evidence:bank_account_details",
+        "to": "target:pmuy",
+        "kind": "REQUIRED",
+        "group": 2
+      },
+      {
+        "from": "action:open_jan_dhan_account",
+        "to": "evidence:bank_account_details",
+        "kind": "PROVIDES"
+      },
+      {
+        "from": "action:open_jan_dhan_account",
+        "to": "evidence:fact:hasBankAccount",
+        "kind": "PROVIDES"
+      },
+      {
+        "from": "evidence:aadhaar",
+        "to": "action:open_jan_dhan_account",
+        "kind": "ANY_OF",
+        "group": 0
+      },
+      {
+        "from": "evidence:voter_id",
+        "to": "action:open_jan_dhan_account",
+        "kind": "ANY_OF",
+        "group": 0
+      }
+    ]
+  },
+  "alternatives": [
+    {
+      "targetId": "pmuy",
+      "anyOf": [
+        {
+          "evidence": "ration_card",
+          "name": "Ration card"
+        },
+        {
+          "evidence": "family_composition_certificate",
+          "name": "State Government document certifying family composition"
+        },
+        {
+          "evidence": "migrant_self_declaration",
+          "name": "Self-declaration (Annexure I, for migrant applicants under PMUY)"
+        }
+      ]
+    }
+  ],
+  "sharedBlockers": [
+    {
+      "anyOf": [
+        "bank_account_details"
+      ],
+      "targets": [
+        "pmjjby",
+        "pmsby",
+        "pmuy"
+      ]
+    }
+  ],
+  "comparison": {
+    "baseline": {
+      "perApplication": [
+        {
+          "targetId": "apy",
+          "ready": true,
+          "actions": [],
+          "knownCostInr": 0,
+          "unknownCost": 0,
+          "visits": 0
+        },
+        {
+          "targetId": "pmjjby",
+          "ready": true,
+          "actions": [
+            "open_jan_dhan_account"
+          ],
+          "knownCostInr": 0,
+          "unknownCost": 1,
+          "visits": 1
+        },
+        {
+          "targetId": "pmsby",
+          "ready": true,
+          "actions": [
+            "open_jan_dhan_account"
+          ],
+          "knownCostInr": 0,
+          "unknownCost": 1,
+          "visits": 1
+        },
+        {
+          "targetId": "pmuy",
+          "ready": true,
+          "actions": [
+            "open_jan_dhan_account"
+          ],
+          "knownCostInr": 0,
+          "unknownCost": 1,
+          "visits": 1
+        }
+      ],
+      "readyApplications": [
+        "apy",
+        "pmjjby",
+        "pmsby",
+        "pmuy"
+      ],
+      "totalActions": 3,
+      "uniqueActions": 1,
+      "duplicateActions": 2,
+      "knownCostInr": 0,
+      "actionsWithUnknownCost": 3,
+      "visits": 3,
+      "uniqueKnownCostInr": 0,
+      "uniqueVisits": 1
+    },
+    "optimized": {
+      "readyApplications": [
+        "apy",
+        "pmjjby",
+        "pmsby",
+        "pmuy"
+      ],
+      "totalActions": 1,
+      "knownCostInr": 0,
+      "actionsWithUnknownCost": 1,
+      "visits": 1
+    },
+    "duplicateActionsAvoided": 2,
+    "note": "Baseline = each application's own cheapest checklist, prepared independently (shared documents counted per application)."
+  },
+  "notConsidered": [
+    {
+      "schemeId": "igndps",
+      "status": "NEEDS_MORE_INFORMATION",
+      "reason": "Eligibility not yet known — answer the missing questions first."
+    },
+    {
+      "schemeId": "ignoaps",
+      "status": "NOT_ELIGIBLE",
+      "reason": "Not eligible on substantive rules — documents cannot change this."
+    },
+    {
+      "schemeId": "ignwps",
+      "status": "NOT_ELIGIBLE",
+      "reason": "Not eligible on substantive rules — documents cannot change this."
+    },
+    {
+      "schemeId": "pm_svanidhi",
+      "status": "NEEDS_MORE_INFORMATION",
+      "reason": "Eligibility not yet known — answer the missing questions first."
+    },
+    {
+      "schemeId": "pm_vishwakarma",
+      "status": "NEEDS_MORE_INFORMATION",
+      "reason": "Eligibility not yet known — answer the missing questions first."
+    },
+    {
+      "schemeId": "pmay_u",
+      "status": "NOT_ELIGIBLE",
+      "reason": "Not eligible on substantive rules — documents cannot change this."
+    },
+    {
+      "schemeId": "pmjdy",
+      "status": "NOT_ELIGIBLE",
+      "reason": "Not eligible on substantive rules — documents cannot change this."
+    },
+    {
+      "schemeId": "pmmvy",
+      "status": "NEEDS_MORE_INFORMATION",
+      "reason": "Eligibility not yet known — answer the missing questions first."
+    },
+    {
+      "schemeId": "pmmy",
+      "status": "NEEDS_MORE_INFORMATION",
+      "reason": "Eligibility not yet known — answer the missing questions first."
+    },
+    {
+      "schemeId": "stand_up_india",
+      "status": "NEEDS_MORE_INFORMATION",
+      "reason": "Eligibility not yet known — answer the missing questions first."
+    }
+  ],
+  "assumptions": [
+    "Visit counts are planning estimates (1 per action unless stated), not official figures.",
+    "Costs are unknown unless a fee is officially cited or you provide an estimate; unknown costs are never treated as zero.",
+    "Processing times are unknown, so deadline feasibility is reported as unknown where it matters.",
+    "Prerequisites marked 'general' follow general guidance (identity proof is usually required)."
+  ]
+}

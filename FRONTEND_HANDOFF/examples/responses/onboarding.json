@@ -1,0 +1,112 @@
+{
+  "show": true,
+  "completedAt": null,
+  "languages": [
+    "en",
+    "hi",
+    "bn",
+    "ta",
+    "te",
+    "mr",
+    "gu",
+    "kn",
+    "ml",
+    "pa"
+  ],
+  "version": "2026-11-28.1",
+  "language": "en",
+  "source": "LOCAL_REVIEWED",
+  "reviewStatus": "REVIEWED",
+  "steps": [
+    {
+      "id": "welcome",
+      "order": 1,
+      "target": "tour-assistant-button",
+      "route": "assistant",
+      "text": "Welcome to Fairshare. I will help you find government schemes you qualify for and guide you step by step.",
+      "speechText": "Welcome to Fairshare. I will help you find government schemes you qualify for and guide you step by step.",
+      "speechLang": "en-IN"
+    },
+    {
+      "id": "language",
+      "order": 2,
+      "target": "tour-language-picker",
+      "route": "profile",
+      "text": "Choose your language here. You can change it at any time.",
+      "speechText": "Choose your language here. You can change it at any time.",
+      "speechLang": "en-IN"
+    },
+    {
+      "id": "profile",
+      "order": 3,
+      "target": "tour-nav-profile",
+      "route": "profile",
+      "text": "Profile: answer a few simple questions. Your answers are encrypted and used only to check scheme rules.",
+      "speechText": "Profile: answer a few simple questions. Your answers are encrypted and used only to check scheme rules.",
+      "speechLang": "en-IN"
+    },
+    {
+      "id": "dashboard",
+      "order": 4,
+      "target": "tour-nav-dashboard",
+      "route": "dashboard",
+      "text": "Dashboard: shows only schemes whose official rules you meet right now. Others appear in separate sections.",
+      "speechText": "Dashboard: shows only schemes whose official rules you meet right now. Others appear in separate sections.",
+      "speechLang": "en-IN"
+    },
+    {
+      "id": "receipt",
+      "order": 5,
+      "target": "tour-scheme-receipt",
+      "route": "schemes",
+      "text": "Open any scheme to see why you qualify: every rule shows the exact sentence from the official government page.",
+      "speechText": "Open any scheme to see why you qualify: every rule shows the exact sentence from the official government page.",
+      "speechLang": "en-IN"
+    },
+    {
+      "id": "pathfinder",
+      "order": 6,
+      "target": "tour-nav-pathfinder",
+      "route": "pathfinder",
+      "text": "Document plan: we work out the fewest steps to get the documents you need for all your schemes together.",
+      "speechText": "Document plan: we work out the fewest steps to get the documents you need for all your schemes together.",
+      "speechLang": "en-IN"
+    },
+    {
+      "id": "documents",
+      "order": 7,
+      "target": "tour-nav-documents",
+      "route": "documents",
+      "text": "Documents: upload a document and check the details we read. Nothing is saved until you confirm.",
+      "speechText": "Documents: upload a document and check the details we read. Nothing is saved until you confirm.",
+      "speechLang": "en-IN"
+    },
+    {
+      "id": "compatibility",
+      "order": 8,
+      "target": "tour-nav-compatibility",
+      "route": "compatibility",
+      "text": "Combine benefits: see which schemes official rules allow together. 'Unknown' means please confirm with the office.",
+      "speechText": "Combine benefits: see which schemes official rules allow together. 'Unknown' means please confirm with the office.",
+      "speechLang": "en-IN"
+    },
+    {
+      "id": "alerts",
+      "order": 9,
+      "target": "tour-nav-notifications",
+      "route": "notifications",
+      "text": "Alerts: we tell you when you become eligible for a scheme, for example when you reach a required age.",
+      "speechText": "Alerts: we tell you when you become eligible for a scheme, for example when you reach a required age.",
+      "speechLang": "en-IN"
+    },
+    {
+      "id": "help",
+      "order": 10,
+      "target": "tour-assistant-button",
+      "route": "assistant",
+      "text": "Ask me anything, for example: 'How do I apply for Ujjwala?' Final approval always comes from the government office.",
+      "speechText": "Ask me anything, for example: 'How do I apply for Ujjwala?' Final approval always comes from the government office.",
+      "speechLang": "en-IN"
+    }
+  ]
+}

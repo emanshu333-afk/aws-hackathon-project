@@ -1,0 +1,32 @@
+{
+  "hypothetical": true,
+  "changes": {
+    "documents": [
+      "bank_account_details"
+    ]
+  },
+  "actualStatus": "ELIGIBLE",
+  "hypotheticalStatus": "ELIGIBLE",
+  "result": {
+    "status": "ELIGIBLE",
+    "failed": [],
+    "documentReadiness": {
+      "status": "READY",
+      "items": [
+        {
+          "docType": "bank_account_details",
+          "purpose": "Enrolment and auto-debit of premium",
+          "citation": {
+            "url": "https://financialservices.gov.in/pradhan-mantri-suraksha-bima-yojana-pmsby",
+            "quote": "available to people in the age group of 18 to 70 years having a bank account"
+          },
+          "required": true,
+          "satisfiedBy": "bank_account_details",
+          "status": "AVAILABLE"
+        }
+      ],
+      "missing": []
+    }
+  },
+  "label": "HYPOTHETICAL RESULT — not your current eligibility"
+}

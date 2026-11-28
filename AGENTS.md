@@ -35,6 +35,7 @@ The backend for an Intelligent Government Scheme Discovery and Eligibility Platf
 | `npm run keys:reencrypt` | Re-encrypt all fields under the current key (`-- --dry-run` first) |
 | `npm run demo:fairshare` | In-process 11-step demo (simulated AI, sandbox payments, synthetic users deleted afterwards) |
 | `npm run benchmark` | Document-optimizer scenario + seeded synthetic portfolio/conflict benchmarks |
+| `node scripts/build-handoff.js` | Refresh FRONTEND_HANDOFF/ (OpenAPI copy, Postman, lab reference) and build FRONTEND_HANDOFF.zip; recapture examples with `CAPTURE_EXAMPLES=1 npm test -- tests/handoff-client.test.js` |
 | `npm run docs:openapi` | Regenerate the OpenAPI paths after adding endpoints (also update the path count in `tests/core.test.js`) |
 
 ## Where things are

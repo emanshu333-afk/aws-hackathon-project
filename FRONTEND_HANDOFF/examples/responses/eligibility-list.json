@@ -1,0 +1,100 @@
+[
+  {
+    "schemeId": "apy",
+    "name": "Atal Pension Yojana (APY)",
+    "status": "ELIGIBLE",
+    "documentReadiness": "READY",
+    "becomesEligibleOn": null
+  },
+  {
+    "schemeId": "igndps",
+    "name": "Indira Gandhi National Disability Pension Scheme (IGNDPS)",
+    "status": "NEEDS_MORE_INFORMATION",
+    "documentReadiness": "MISSING_DOCUMENTS",
+    "becomesEligibleOn": null
+  },
+  {
+    "schemeId": "ignoaps",
+    "name": "Indira Gandhi National Old Age Pension Scheme (IGNOAPS)",
+    "status": "NOT_ELIGIBLE",
+    "documentReadiness": "MISSING_DOCUMENTS",
+    "becomesEligibleOn": "2055-03-10"
+  },
+  {
+    "schemeId": "ignwps",
+    "name": "Indira Gandhi National Widow Pension Scheme (IGNWPS)",
+    "status": "NOT_ELIGIBLE",
+    "documentReadiness": "MISSING_DOCUMENTS",
+    "becomesEligibleOn": null
+  },
+  {
+    "schemeId": "pm_svanidhi",
+    "name": "PM Street Vendor's AtmaNirbhar Nidhi (PM SVANidhi)",
+    "status": "NEEDS_MORE_INFORMATION",
+    "documentReadiness": "MISSING_DOCUMENTS",
+    "becomesEligibleOn": null
+  },
+  {
+    "schemeId": "pm_vishwakarma",
+    "name": "PM Vishwakarma",
+    "status": "NEEDS_MORE_INFORMATION",
+    "documentReadiness": "READY",
+    "becomesEligibleOn": null
+  },
+  {
+    "schemeId": "pmay_u",
+    "name": "Pradhan Mantri Awas Yojana – Urban 2.0 (PMAY-U 2.0)",
+    "status": "NOT_ELIGIBLE",
+    "documentReadiness": "MISSING_DOCUMENTS",
+    "becomesEligibleOn": null
+  },
+  {
+    "schemeId": "pmjdy",
+    "name": "Pradhan Mantri Jan Dhan Yojana (PMJDY)",
+    "status": "NOT_ELIGIBLE",
+    "documentReadiness": "READY",
+    "becomesEligibleOn": null
+  },
+  {
+    "schemeId": "pmjjby",
+    "name": "Pradhan Mantri Jeevan Jyoti Bima Yojana (PMJJBY)",
+    "status": "ELIGIBLE",
+    "documentReadiness": "MISSING_DOCUMENTS",
+    "becomesEligibleOn": null
+  },
+  {
+    "schemeId": "pmmvy",
+    "name": "Pradhan Mantri Matru Vandana Yojana (PMMVY)",
+    "status": "NEEDS_MORE_INFORMATION",
+    "documentReadiness": "MISSING_DOCUMENTS",
+    "becomesEligibleOn": null
+  },
+  {
+    "schemeId": "pmmy",
+    "name": "Pradhan Mantri MUDRA Yojana (PMMY)",
+    "status": "NEEDS_MORE_INFORMATION",
+    "documentReadiness": "READY",
+    "becomesEligibleOn": null
+  },
+  {
+    "schemeId": "pmsby",
+    "name": "Pradhan Mantri Suraksha Bima Yojana (PMSBY)",
+    "status": "ELIGIBLE",
+    "documentReadiness": "MISSING_DOCUMENTS",
+    "becomesEligibleOn": null
+  },
+  {
+    "schemeId": "pmuy",
+    "name": "Pradhan Mantri Ujjwala Yojana (PMUY)",
+    "status": "ELIGIBLE",
+    "documentReadiness": "MISSING_DOCUMENTS",
+    "becomesEligibleOn": null
+  },
+  {
+    "schemeId": "stand_up_india",
+    "name": "Stand-Up India",
+    "status": "NEEDS_MORE_INFORMATION",
+    "documentReadiness": "READY",
+    "becomesEligibleOn": null
+  }
+]

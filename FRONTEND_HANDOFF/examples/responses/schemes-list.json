@@ -1,0 +1,73 @@
+{
+  "items": [
+    {
+      "id": "pmjjby",
+      "name": "Pradhan Mantri Jeevan Jyoti Bima Yojana (PMJJBY)",
+      "description": "One-year life insurance, renewable every year, covering death due to any reason.",
+      "ministry": "Department of Financial Services, Ministry of Finance",
+      "level": "CENTRAL",
+      "state": null,
+      "categories": [
+        "insurance"
+      ],
+      "sourceUrl": "https://financialservices.gov.in/pradhan-mantri-jeevan-jyoti-bima-yojana-pmjjby",
+      "applicationUrl": "https://jansuraksha.gov.in/",
+      "status": "ACTIVE",
+      "deadline": null,
+      "verification": {
+        "reviewStatus": "APPROVED",
+        "humanVerified": false,
+        "humanVerifiedAt": null,
+        "completeness": "COMPLETE",
+        "knownGaps": [],
+        "verificationMethod": "AI_ASSISTED_CURATION_WITH_VERBATIM_QUOTE_CHECK",
+        "ruleVersion": 3,
+        "origin": "CURATED",
+        "reviewedAt": "2026-11-28T00:00:00.000Z",
+        "lastVerifiedAt": "2026-11-28T00:00:00.000Z",
+        "sourceStatus": "UNCHECKED",
+        "sourceCheckedAt": null,
+        "sourceChangedAt": null,
+        "reviewRequired": false
+      },
+      "applicationWindow": {
+        "note": "Application availability has not been established.",
+        "status": "UNKNOWN"
+      },
+      "benefits": [
+        {
+          "text": "₹2 lakh life cover for death due to any reason.",
+          "citation": {
+            "url": "https://financialservices.gov.in/pradhan-mantri-jeevan-jyoti-bima-yojana-pmjjby",
+            "quote": "It offers coverage of Rs. Two lacs for death due to any reason"
+          }
+        },
+        {
+          "text": "Premium ₹436 per year.",
+          "citation": {
+            "url": "https://financialservices.gov.in/pradhan-mantri-jeevan-jyoti-bima-yojana-pmjjby",
+            "quote": "Annual premium is Rs.436 per year"
+          }
+        }
+      ]
+    }
+  ],
+  "total": 2,
+  "categories": [
+    "banking",
+    "credit",
+    "disability",
+    "employment",
+    "entrepreneurship",
+    "financial-inclusion",
+    "health",
+    "household",
+    "housing",
+    "insurance",
+    "maternity",
+    "pension",
+    "senior-citizens",
+    "skills",
+    "women"
+  ]
+}

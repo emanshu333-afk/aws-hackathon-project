@@ -1,3 +1,5 @@
+> **Superseded:** the complete frontend handoff now lives in [FRONTEND_HANDOFF/](FRONTEND_HANDOFF/README.md) (integration guide, API reference, tested client, example responses, Postman, OpenAPI).
+
 # Frontend handoff
 
 Written for the frontend developer(s). There is **no frontend in this repository yet**; everything below is ready to connect to. Full endpoint shapes are in [API.md](API.md); the auth/refresh client pattern is in [backend/docs/FRONTEND_HANDOFF.md](backend/docs/FRONTEND_HANDOFF.md) (unchanged and still valid).

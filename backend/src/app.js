@@ -124,6 +124,19 @@ export function createApp(db, config, overrides = {}) {
     }),
   );
   api.get("/health", live);
+  // Friendly entry point for developers: what this API is and where to go next. No configuration
+  // or secrets are exposed; the lab link appears only when demo mode is enabled.
+  api.get("/", (req, res) =>
+    ok(res, {
+      name: "FairShare API",
+      version: "v1",
+      health: "/api/v1/health",
+      readiness: "/ready",
+      meta: "/api/v1/meta",
+      docs: config.NODE_ENV === "development" ? { swaggerUi: "/docs", openapi: "/openapi.json" } : null,
+      systemLab: labEnabled ? "/lab/" : null,
+    }),
+  );
   api.get("/meta", (req, res) =>
     ok(res, {
       languages: config.SUPPORTED_LANGUAGES.map((code) => ({ code, name: LANGUAGE_NAMES[code] ?? code })),
