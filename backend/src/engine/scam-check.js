@@ -166,6 +166,14 @@ function verify(text, scheme) {
   if (!scheme?.version || scheme.sourceStatus === "REVIEW_REQUIRED")
     return unknown;
   const key = normalize(text).replace(/[.!।]+$/, "");
+  const deadline=/^(?:application deadline|last date to apply|आवेदन की अंतिम तिथि|ਅਰਜ਼ੀ ਦੀ ਆਖਰੀ ਮਿਤੀ)\s*[:=]?\s*(\d{4}-\d{2}-\d{2})$/u.exec(key);
+  if(deadline){
+    const w=scheme.version.assurance?.applicationWindow;
+    const valid=d=>typeof d==="string" && /^\d{4}-\d{2}-\d{2}$/.test(d) && Number.isFinite(Date.parse(d)) && new Date(d).toISOString().slice(0,10)===d;
+    if(valid(deadline[1]) && valid(w?.until) && ["OPEN","CLOSED"].includes(w.status) && w.citation?.quote && w.citation.url)
+      return {type:"DEADLINE",outcome:deadline[1]===w.until?"SUPPORTED":"CONTRADICTED",evidence:w.citation};
+    return {type:"DEADLINE",outcome:"UNVERIFIED"};
+  }
   // Full-passage equality preserves qualifiers, amounts, currency, frequency and benefit type.
   const leaves = [];
   function visit(node) {

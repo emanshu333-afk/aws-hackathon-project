@@ -11,6 +11,7 @@
 // Isolation: all state changes target two synthetic accounts on the reserved .invalid domain.
 // Pass/fail is computed from checks on the actual result, never hardcoded.
 // The lab is only mounted when DEMO_LAB_ENABLED=true outside production, and only for ADMINs.
+import {documentValidity,effectiveDocuments,renewalSteps} from "../engine/document-validity.js";
 import { randomUUID } from "node:crypto";
 import { makeAi, untrusted, AiUnavailable } from "../lib/ai.js";
 import { makeVault } from "../lib/crypto.js";
@@ -142,6 +143,28 @@ export function makeLab(services, { getApp }) {
 
   // ---------------------------------------------------------------- scenarios
   const scenarios = [
+    S({id:"profile-contradiction",category:"Eligibility",name:"Clarify conflicting household income",expected:"The affected income rule requests clarification.",simulated:"Income answers and policy fixture",explain:ex("Detect an inconsistent total.","A conflicting answer could wrongly approve a family.","Mask the disputed fields before evaluation.","Three-valued rules.","Only explicit contradictions are detected."),async run(){
+      const s=fixtureScheme("lab_income","Income fixture",{all:[fixtureLeaf("income","annualFamilyIncome","lte",200,"Household income ceiling")]});
+      const r=evaluateScheme(s,s.version,{annualFamilyIncome:100,annualPersonalIncome:200});
+      return {checks:[["Income is unknown",r.status==="NEEDS_MORE_INFORMATION"],["Clarification surfaced",r.clarifications.some(c=>c.code==="INCOME_TOTAL")]],actual:r.status,details:r.clarifications};
+    }}),
+    S({id:"renewal-boundary",category:"Documents",name:"Document valid through its expiry day",expected:"Available on the expiry date; excluded from the following day.",simulated:"Dated certificate and IST clock",explain:ex("Check a certificate at midnight.","Expired proof cannot make an application ready.","Compare the civil date and ask the issuer about unverified renewal steps.","Date arithmetic and evidence filtering.","Issuer processing times remain unknown."),async run(){
+      const rows=[{docType:"income_certificate",expiresOn:"2026-11-28"}],p={documents:["income_certificate"]};
+      const before=documentValidity(rows,new Date("2026-11-28T18:29:59Z")),after=documentValidity(rows,new Date("2026-11-28T18:30:00Z"));
+      const plan=renewalSteps(after,[]);
+      return {checks:[["Inclusive",effectiveDocuments(p,before).documents.length===1],["Excluded",effectiveDocuments(p,after).documents.length===0],["Unverified renewal",plan[0].statusDetail==="CONFIRM_WITH_ISSUER"]],actual:after[0].status,details:plan};
+    }}),
+    S({id:"scam-application-deadline",category:"Scam Detection",name:"Compare a message to a cited application deadline",expected:"A different date contradicts the verified application window.",simulated:"Synthetic scheme, official-passage fixture, dates and message",explain:ex("Check a deadline independently.","Lending and program end dates can mislead applicants.","Compare a normalized date to the approved cited application window.","Calendar validation and exact comparison.","Unrepresented deadlines remain unverified."),async run(){
+      const s=fixtureScheme("lab_date","Lab Calendar",{all:[]},{assurance:{applicationWindow:{status:"OPEN",until:"2026-11-28",citation:{url:"https://lab.fairshare.invalid/",quote:"Fixture: applications close on 28 November 2026."}}}});
+      const r=analyzeMessage({schemeId:s.id,message:"Application deadline: 2026-11-29"},[s],[]);
+      return {checks:[["Mismatch",r.result==="CONTRADICTED"]],actual:r.result,details:r.claims};
+    }}),
+    S({id:"secondary-failover",category:"Reliability and Failure Handling",name:"Switch public evidence to a secondary provider",expected:"A primary outage yields one bounded secondary call.",simulated:"Both provider HTTP responses; no external API accessed",explain:ex("Fail over one public question.","A busy provider should not take down chat.","Inject a 503 and return a JSON selection from the secondary.","Shared AI client, separate keys, one caller reservation.","Live secondary credentials are needed in deployment."),async run(){
+      let calls=0;
+      const client=makeAi({AI_ENABLED:true,GEMINI_API_KEY:"fixture",GEMINI_MODEL:"fixture",GROQ_API_KEY:"fixture",GROQ_MODEL:"fixture",AI_TIMEOUT_MS:1000,AI_MAX_RETRIES:0},{fetchImpl:async url=>{calls++;return url.includes("groq.com")?Response.json({choices:[{message:{content:'{"answer":"Fixture","citations":[1]}'}}]}):Response.json({}, {status:503});}});
+      const r=await client.generate({feature:"assistant",system:"select evidence",prompt:untrusted("Fixture","public-evidence"),responseSchema:{type:"OBJECT"}});
+      return {checks:[["Secondary selected",r.model==="groq/fixture"],["Bounded calls",calls===2]],actual:r.model,details:{calls}};
+    }}),
     // ===== AI Intelligence & Reliability
     S({ id: "ai-429", category: "Reliability and Failure Handling", name: "Simulate HTTP 429", simulated: "Provider response (429 + Retry-After: 30)", expected: "No in-place retry; account cooldown set; citizen gets a verified deterministic answer.",
       explain: ex("Rate-limit handling in the AI client.", "Free AI tiers hit 429 often; retry storms waste quota and slow every user.", "The real makeAi() maps 429 to QUOTA_EXHAUSTED, records the Retry-After as a cooldown and stops. The assistant then answers from the rules engine.", "Typed failures, cooldown map, deterministic fallback.", "Proves our handling of a 429 response; it does not test Google's real quota behaviour."),

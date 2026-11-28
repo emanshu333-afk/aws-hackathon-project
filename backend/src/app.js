@@ -67,7 +67,7 @@ export function buildServices(db, config, overrides = {}) {
   citizenRef = citizen;
   const billing = overrides.billing ?? makeBillingService(db, config, { notifications });
   const documents = overrides.documents ?? makeDocumentService(db, vault, { ai, citizen });
-  const assistant = overrides.assistant ?? makeAssistant({ ai, translator, store });
+  const assistant = overrides.assistant ?? makeAssistant({ ai, translator, store, deadlineMs:config.CHAT_DEADLINE_MS });
   const ingestion = overrides.ingestion ?? makeIngestion(db, config, { ai, sources, store, log });
   const receipts = overrides.receipts ?? makeReceiptService(db, { store, citizen, config });
   return { db, config, vault, ai, translator, dataGov, store, sources, citizen, documents, assistant, ingestion, receipts, economics, notifications, family, billing };

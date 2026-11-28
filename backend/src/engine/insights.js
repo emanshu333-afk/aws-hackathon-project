@@ -47,7 +47,7 @@ const expectedValue = (leaf) => (leaf.op === "isTrue" ? true : leaf.op === "isFa
 
 /** Compatibility report for a set of schemes + a recommended verified combination. */
 export function compatibilityReport(evaluations, selectedIds) {
-  const pool = evaluations.filter((e) => (selectedIds ? selectedIds.includes(e.scheme.id) : e.result.status === ELIGIBLE));
+  const pool = evaluations.filter((e) => (selectedIds ? selectedIds.includes(e.scheme.id) : e.result.status === ELIGIBLE && e.result.application.windowOpen !== false));
   const pairs = [];
   for (let i = 0; i < pool.length; i++)
     for (let j = i + 1; j < pool.length; j++) pairs.push(compatibilityOf(pool[i].scheme, pool[j].scheme));

@@ -78,6 +78,21 @@ describe.skipIf(!configured)("Scheme platform with PostgreSQL", () => {
     del: (p) => request(app).delete("/api/v1" + p).set("Authorization", "Bearer " + t),
   });
 
+  it("returns clarification prompts and excludes expired proof through the citizen API", async () => {
+    const {token, id} = await register();
+    const client = as(token);
+    const saved = await client.patch("/me/profile").send({facts:{
+      annualFamilyIncome: 100, annualPersonalIncome: 200, documents: ["income_certificate"]
+    }}).expect(200);
+    expect(saved.body.data.clarifications[0].code).toBe("INCOME_TOTAL");
+    await db.userDocument.create({data:{userId:id, docType:"income_certificate", source:"UPLOAD_CONFIRMED", expiresOn:new Date("2000-01-01")}});
+    const profile = (await client.get("/me/profile").expect(200)).body.data;
+    expect(profile.profile.documents).toEqual([]);
+    expect(profile.documentValidity[0].status).toBe("EXPIRED");
+    const planner = (await client.get("/me/pathfinder").expect(200)).body.data;
+    expect(planner.renewals[0].statusDetail).toBe("CONFIRM_WITH_ISSUER");
+  });
+
   beforeAll(async () => {
     assertTestDatabase();
     config = { ...settings(), AI_ENABLED: true, GOVERNMENT_API_ENABLED: true, FRESHNESS_CACHE_MINUTES: 0 };

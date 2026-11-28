@@ -45,6 +45,9 @@ const TRANSIENT = new Set([500, 502, 503, 504]);
 
 export function makeAi(config, { db = null, fetchImpl = fetch, now = () => Date.now(), sleep = (ms) => new Promise((r) => setTimeout(r, ms)), random = Math.random, onUsage = null } = {}) {
   const models = [...new Set([config.GEMINI_MODEL, ...(config.GEMINI_FALLBACK_MODELS ?? [])])].slice(0, 3);
+  const secondary = config.GROQ_API_KEY && config.GROQ_MODEL ? "groq/"+config.GROQ_MODEL : null;
+  const unavailableModels=new Set();
+  let secondaryCooldown=0;
   let accountCooldown = 0;
   const cooldownUntil = new Map();
   const memCache = new Map();
@@ -83,7 +86,7 @@ export function makeAi(config, { db = null, fetchImpl = fetch, now = () => Date.
     else active--;
   };
 
-  const enabled = () => config.AI_ENABLED && Boolean(config.GEMINI_API_KEY);
+  const enabled = () => config.AI_ENABLED && Boolean(config.GEMINI_API_KEY || secondary);
 
   /** Reserve one provider call against the daily budget (IST calendar day). */
   async function takeBudget() {
@@ -148,19 +151,22 @@ export function makeAi(config, { db = null, fetchImpl = fetch, now = () => Date.
   }
 
   async function callModel(model, body, timeoutMs) {
+    const groq=model===secondary;
+    const payload=groq?{model:config.GROQ_MODEL,messages:[{role:"system",content:body.systemInstruction.parts[0].text+" Return a JSON object with answer and citations."},{role:"user",content:body.contents[0].parts[0].text}],response_format:{type:"json_object"},temperature:0}:body;
     const res = await fetchImpl(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+      groq?"https://api.groq.com/openai/v1/chat/completions":`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
       {
         method: "POST",
-        headers: { "content-type": "application/json", "x-goog-api-key": config.GEMINI_API_KEY },
-        body: JSON.stringify(body),
+        headers: { "content-type": "application/json", ...(groq?{authorization:"Bearer "+config.GROQ_API_KEY}:{"x-goog-api-key":config.GEMINI_API_KEY}) },
+        redirect:"error", body: JSON.stringify(payload),
         signal: AbortSignal.timeout(timeoutMs),
       },
     );
     let json = null;
     try {
       json = await res.json();
-    } catch {
+    } catch (err) {
+      if (err.name === "AbortError" || err.name === "TimeoutError") throw err;
       /* non-JSON error body */
     }
     if (!res.ok) {
@@ -181,12 +187,12 @@ export function makeAi(config, { db = null, fetchImpl = fetch, now = () => Date.
       throw err;
     }
     const usage = {
-      inputTokens: Number(json?.usageMetadata?.promptTokenCount ?? 0) || 0,
+      inputTokens: Number(json?.usageMetadata?.promptTokenCount ?? json?.usage?.prompt_tokens ?? 0) || 0,
       // Thinking tokens are billed as output tokens.
-      outputTokens: (Number(json?.usageMetadata?.candidatesTokenCount ?? 0) || 0) + (Number(json?.usageMetadata?.thoughtsTokenCount ?? 0) || 0),
+      outputTokens: (Number(json?.usageMetadata?.candidatesTokenCount ?? json?.usage?.completion_tokens ?? 0) || 0) + (Number(json?.usageMetadata?.thoughtsTokenCount ?? 0) || 0),
     };
     const cand = json?.candidates?.[0];
-    const text = cand?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
+    const text = groq ? json?.choices?.[0]?.message?.content : cand?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
     if (!text) throw Object.assign(new AiUnavailable("PROVIDER_ERROR", `Empty AI response (${cand?.finishReason ?? "no candidate"})`), { usage });
     return { text, usage };
   }
@@ -204,7 +210,8 @@ export function makeAi(config, { db = null, fetchImpl = fetch, now = () => Date.
    */
   async function generate({ system, prompt, responseSchema, validate, cache, thinkingBudget = 0, timeoutMs, temperature = 0.2, feature = "unspecified", actorId = null }) {
     if (!config.AI_ENABLED) throw new AiUnavailable("DISABLED", "AI features are disabled");
-    if (!config.GEMINI_API_KEY) throw new AiUnavailable("NOT_CONFIGURED", "AI is not configured");
+    const allowSecondary=secondary && feature==="assistant" && typeof prompt==="string" && prompt.startsWith('<untrusted_content source="public-evidence">');
+    if (!config.GEMINI_API_KEY && !allowSecondary) throw new AiUnavailable("NOT_CONFIGURED", "AI is not configured");
     if (cache) {
       const hit = await cacheGet(cache);
       if (hit !== undefined) {
@@ -229,23 +236,28 @@ export function makeAi(config, { db = null, fetchImpl = fetch, now = () => Date.
     const deadline = performance.now() + allowed;
     await acquire(allowed);
     try {
-      for (const model of models) {
-        if (accountCooldown > now()) throw new AiUnavailable("QUOTA_EXHAUSTED", "Provider cooldown active");
+      const primary=feature==="assistant" && config.GEMINI_CHAT_MODEL ? [...new Set([config.GEMINI_CHAT_MODEL,...models])].slice(0,3):models;
+      const chain=[...(config.GEMINI_API_KEY?primary.slice(0,1):[]),...(allowSecondary?[secondary]:[]),...(config.GEMINI_API_KEY?primary.slice(1):[])];
+      for (const model of chain) {
+        if(unavailableModels.has(model))continue;
+        const provider=model===secondary?"groq":"gemini";
+        if ((model===secondary?secondaryCooldown:accountCooldown)>now()){lastErr=new AiUnavailable("QUOTA_EXHAUSTED","Provider cooldown active");continue;}
         if ((cooldownUntil.get(model) ?? 0) > now()) {
           lastErr = new AiUnavailable("QUOTA_EXHAUSTED", "AI quota temporarily exhausted");
           continue;
         }
         let nextModel = false;
         for (let attempt = 0; attempt <= (config.AI_MAX_RETRIES ?? 1) && !nextModel; attempt++) {
+          if (performance.now() >= deadline) throw new AiUnavailable("TIMEOUT", "AI request deadline exceeded");
+          if (!(await takeBudget())) throw new AiUnavailable("BUDGET_EXHAUSTED", "Daily AI budget reached");
           const remaining = Math.ceil(deadline - performance.now());
           if (remaining <= 0) throw new AiUnavailable("TIMEOUT", "AI request deadline exceeded");
-          if (!(await takeBudget())) throw new AiUnavailable("BUDGET_EXHAUSTED", "Daily AI budget reached");
           stats.calls++;
           if (attempt > 0) stats.retries++;
           const started = performance.now();
           let usage = { inputTokens: 0, outputTokens: 0 };
           try {
-            const r = await callModel(model, body, remaining);
+            const r = await callModel(model, body, Math.min(remaining,config.AI_ATTEMPT_MS??9000));
             usage = r.usage;
             let output = r.text;
             if (responseSchema) {
@@ -262,7 +274,7 @@ export function makeAi(config, { db = null, fetchImpl = fetch, now = () => Date.
             }
             const cost = estimateCostUsd(config.AI_MODEL_PRICING, model, usage.inputTokens, usage.outputTokens);
             account(model, usage, cost);
-            emit({ feature, actorId, provider: "gemini", model, outcome: "SUCCESS", cached: false, ...usage, estimatedCostUsd: cost, latencyMs: Math.round(performance.now() - started), retry: attempt > 0 });
+            emit({ feature, actorId, provider, model, outcome: "SUCCESS", cached: false, ...usage, estimatedCostUsd: cost, latencyMs: Math.round(performance.now() - started), retry: attempt > 0 });
             stats.lastModel = model;
             if (cache) await cacheSet(cache, output);
             return { output, model, cached: false, usage: { ...usage, estimatedCostUsd: cost } };
@@ -275,10 +287,11 @@ export function makeAi(config, { db = null, fetchImpl = fetch, now = () => Date.
                 : e?.name === "TimeoutError" || e?.name === "AbortError"
                   ? new AiUnavailable("TIMEOUT", "AI did not respond in time")
                   : Object.assign(new AiUnavailable("PROVIDER_ERROR", "AI provider unreachable"), { transient: true });
+            if(lastErr.status===404)unavailableModels.add(model);
             stats.lastError = lastErr.code;
             const cost = estimateCostUsd(config.AI_MODEL_PRICING, model, usage.inputTokens, usage.outputTokens);
             account(model, usage, cost);
-            emit({ feature, actorId, provider: "gemini", model, outcome: lastErr.code, cached: false, ...usage, estimatedCostUsd: cost, latencyMs: Math.round(performance.now() - started), retry: attempt > 0, httpStatus: lastErr.status ?? null });
+            emit({ feature, actorId, provider, model, outcome: lastErr.code, cached: false, ...usage, estimatedCostUsd: cost, latencyMs: Math.round(performance.now() - started), retry: attempt > 0, httpStatus: lastErr.status ?? null });
             if (lastErr.code === "QUOTA_EXHAUSTED") {
               stats.rateLimited++;
               if (lastErr.modelOnly) {
@@ -286,10 +299,11 @@ export function makeAi(config, { db = null, fetchImpl = fetch, now = () => Date.
                 nextModel = true;
                 continue;
               }
-              accountCooldown = now() + lastErr.retryMs;
-              throw lastErr;
+              if(model===secondary)secondaryCooldown=now()+lastErr.retryMs;else accountCooldown=now()+lastErr.retryMs;
+              nextModel=true;continue;
             }
-            if (lastErr.code === "TIMEOUT" || lastErr.code === "INVALID_KEY") throw lastErr; // same key/deadline for every model
+            if(lastErr.code==="INVALID_KEY" && !allowSecondary)throw lastErr;
+            if(lastErr.code==="TIMEOUT" || lastErr.code==="INVALID_KEY"){nextModel=true;continue;} // same key/deadline for every model
             if (!lastErr.transient) {
               nextModel = true; // INVALID_OUTPUT / non-transient error: try the next model
               continue;
@@ -331,6 +345,7 @@ export function makeAi(config, { db = null, fetchImpl = fetch, now = () => Date.
       ...stats,
       enabled: enabled(),
       models,
+      unavailableModels:[...unavailableModels],
       coolingDown: models.filter((m) => (cooldownUntil.get(m) ?? 0) > now()),
       accountCooldownUntil: accountCooldown > now() ? new Date(accountCooldown).toISOString() : null,
       dailyBudget: { limit: config.AI_DAILY_REQUEST_BUDGET ?? null, usedToday: budget.day === istDate(new Date(now())).iso ? budget.used : 0, scope: budgetStore ? "shared-database" : "per-process" },

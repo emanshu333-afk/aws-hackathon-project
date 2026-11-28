@@ -166,7 +166,7 @@ export function validateClaims(answer, evidenceText) {
   return { ok: unsupported.length === 0, unsupported, checked: numbers.length + urls.length };
 }
 
-export function makeAssistant({ ai, translator, store }) {
+export function makeAssistant({ ai, translator, store, deadlineMs=3000 }) {
   async function templateAnswer({ intent, focus, evaluations, language, schemes, message = "" }) {
     const L = T[language] ?? T.en;
     const lines = [];
@@ -282,11 +282,11 @@ export function makeAssistant({ ai, translator, store }) {
       }
       const prompt = untrusted(JSON.stringify(sources), "public-evidence");
       let timer;
-      const timeout = new Promise((_, reject)=>{ timer=setTimeout(()=>reject(Object.assign(Error(),{code:"TIMEOUT"})),3500); });
+      const timeout = new Promise((_, reject)=>{ timer=setTimeout(()=>reject(Object.assign(Error(),{code:"TIMEOUT"})),deadlineMs+500); });
       const {output, model, cached} = await Promise.race([timeout, ai.generate({
         system: SYSTEM, prompt, cache: cacheKey("public-overview-v2",sources,language),
         responseSchema:{type:"OBJECT",properties:{answer:{type:"STRING"},citations:{type:"ARRAY",items:{type:"INTEGER"}}},required:["answer","citations"]},
-        validate:answerValidator, timeoutMs:3000, feature: "assistant", actorId,
+        validate:answerValidator, timeoutMs:deadlineMs, feature: "assistant", actorId,
       })]).finally(()=>clearTimeout(timer));
       mark("modelMs", t);
       timings.model = model;

@@ -1,7 +1,8 @@
 // Citizen profile (encrypted), re-evaluation, newly-eligible notifications and dashboard.
 import { evaluateAll, rankEligible, barrierReport, classify } from "../engine/insights.js";
 import { ELIGIBLE, NEEDS_INFO, NOT_ELIGIBLE } from "../engine/eligibility.js";
-import { FIELDS } from "../engine/fields.js";
+import {documentValidity,effectiveDocuments} from "../engine/document-validity.js";
+import { FIELDS,profileClarifications } from "../engine/fields.js";
 import { DOCUMENT_TYPES } from "../data/documents.js";
 import { enrolmentsOf } from "../engine/conflicts.js";
 import { effectiveProfile } from "./family.js";
@@ -9,10 +10,16 @@ import { effectiveProfile } from "./family.js";
 const aad = (userId) => `profile:${userId}`;
 
 export function makeCitizenService(db, vault, store, { family = null, notifications = null } = {}) {
+  async function validityFor(userId,now){
+    const rows=await db.userDocument.findMany({where:{userId},select:{docType:true,expiresOn:true}});
+    return documentValidity(rows,now);
+  }
   async function getProfile(userId) {
     const row = await db.citizenProfile.findUnique({ where: { userId } });
-    if (!row) return { profile: {}, language: null, onboardingCompletedAt: null, exists: false };
-    return { profile: vault.open(row.dataEnc, aad(userId)), language: row.language, onboardingCompletedAt: row.onboardingCompletedAt, exists: true, updatedAt: row.updatedAt };
+    if (!row) return { profile: {}, documentValidity:[],clarifications:[],language: null, onboardingCompletedAt: null, exists: false };
+    const validity=await validityFor(userId);
+    const profile=effectiveDocuments(vault.open(row.dataEnc,aad(userId)),validity);
+    return { profile,documentValidity:validity,clarifications:profileClarifications(profile), language: row.language, onboardingCompletedAt: row.onboardingCompletedAt, exists: true, updatedAt: row.updatedAt };
   }
 
   /** Merge (PATCH) or replace (PUT) facts. null removes a fact. Then re-evaluate. */
@@ -44,8 +51,9 @@ export function makeCitizenService(db, vault, store, { family = null, notificati
       if (e.code !== "P2002") throw e;
       result = await attempt();
     }
+    result=effectiveDocuments(result,await validityFor(userId));
     const evaluation = await reevaluate(userId, result);
-    return { profile: result, newlyEligible: evaluation.newlyEligible };
+    return { profile: result, clarifications: profileClarifications(result), newlyEligible: evaluation.newlyEligible };
   }
 
   /**
@@ -69,6 +77,7 @@ export function makeCitizenService(db, vault, store, { family = null, notificati
   const stateOf = (r) => (r.status === ELIGIBLE && r.application.windowOpen === false ? "ELIGIBLE_WINDOW_CLOSED" : r.status);
 
   async function reevaluate(userId, profile, { now = new Date() } = {}) {
+    profile=effectiveDocuments(profile,await validityFor(userId,now));
     const schemes = await store.activeSchemes();
     const evaluations = evaluateAll(schemes, profile, { now });
     const previous = Object.fromEntries((await db.eligibilitySnapshot.findMany({ where: { userId } })).map((s) => [s.schemeId, s]));
@@ -217,6 +226,7 @@ export function makeCitizenService(db, vault, store, { family = null, notificati
     const byId = Object.fromEntries(evaluations.map((e) => [e.scheme.id, e]));
     const filled = Object.keys(FIELDS).filter((k) => profile[k] !== undefined).length;
     return {
+      clarifications:profileClarifications(profile),
       profileStatus: { exists, completeness: Math.round((filled / Object.keys(FIELDS).length) * 100), onboardingCompleted: Boolean(onboardingCompletedAt), language },
       summary: { eligible: eligible.length, eligibleToConfirm: toConfirm.length, staleReview: cat("STALE_REVIEW").length, windowClosed: cat("WINDOW_CLOSED").length, notEligible: cat("NOT_ELIGIBLE").length, needsMoreInformation: needsInfo.length, correctable: correctable.length, savedCount: saved.length, unreadNotifications: unread, schemesEvaluated: evaluations.length },
       eligible: eligible.map(card),

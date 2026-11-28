@@ -71,7 +71,7 @@ export function citizenRoutes({ db, config, vault, store, citizen, documents, as
       }
     }
     const result = await citizen.saveProfile(req.user.id, facts, { replace, language, onboardingCompleted });
-    ok(res, { profile: result.profile, newlyEligible: result.newlyEligible, popup: config.FEATURE_ELIGIBILITY_POPUP && result.newlyEligible.length > 0 }, "Profile saved");
+    ok(res, { profile: result.profile, clarifications: result.clarifications, newlyEligible: result.newlyEligible, popup: config.FEATURE_ELIGIBILITY_POPUP && result.newlyEligible.length > 0 }, "Profile saved");
   };
   r.patch("/profile", limiter(60_000, 60), validate(profileBody), saveHandler(false));
   r.put("/profile", limiter(60_000, 60), validate(profileBody), saveHandler(true));
@@ -352,8 +352,8 @@ export function citizenRoutes({ db, config, vault, store, citizen, documents, as
     costEstimates: z.record(z.enum(ACTIONS.map((a) => a.id)), z.number().int().min(0).max(100_000)).optional(),
   });
   const runPath = async (req, res, body) => {
-    const { profile } = await citizen.getProfile(req.user.id);
-    ok(res, pathfinder(await store.activeSchemes(), profile, body));
+    const { profile, documentValidity=[] } = await citizen.getProfile(req.user.id);
+    ok(res, pathfinder(await store.activeSchemes(), profile, {...body,documentValidity}));
   };
   r.get("/pathfinder", limiter(60_000, 30), (req, res) => runPath(req, res, {}));
   r.post("/pathfinder", limiter(60_000, 30), validate(pathBody), (req, res) => runPath(req, res, req.body));

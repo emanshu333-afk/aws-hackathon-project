@@ -131,8 +131,18 @@ export function dateTurning(dateOfBirth, years) {
 }
 
 /** Values derived from stored facts at evaluation time. */
+export function profileClarifications(p={}) {
+  const findings=[];
+  const check=(conflict,code,fields,question)=>{if(conflict)findings.push({code,fields,question});};
+  check(Number.isFinite(p.annualPersonalIncome)&&Number.isFinite(p.annualFamilyIncome)&&p.annualPersonalIncome>p.annualFamilyIncome,"INCOME_TOTAL",["annualPersonalIncome","annualFamilyIncome"],"Does the annual household total include your own income for the same year?");
+  check(p.breadwinnerDied===false && Number.isFinite(p.breadwinnerAgeAtDeath),"BREADWINNER_STATUS",["breadwinnerDied","breadwinnerAgeAtDeath"],"Please confirm the breadwinner status and whether an age at death applies.");
+  check(p.hasDisability===false && p.disabilityPercent>0,"DISABILITY_STATUS",["hasDisability","disabilityPercent"],"Please confirm the disability declaration and recorded percentage.");
+  check(p.isGovtEmployeeFamily===false && p.employmentStatus==="government_employee","GOVERNMENT_EMPLOYMENT",["employmentStatus","isGovtEmployeeFamily"],"Does the household declaration include your own government employment?");
+  return findings;
+}
 export function deriveFacts(profile, now = new Date()) {
   const facts = { ...profile };
+  for(const f of profileClarifications(profile))for(const key of f.fields)delete facts[key];
   if (profile.dateOfBirth) facts.age = ageOn(profile.dateOfBirth, now);
   facts.today = istDate(now).iso;
   return facts;

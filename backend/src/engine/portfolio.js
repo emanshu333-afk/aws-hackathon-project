@@ -161,7 +161,7 @@ function nextActionsFor(entry, scheme, result) {
   if (entry.eligibility === "ELIGIBLE_TO_CONFIRM") a.push({ type: "CONFIRM_CONDITIONS", text: "Some official conditions are not modelled. Confirm them with the office before applying.", knownGaps: result.assurance.knownGaps });
   if (result.application.windowStatus === "UNKNOWN" && result.status !== NOT_ELIGIBLE) a.push({ type: "CHECK_WINDOW", text: "FairShare has no verified statement that applications are open. Check with the office or official website before applying.", url: scheme.applicationUrl ?? scheme.sourceUrl });
   if (result.application.windowStatus === "CLOSED") a.push({ type: "WAIT", text: "Applications are closed according to the official source." });
-  if (entry.eligibility === "ELIGIBLE_CONFIRMED" && !result.documentReadiness.missing.length && result.application.windowStatus !== "CLOSED") a.push({ type: "APPLY", text: "You can apply.", url: scheme.applicationUrl ?? scheme.sourceUrl });
+  if (entry.eligibility === "ELIGIBLE_CONFIRMED" && !result.documentReadiness.missing.length && result.application.windowStatus === "OPEN") a.push({ type: "APPLY", text: "You can apply.", url: scheme.applicationUrl ?? scheme.sourceUrl });
   return a;
 }
 

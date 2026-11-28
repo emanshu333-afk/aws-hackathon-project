@@ -75,7 +75,7 @@ describe.skipIf(!configured)("System Lab (Judge Demo Mode)", () => {
     await request(app).post("/api/v1/lab/reset").set("Authorization", `Bearer ${admin}`).expect(200);
     const all = (await request(app).post("/api/v1/lab/run-all").set("Authorization", `Bearer ${admin}`).expect(200)).body.data;
     const failures = all.results.filter((r) => r.status !== "PASS").map((r) => `${r.id}: ${r.actual} ${JSON.stringify(r.checks.filter((c) => !c.pass))} ${JSON.stringify(r.details?.error ?? "")}`);
-    expect(failures).toEqual([]);
+    expect(failures,failures.join("\n")).toEqual([]);
     expect(all.summary.pass).toBe(list.length);
     // Running everything twice works (state is self-contained per scenario).
     const again = (await request(app).post("/api/v1/scenarios/none").set("Authorization", `Bearer ${admin}`)).status;

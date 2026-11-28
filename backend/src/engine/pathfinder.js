@@ -6,11 +6,13 @@
 import { evaluateScheme, ELIGIBLE, NOT_ELIGIBLE } from "./eligibility.js";
 import { optimize, baseline } from "./optimizer.js";
 import { ACTIONS, OBTAINABLE_FACTS } from "../data/actions.js";
+import { renewalSteps,effectiveDocuments } from "./document-validity.js";
 import { DOCUMENTS } from "../data/documents.js";
 
 const factId = (f) => `fact:${f}`;
 
-export function buildProblem(schemes, profile = {}, { now = new Date(), weights = {}, costEstimates = {}, actions = ACTIONS } = {}) {
+export function buildProblem(schemes, profile = {}, { now = new Date(), weights = {}, costEstimates = {}, actions = ACTIONS, documentValidity=[], documentCatalog=DOCUMENTS } = {}) {
+  profile=effectiveDocuments(profile,documentValidity);
   const have = [...(profile.documents ?? [])];
   for (const [f, v] of Object.entries(OBTAINABLE_FACTS)) if (profile[f] === v) have.push(factId(f));
   const targets = [];
@@ -48,20 +50,27 @@ export function buildProblem(schemes, profile = {}, { now = new Date(), weights 
       confidence: r.assurance.completeness,
     });
   }
-  const acts = actions.map((a) => (Number.isFinite(costEstimates[a.id]) ? { ...a, costInr: costEstimates[a.id], costBasis: "USER_ESTIMATE" } : a));
-  return { problem: { targets, actions: acts, have }, notConsidered };
+  const renewals=renewalSteps(documentValidity,have,documentCatalog);
+  const expired=new Set(renewals.filter(r=>r.status==="EXPIRED").map(r=>r.docType));
+  const acquisition=actions.map(a=>({...a,provides:a.provides.filter(d=>!expired.has(d))})).filter(a=>a.provides.length);
+  for(const step of renewals.filter(r=>r.status==="EXPIRED" && r.evidence)){
+    const rule=documentCatalog[step.docType].renewal;
+    acquisition.push({id:"renew_"+step.docType,title:"Renew "+(documentCatalog[step.docType].name??step.docType),provides:[step.docType],requires:rule.requires,citation:step.evidence,costInr:null,days:null,basis:"cited"});
+  }
+  const acts = acquisition.map((a) => (Number.isFinite(costEstimates[a.id]) ? { ...a, costInr: costEstimates[a.id], costBasis: "USER_ESTIMATE" } : a));
+  return { problem: { targets, actions: acts, have }, notConsidered, renewals };
 }
 
 /** Run the optimizer + the independent-checklist baseline on real scheme data. */
 export function pathfinder(schemes, profile, opts = {}) {
-  const { problem, notConsidered } = buildProblem(schemes, profile, opts);
+  const { problem, notConsidered, renewals } = buildProblem(schemes, profile, opts);
   const options = { budgetInr: opts.budgetInr ?? null, allowUnknownCostWithBudget: opts.allowUnknownCostWithBudget ?? false, today: (opts.now ?? new Date()).toISOString().slice(0, 10) };
   const result = optimize(problem, options);
   const base = baseline(problem, options);
   const evidenceName = (e) => (e.startsWith("fact:") ? (e === "fact:hasBankAccount" ? "Bank account" : e.slice(5)) : DOCUMENTS[e]?.name ?? e);
   const names = Object.fromEntries(problem.targets.map((t) => [t.id, t.label]));
   return {
-    hypothetical: true,
+    renewals, hypothetical: true,
     label: "HYPOTHETICAL PLAN — your profile is not changed. Documents prove eligibility; they do not create it. Final approval is decided by the office.",
     ...result,
     plan: result.plan.map((s) => ({ ...s, providesNames: s.provides.map(evidenceName), targetsHelpedNames: s.targetsHelped.map((id) => names[id]), citation: problem.actions.find((a) => a.id === s.actionId)?.citation ?? null, prerequisiteBasis: problem.actions.find((a) => a.id === s.actionId)?.basis ?? "general" })),

@@ -14,7 +14,7 @@
 //   not     -> swaps PASS/FAIL, keeps UNKNOWN
 // Scheme   -> PASS=ELIGIBLE, FAIL=NOT_ELIGIBLE, UNKNOWN=NEEDS_MORE_INFORMATION.
 // Missing information therefore never produces NOT_ELIGIBLE by itself.
-import { deriveFacts, fieldDef, dateTurning, FIELDS } from "./fields.js";
+import { profileClarifications, deriveFacts, fieldDef, dateTurning, FIELDS } from "./fields.js";
 
 export const PASS = "PASS", FAIL = "FAIL", UNKNOWN = "UNKNOWN";
 export const ELIGIBLE = "ELIGIBLE", NOT_ELIGIBLE = "NOT_ELIGIBLE", NEEDS_INFO = "NEEDS_MORE_INFORMATION";
@@ -176,7 +176,7 @@ export function evaluateScheme(scheme, version, profile, { now = new Date() } = 
   const blocking = decisive(version.rules, facts);
   const failed = blocking.filter((l) => l.result === FAIL);
   const unknown = blocking.filter((l) => l.result === UNKNOWN);
-  const deadline = version.deadline ?? scheme.deadline ?? null;
+  const deadline = version.deadline ?? version.assurance?.applicationWindow?.until ?? scheme.deadline ?? null;
   const window = version.assurance?.applicationWindow;
   const closed = scheme.status === "CLOSED" || window?.status === "CLOSED" || (deadline && facts.today > String(deadline).slice(0,10));
   const windowStatus = closed ? "CLOSED" : window?.status === "OPEN" && window.citation?.quote ? "OPEN" : "UNKNOWN";
@@ -189,6 +189,7 @@ export function evaluateScheme(scheme, version, profile, { now = new Date() } = 
     if (evaluateNode(version.rules, later).result !== PASS) unlocks.length = 0;
   }
   return {
+    clarifications:profileClarifications(profile),
     schemeId: scheme.id,
     ruleVersionId: version.id ?? null,
     status,
