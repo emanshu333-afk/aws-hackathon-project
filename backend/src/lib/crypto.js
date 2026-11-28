@@ -1,28 +1,75 @@
 // Field-level encryption (AES-256-GCM) and blind indexes (HMAC-SHA256) for citizen data.
+//
+// Ciphertext format: "v1.<iv b64>.<tag b64>.<ciphertext b64>"
+//  - 96-bit random IV per seal (never reused with the same key: 2^-32 collision bound is reached
+//    only after ~4 billion seals per key, far beyond this application's volume).
+//  - 128-bit authentication tag, enforced on decryption (Node otherwise accepts truncated tags,
+//    which would weaken forgery resistance).
+//  - AAD binds every ciphertext to its owner and purpose (e.g. "profile:<userId>"), so a value
+//    copied into another user's row fails authentication instead of decrypting.
+//
+// Key rotation: FIELD_ENCRYPTION_KEY always encrypts. FIELD_ENCRYPTION_KEYS_PREVIOUS (comma-separated
+// base64 keys) are tried for decryption only. `reseal()` re-encrypts a value under the current key,
+// so a background job can migrate rows and the old key can then be retired.
 import { createCipheriv, createDecipheriv, createHmac, randomBytes } from "node:crypto";
 
 const VERSION = "v1";
+const IV_BYTES = 12;
+const TAG_BYTES = 16;
+
+const decodeKey = (b64, name) => {
+  const key = Buffer.from(b64, "base64");
+  if (key.length !== 32) throw Error(`${name} must be 32 bytes`);
+  return key;
+};
 
 export function makeVault(config) {
-  const key = Buffer.from(config.FIELD_ENCRYPTION_KEY, "base64");
-  if (key.length !== 32) throw Error("FIELD_ENCRYPTION_KEY must be 32 bytes");
+  const key = decodeKey(config.FIELD_ENCRYPTION_KEY, "FIELD_ENCRYPTION_KEY");
+  const previous = (config.FIELD_ENCRYPTION_KEYS_PREVIOUS ?? []).map((k, i) => decodeKey(k, `FIELD_ENCRYPTION_KEYS_PREVIOUS[${i}]`));
   const pepper = config.HASH_PEPPER;
+
+  function decryptWith(k, iv, tag, ct, aad) {
+    const decipher = createDecipheriv("aes-256-gcm", k, iv, { authTagLength: TAG_BYTES });
+    decipher.setAAD(Buffer.from(aad));
+    decipher.setAuthTag(tag);
+    return JSON.parse(Buffer.concat([decipher.update(ct), decipher.final()]).toString("utf8"));
+  }
+
+  /** Returns { value, keyIndex } where keyIndex 0 = current key, >0 = a previous key. */
+  function openDetailed(sealed, aad = "") {
+    const [v, ivB64, tagB64, ctB64, ...extra] = String(sealed).split(".");
+    if (v !== VERSION || !ivB64 || !tagB64 || ctB64 === undefined || extra.length) throw Error("Unsupported ciphertext");
+    const iv = Buffer.from(ivB64, "base64");
+    const tag = Buffer.from(tagB64, "base64");
+    if (iv.length !== IV_BYTES || tag.length !== TAG_BYTES) throw Error("Unsupported ciphertext");
+    const ct = Buffer.from(ctB64, "base64");
+    const keys = [key, ...previous];
+    for (let i = 0; i < keys.length; i++) {
+      try {
+        return { value: decryptWith(keys[i], iv, tag, ct, aad), keyIndex: i };
+      } catch (e) {
+        if (i === keys.length - 1) throw e;
+      }
+    }
+    throw Error("Unsupported ciphertext");
+  }
+
   return {
     /** Encrypt any JSON value. AAD binds the ciphertext to its owner/purpose. */
     seal(value, aad = "") {
-      const iv = randomBytes(12);
-      const cipher = createCipheriv("aes-256-gcm", key, iv);
+      const iv = randomBytes(IV_BYTES);
+      const cipher = createCipheriv("aes-256-gcm", key, iv, { authTagLength: TAG_BYTES });
       cipher.setAAD(Buffer.from(aad));
       const ct = Buffer.concat([cipher.update(JSON.stringify(value), "utf8"), cipher.final()]);
       return [VERSION, iv.toString("base64"), cipher.getAuthTag().toString("base64"), ct.toString("base64")].join(".");
     },
     open(sealed, aad = "") {
-      const [v, iv, tag, ct] = String(sealed).split(".");
-      if (v !== VERSION || !iv || !tag || !ct) throw Error("Unsupported ciphertext");
-      const decipher = createDecipheriv("aes-256-gcm", key, Buffer.from(iv, "base64"));
-      decipher.setAAD(Buffer.from(aad));
-      decipher.setAuthTag(Buffer.from(tag, "base64"));
-      return JSON.parse(Buffer.concat([decipher.update(Buffer.from(ct, "base64")), decipher.final()]).toString("utf8"));
+      return openDetailed(sealed, aad).value;
+    },
+    /** Re-encrypt under the current key when the value was sealed with a previous key; else null. */
+    reseal(sealed, aad = "") {
+      const { value, keyIndex } = openDetailed(sealed, aad);
+      return keyIndex === 0 ? null : this.seal(value, aad);
     },
     /** Deterministic keyed hash for equality lookups (phone/email) without storing plaintext. */
     blindIndex(value, purpose = "phone") {

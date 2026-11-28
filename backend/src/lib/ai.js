@@ -1,13 +1,21 @@
 // Gemini client. AI is used ONLY to explain, translate and extract — never to decide eligibility.
-// Resilience: model fallback chain, per-model cooldown after quota/rate errors, bounded
-// concurrency, hard timeouts, schema-validated JSON output and typed failure codes so callers
-// can always fall back to deterministic templates.
+// Resilience: model fallback chain, per-model and account cooldowns that honour Retry-After,
+// bounded exponential backoff with jitter for transient provider errors, bounded concurrency
+// with a queue deadline, hard timeouts, a daily provider budget, schema-validated JSON output and
+// typed failure codes so callers can always fall back to deterministic templates.
+//
+// Economics: every provider attempt (and cache hit) is reported to `onUsage` with token counts
+// from the provider's usageMetadata and a cost estimate computed ONLY from operator-configured
+// prices (AI_MODEL_PRICING). No prompt or response text is ever passed to `onUsage`.
 import { createHash } from "node:crypto";
+import { istDate } from "../engine/fields.js";
 
 export class AiUnavailable extends Error {
   constructor(code, message) {
     super(message);
-    this.code = code; // NOT_CONFIGURED | DISABLED | QUOTA_EXHAUSTED | INVALID_KEY | TIMEOUT | PROVIDER_ERROR | INVALID_OUTPUT
+    // NOT_CONFIGURED | DISABLED | QUOTA_EXHAUSTED | BUDGET_EXHAUSTED | INVALID_KEY | TIMEOUT |
+    // PROVIDER_ERROR | PROVIDER_BUSY | INVALID_OUTPUT
+    this.code = code;
   }
 }
 
@@ -20,28 +28,80 @@ export const untrusted = (text, label = "content") =>
 
 export const cacheKey = (...parts) => createHash("sha256").update(JSON.stringify(parts)).digest("hex");
 
-export function makeAi(config, { db = null, fetchImpl = fetch, now = () => Date.now() } = {}) {
-  const models = [...new Set([config.GEMINI_MODEL, ...(config.GEMINI_FALLBACK_MODELS ?? [])])].slice(0,3);
+/** USD cost estimate from configured prices; null when the model has no configured price. */
+export function estimateCostUsd(pricing, model, inputTokens, outputTokens) {
+  const p = pricing?.[model];
+  if (!p) return null;
+  return ((inputTokens ?? 0) * p.inputUsdPerMTok + (outputTokens ?? 0) * p.outputUsdPerMTok) / 1e6;
+}
+
+/** Equal-jitter exponential backoff: half fixed, half random, capped. */
+export const backoffMs = (attempt, random = Math.random, base = 250, cap = 2000) => {
+  const exp = Math.min(cap, base * 2 ** attempt);
+  return Math.round(exp / 2 + random() * (exp / 2));
+};
+
+const TRANSIENT = new Set([500, 502, 503, 504]);
+
+export function makeAi(config, { db = null, fetchImpl = fetch, now = () => Date.now(), sleep = (ms) => new Promise((r) => setTimeout(r, ms)), random = Math.random, onUsage = null } = {}) {
+  const models = [...new Set([config.GEMINI_MODEL, ...(config.GEMINI_FALLBACK_MODELS ?? [])])].slice(0, 3);
   let accountCooldown = 0;
   const cooldownUntil = new Map();
   const memCache = new Map();
   const MAX_CONCURRENT = 4;
   let active = 0;
   const waiting = [];
-  const stats = { calls: 0, failures: 0, cacheHits: 0, lastError: null, lastModel: null };
+  const stats = { calls: 0, failures: 0, cacheHits: 0, retries: 0, rateLimited: 0, inputTokens: 0, outputTokens: 0, estimatedCostUsd: 0, lastError: null, lastModel: null };
+  const budget = { day: null, used: 0 };
+  let usageSink = onUsage;
 
-  function acquire(budget) {
-    if(active<MAX_CONCURRENT){active++;return Promise.resolve();}
-    if(waiting.length>=12)return Promise.reject(new AiUnavailable("PROVIDER_BUSY","AI queue full"));
-    return new Promise((resolve,reject)=>{
-      const enter=()=>{clearTimeout(timer);resolve();};
-      const timer=setTimeout(()=>{const i=waiting.indexOf(enter);if(i>=0)waiting.splice(i,1);reject(new AiUnavailable("TIMEOUT","AI queue deadline exceeded"));},budget);
+  function acquire(ms) {
+    if (active < MAX_CONCURRENT) {
+      active++;
+      return Promise.resolve();
+    }
+    if (waiting.length >= 12) return Promise.reject(new AiUnavailable("PROVIDER_BUSY", "AI queue full"));
+    return new Promise((resolve, reject) => {
+      const enter = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+      const timer = setTimeout(() => {
+        const i = waiting.indexOf(enter);
+        if (i >= 0) waiting.splice(i, 1);
+        reject(new AiUnavailable("TIMEOUT", "AI queue deadline exceeded"));
+      }, ms);
       waiting.push(enter);
     });
   }
-  const release=()=>{const next=waiting.shift();if(next)next();else active--;};
+  // Hand the slot directly to the next waiter; only free it when nobody is waiting.
+  const release = () => {
+    const next = waiting.shift();
+    if (next) next();
+    else active--;
+  };
 
   const enabled = () => config.AI_ENABLED && Boolean(config.GEMINI_API_KEY);
+
+  /** Reserve one provider call against the daily budget (IST calendar day). */
+  function takeBudget() {
+    const day = istDate(new Date(now())).iso;
+    if (budget.day !== day) Object.assign(budget, { day, used: 0 });
+    const limit = config.AI_DAILY_REQUEST_BUDGET ?? Infinity;
+    if (budget.used >= limit) return false;
+    budget.used++;
+    return true;
+  }
+
+  function emit(event) {
+    if (!usageSink) return;
+    try {
+      // Fire-and-forget: accounting must never break or slow down the answer path.
+      Promise.resolve(usageSink(event)).catch(() => {});
+    } catch {
+      /* ignore */
+    }
+  }
 
   async function cacheGet(key) {
     const m = memCache.get(key);
@@ -99,19 +159,25 @@ export function makeAi(config, { db = null, fetchImpl = fetch, now = () => Date.
         `AI provider returned ${status}`,
       );
       err.status = status;
+      err.transient = TRANSIENT.has(status);
       if (status === 429) {
         const header = res.headers?.get?.("retry-after");
-        const seconds = header && /^\d+$/.test(header) ? Number(header)*1000 : Date.parse(header ?? "")-now();
-        err.retryMs = Number.isFinite(seconds) && seconds > 0 ? seconds : 60000;
-        const violations = json?.error?.details?.flatMap(d=>d.violations ?? []) ?? [];
-        err.modelOnly = violations.length > 0 && violations.every(v=>v.quotaDimensions?.model === model);
+        const ms = header && /^\d+$/.test(header) ? Number(header) * 1000 : Date.parse(header ?? "") - now();
+        err.retryMs = Number.isFinite(ms) && ms > 0 ? Math.min(ms, 3600e3) : 60000;
+        const violations = json?.error?.details?.flatMap((d) => d.violations ?? []) ?? [];
+        err.modelOnly = violations.length > 0 && violations.every((v) => v.quotaDimensions?.model === model);
       }
       throw err;
     }
+    const usage = {
+      inputTokens: Number(json?.usageMetadata?.promptTokenCount ?? 0) || 0,
+      // Thinking tokens are billed as output tokens.
+      outputTokens: (Number(json?.usageMetadata?.candidatesTokenCount ?? 0) || 0) + (Number(json?.usageMetadata?.thoughtsTokenCount ?? 0) || 0),
+    };
     const cand = json?.candidates?.[0];
     const text = cand?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
-    if (!text) throw new AiUnavailable("PROVIDER_ERROR", `Empty AI response (${cand?.finishReason ?? "no candidate"})`);
-    return text;
+    if (!text) throw Object.assign(new AiUnavailable("PROVIDER_ERROR", `Empty AI response (${cand?.finishReason ?? "no candidate"})`), { usage });
+    return { text, usage };
   }
 
   /**
@@ -122,15 +188,18 @@ export function makeAi(config, { db = null, fetchImpl = fetch, now = () => Date.
    * @param {import('zod').ZodType} [o.validate] zod schema the parsed output must satisfy
    * @param {string} [o.cache] cache key — ONLY for non-personal prompts
    * @param {number} [o.thinkingBudget] 0 = fastest (default)
+   * @param {string} [o.feature] accounting label (assistant, ingestion, translation, ...)
+   * @param {string} [o.actorId] user id for per-user cost aggregation (never sent to the provider)
    */
-  async function generate({ system, prompt, responseSchema, validate, cache, thinkingBudget = 0, timeoutMs, temperature = 0.2 }) {
+  async function generate({ system, prompt, responseSchema, validate, cache, thinkingBudget = 0, timeoutMs, temperature = 0.2, feature = "unspecified", actorId = null }) {
     if (!config.AI_ENABLED) throw new AiUnavailable("DISABLED", "AI features are disabled");
     if (!config.GEMINI_API_KEY) throw new AiUnavailable("NOT_CONFIGURED", "AI is not configured");
     if (cache) {
       const hit = await cacheGet(cache);
       if (hit !== undefined) {
         stats.cacheHits++;
-        return { output: hit, model: "cache", cached: true };
+        emit({ feature, actorId, provider: "gemini", model: "cache", outcome: "CACHE_HIT", cached: true, inputTokens: 0, outputTokens: 0, estimatedCostUsd: 0, latencyMs: 0, retry: false });
+        return { output: hit, model: "cache", cached: true, usage: { inputTokens: 0, outputTokens: 0, estimatedCostUsd: 0 } };
       }
     }
     const parts = typeof prompt === "string" ? [{ text: prompt }] : prompt;
@@ -145,52 +214,83 @@ export function makeAi(config, { db = null, fetchImpl = fetch, now = () => Date.
       safetySettings: [],
     };
     let lastErr = new AiUnavailable("PROVIDER_ERROR", "No AI model available");
-    const budget=timeoutMs ?? config.AI_TIMEOUT_MS;
-    const deadline=performance.now()+budget;
-    await acquire(budget);
+    const allowed = timeoutMs ?? config.AI_TIMEOUT_MS;
+    const deadline = performance.now() + allowed;
+    await acquire(allowed);
     try {
       for (const model of models) {
-        if (accountCooldown > now()) throw new AiUnavailable("QUOTA_EXHAUSTED","Provider cooldown active");
+        if (accountCooldown > now()) throw new AiUnavailable("QUOTA_EXHAUSTED", "Provider cooldown active");
         if ((cooldownUntil.get(model) ?? 0) > now()) {
           lastErr = new AiUnavailable("QUOTA_EXHAUSTED", "AI quota temporarily exhausted");
           continue;
         }
-        stats.calls++;
-        try {
-          const remaining=Math.ceil(deadline-performance.now());
-          if(remaining<=0)throw new AiUnavailable("TIMEOUT","AI request deadline exceeded");
-          const text = await callModel(model, body, remaining);
-          let output = text;
-          if (responseSchema) {
-            try {
-              output = JSON.parse(text);
-            } catch {
-              throw new AiUnavailable("INVALID_OUTPUT", "AI returned malformed JSON");
+        let nextModel = false;
+        for (let attempt = 0; attempt <= (config.AI_MAX_RETRIES ?? 1) && !nextModel; attempt++) {
+          const remaining = Math.ceil(deadline - performance.now());
+          if (remaining <= 0) throw new AiUnavailable("TIMEOUT", "AI request deadline exceeded");
+          if (!takeBudget()) throw new AiUnavailable("BUDGET_EXHAUSTED", "Daily AI budget reached");
+          stats.calls++;
+          if (attempt > 0) stats.retries++;
+          const started = performance.now();
+          let usage = { inputTokens: 0, outputTokens: 0 };
+          try {
+            const r = await callModel(model, body, remaining);
+            usage = r.usage;
+            let output = r.text;
+            if (responseSchema) {
+              try {
+                output = JSON.parse(r.text);
+              } catch {
+                throw new AiUnavailable("INVALID_OUTPUT", "AI returned malformed JSON");
+              }
             }
+            if (validate) {
+              const v = validate.safeParse(output);
+              if (!v.success) throw new AiUnavailable("INVALID_OUTPUT", "AI output failed validation");
+              output = v.data;
+            }
+            const cost = estimateCostUsd(config.AI_MODEL_PRICING, model, usage.inputTokens, usage.outputTokens);
+            account(model, usage, cost);
+            emit({ feature, actorId, provider: "gemini", model, outcome: "SUCCESS", cached: false, ...usage, estimatedCostUsd: cost, latencyMs: Math.round(performance.now() - started), retry: attempt > 0 });
+            stats.lastModel = model;
+            if (cache) await cacheSet(cache, output);
+            return { output, model, cached: false, usage: { ...usage, estimatedCostUsd: cost } };
+          } catch (e) {
+            stats.failures++;
+            if (e?.usage) usage = e.usage;
+            lastErr =
+              e instanceof AiUnavailable
+                ? e
+                : e?.name === "TimeoutError" || e?.name === "AbortError"
+                  ? new AiUnavailable("TIMEOUT", "AI did not respond in time")
+                  : Object.assign(new AiUnavailable("PROVIDER_ERROR", "AI provider unreachable"), { transient: true });
+            stats.lastError = lastErr.code;
+            const cost = estimateCostUsd(config.AI_MODEL_PRICING, model, usage.inputTokens, usage.outputTokens);
+            account(model, usage, cost);
+            emit({ feature, actorId, provider: "gemini", model, outcome: lastErr.code, cached: false, ...usage, estimatedCostUsd: cost, latencyMs: Math.round(performance.now() - started), retry: attempt > 0, httpStatus: lastErr.status ?? null });
+            if (lastErr.code === "QUOTA_EXHAUSTED") {
+              stats.rateLimited++;
+              if (lastErr.modelOnly) {
+                cooldownUntil.set(model, now() + lastErr.retryMs);
+                nextModel = true;
+                continue;
+              }
+              accountCooldown = now() + lastErr.retryMs;
+              throw lastErr;
+            }
+            if (lastErr.code === "TIMEOUT" || lastErr.code === "INVALID_KEY") throw lastErr; // same key/deadline for every model
+            if (!lastErr.transient) {
+              nextModel = true; // INVALID_OUTPUT / non-transient error: try the next model
+              continue;
+            }
+            // Transient: back off and retry the same model if the deadline allows.
+            const wait = backoffMs(attempt, random);
+            if (attempt >= (config.AI_MAX_RETRIES ?? 1) || deadline - performance.now() < wait + 250) {
+              nextModel = true;
+              continue;
+            }
+            await sleep(wait);
           }
-          if (validate) {
-            const r = validate.safeParse(output);
-            if (!r.success) throw new AiUnavailable("INVALID_OUTPUT", "AI output failed validation");
-            output = r.data;
-          }
-          stats.lastModel = model;
-          if (cache) await cacheSet(cache, output);
-          return { output, model, cached: false };
-        } catch (e) {
-          stats.failures++;
-          lastErr =
-            e instanceof AiUnavailable
-              ? e
-              : e?.name === "TimeoutError" || e?.name === "AbortError"
-                ? new AiUnavailable("TIMEOUT", "AI did not respond in time")
-                : new AiUnavailable("PROVIDER_ERROR", "AI provider unreachable");
-          stats.lastError = lastErr.code;
-          if (lastErr.code === "QUOTA_EXHAUSTED") {
-            if (lastErr.modelOnly) cooldownUntil.set(model, now()+lastErr.retryMs);
-            else { accountCooldown = now()+lastErr.retryMs; break; }
-          }
-          if (lastErr.code === "TIMEOUT") break;
-          if (lastErr.code === "INVALID_KEY") break; // same key for every model
         }
       }
     } finally {
@@ -199,10 +299,28 @@ export function makeAi(config, { db = null, fetchImpl = fetch, now = () => Date.
     throw lastErr;
   }
 
+  function account(model, usage, cost) {
+    stats.inputTokens += usage.inputTokens ?? 0;
+    stats.outputTokens += usage.outputTokens ?? 0;
+    if (cost) stats.estimatedCostUsd += cost;
+  }
+
   return {
     generate,
     enabled,
     models,
-    stats: () => ({ ...stats, enabled: enabled(), models, coolingDown: models.filter((m) => (cooldownUntil.get(m) ?? 0) > now()) }),
+    /** Attach the persistent usage recorder after construction (service container wiring). */
+    setUsageSink: (fn) => {
+      usageSink = fn;
+    },
+    stats: () => ({
+      ...stats,
+      enabled: enabled(),
+      models,
+      coolingDown: models.filter((m) => (cooldownUntil.get(m) ?? 0) > now()),
+      accountCooldownUntil: accountCooldown > now() ? new Date(accountCooldown).toISOString() : null,
+      dailyBudget: { limit: config.AI_DAILY_REQUEST_BUDGET ?? null, usedToday: budget.day === istDate(new Date(now())).iso ? budget.used : 0, scope: "per-process" },
+      pricingConfigured: models.filter((m) => config.AI_MODEL_PRICING?.[m]),
+    }),
   };
 }

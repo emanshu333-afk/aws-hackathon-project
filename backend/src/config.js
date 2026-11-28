@@ -35,6 +35,32 @@ const flag = (fallback) =>
 const key32 = z
   .string()
   .refine((v) => Buffer.from(v, "base64").length === 32, "Must be 32 bytes, base64-encoded");
+// Comma-separated base64 keys (case-sensitive, so not `list`).
+const keyList = z
+  .string()
+  .default("")
+  .transform((v) => v.split(",").map((s) => s.trim()).filter(Boolean))
+  .refine((keys) => keys.every((k) => Buffer.from(k, "base64").length === 32), "Each key must be 32 bytes, base64-encoded");
+// Optional JSON object {"model": {"inputUsdPerMTok": n, "outputUsdPerMTok": n}}. Never defaulted:
+// provider prices change and must come from the operator, not from code.
+const pricing = z
+  .string()
+  .default("")
+  .transform((v, ctx) => {
+    if (!v.trim()) return {};
+    try {
+      const parsed = z.record(z.string(), z.strictObject({ inputUsdPerMTok: z.number().min(0), outputUsdPerMTok: z.number().min(0) })).parse(JSON.parse(v));
+      return parsed;
+    } catch {
+      ctx.addIssue({ code: "custom", message: "AI_MODEL_PRICING must be a JSON object of model prices" });
+      return z.NEVER;
+    }
+  });
+const days = (fallback) =>
+  z
+    .string()
+    .default(fallback)
+    .transform((v) => [...new Set(v.split(",").map((s) => Number(s.trim())).filter((n) => Number.isInteger(n) && n > 0 && n <= 90))].sort((a, b) => b - a));
 // Treat placeholder/blank optional secrets as absent.
 const optionalSecret = z
   .string()
@@ -76,7 +102,24 @@ export function settings(input = process.env) {
       UPLOAD_MAX_MB: z.coerce.number().min(1).max(20).default(5),
       DELETE_UPLOADS_AFTER_EXTRACTION: flag("true"),
       REQUIRE_HUMAN_VERIFICATION: flag("false"),
+      // Provider-side ceiling (all users combined, per process, per IST day). 0 blocks provider calls.
       AI_DAILY_REQUEST_BUDGET: z.coerce.number().int().min(0).max(1_000_000).default(1500),
+      AI_MAX_RETRIES: z.coerce.number().int().min(0).max(3).default(1),
+      AI_MODEL_PRICING: pricing,
+      USD_INR_RATE: z.coerce.number().positive().optional(),
+      FIELD_ENCRYPTION_KEYS_PREVIOUS: keyList,
+      // Freemium plans (pricing is an unvalidated product hypothesis; everything is configurable).
+      PLAN_FREE_AI_DAILY: z.coerce.number().int().min(0).max(10_000).default(5),
+      PLAN_PLUS_AI_DAILY: z.coerce.number().int().min(0).max(10_000).default(100),
+      PLAN_FREE_FAMILY_MEMBERS: z.coerce.number().int().min(0).max(20).default(1),
+      PLAN_PLUS_FAMILY_MEMBERS: z.coerce.number().int().min(0).max(20).default(6),
+      PLAN_PLUS_PRICE_INR: z.coerce.number().int().min(1).max(100_000).default(49),
+      PLAN_PLUS_PERIOD_DAYS: z.coerce.number().int().min(1).max(366).default(30),
+      // "sandbox" = clearly labelled simulated payments (refused in production); "none" = billing off.
+      PAYMENTS_PROVIDER: z.enum(["sandbox", "none"]).default("sandbox"),
+      PAYMENT_WEBHOOK_SECRET: optionalSecret,
+      NOTIFICATION_DAILY_CAP: z.coerce.number().int().min(1).max(100).default(10),
+      DEADLINE_REMINDER_DAYS: days("14,3"),
       FEATURE_ONBOARDING_TOUR: flag("true"),
       FEATURE_ELIGIBILITY_POPUP: flag("true"),
       FEATURE_FRESHNESS_CHECK: flag("true"),
