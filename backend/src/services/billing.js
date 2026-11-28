@@ -51,6 +51,7 @@ export function planCatalog(config) {
   };
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const LIVE = new Set(["ACTIVE", "CANCELED"]);
 const DAY = 864e5;
 
@@ -190,7 +191,7 @@ export function makeBillingService(db, config, { notifications = null, now: cloc
       throw new BillingError(400, "INVALID_PAYLOAD", "Unsupported webhook event");
     try {
       return await db.$transaction(async (tx) => {
-        await tx.paymentEvent.create({ data: { id: event.id, provider, type: event.type, orderId: /^[0-9a-f-]{36}$/.test(event.data.orderId) ? event.data.orderId : null, outcome: "PROCESSING" } });
+        await tx.paymentEvent.create({ data: { id: event.id, provider, type: event.type, orderId: UUID.test(event.data.orderId) ? event.data.orderId : null, outcome: "PROCESSING" } });
         const outcome = await applyEvent(tx, event, now);
         await tx.paymentEvent.update({ where: { id: event.id }, data: { outcome: outcome.result } });
         return { duplicate: false, ...outcome };
@@ -202,7 +203,7 @@ export function makeBillingService(db, config, { notifications = null, now: cloc
   }
 
   async function applyEvent(tx, event, now) {
-    const rows = /^[0-9a-f-]{36}$/.test(event.data.orderId) ? await tx.$queryRaw`SELECT id FROM "PaymentOrder" WHERE id = ${event.data.orderId}::uuid FOR UPDATE` : [];
+    const rows = UUID.test(event.data.orderId) ? await tx.$queryRaw`SELECT id FROM "PaymentOrder" WHERE id = ${event.data.orderId}::uuid FOR UPDATE` : [];
     if (!rows.length) return { result: "UNKNOWN_ORDER" };
     const order = await tx.paymentOrder.findUnique({ where: { id: event.data.orderId } });
     const plan = plans[order.planId];

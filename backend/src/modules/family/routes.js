@@ -8,6 +8,7 @@ import { evaluateAll, classify } from "../../engine/insights.js";
 import { conflictReport } from "../../engine/conflicts.js";
 import { buildPortfolio } from "../../engine/portfolio.js";
 import { memberCreateSchema, memberPatchSchema, FamilyError } from "../../services/family.js";
+import { limiter } from "../citizen/routes.js";
 
 const uuid = z.uuid();
 
@@ -30,7 +31,7 @@ export function familyRoutes({ family, citizen, billing }) {
     const [members, ent] = await Promise.all([family.list(req.user.id), billing.entitlements(req.user.id)]);
     ok(res, { members, limit: ent.entitlements.familyMembers, planId: ent.planId });
   });
-  r.post("/", validate(memberCreateSchema), async (req, res) => {
+  r.post("/", limiter(60_000, 20), validate(memberCreateSchema), async (req, res) => {
     const ent = await billing.entitlements(req.user.id);
     try {
       ok(res, show(await family.create(req.user.id, req.body, { limit: ent.entitlements.familyMembers })), "Family member added", 201);
@@ -82,7 +83,7 @@ export function familyRoutes({ family, citizen, billing }) {
 /** Household-wide plan (Plus): one portfolio per person, never merged into a single total. */
 export function householdRoutes({ family, citizen, billing }) {
   const r = Router();
-  r.get("/plan", async (req, res) => {
+  r.get("/plan", limiter(60_000, 30), async (req, res) => {
     const ent = await billing.entitlements(req.user.id);
     if (!ent.entitlements.householdPlanning) throw new ApiError(402, "PLUS_REQUIRED", "Household planning is part of FairShare Plus. Each member's eligibility stays free under /me/family/{id}/eligibility.");
     const members = await family.list(req.user.id);

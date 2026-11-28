@@ -270,6 +270,12 @@ describe.skipIf(!configured)("FairShare platform features with PostgreSQL", () =
       expect(again).toMatchObject({ duplicate: true });
       const sub = await db.subscription.findUnique({ where: { userId: id } });
       expect(sub.currentPeriodEnd.getTime() - sub.currentPeriodStart.getTime()).toBe(config.PLAN_PLUS_PERIOD_DAYS * DAY); // not extended twice
+      // A signed event for a malformed or unknown order is recorded and ignored, never a 500.
+      for (const orderId of ["-".repeat(36), randomUUID()]) {
+        const odd = JSON.stringify({ id: `evt_${randomUUID()}`, type: "payment.succeeded", data: { orderId } });
+        const res = await request(app).post("/api/v1/billing/webhooks/sandbox").set("Content-Type", "application/json").set("X-FairShare-Signature", services.billing.sign(Buffer.from(odd))).send(odd).expect(200);
+        expect(res.body.data.result).toBe("UNKNOWN_ORDER");
+      }
       // Tampered body with the old signature is rejected.
       await request(app).post("/api/v1/billing/webhooks/sandbox").set("Content-Type", "application/json").set("X-FairShare-Signature", sig).send(raw.replace("succeeded", "refunded")).expect(401);
     });
