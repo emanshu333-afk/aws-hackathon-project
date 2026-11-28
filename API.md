@@ -1,0 +1,194 @@
+# API reference — Scheme Saathi backend
+
+Base URL (local): `http://localhost:5000/api/v1` · Swagger UI (development only): `http://localhost:5000/docs/` · Machine-readable: `backend/docs/openapi.json` (51 paths).
+
+## Conventions
+
+| Topic | Rule |
+|---|---|
+| Success envelope | `{"success":true,"message":"OK","data":…}` |
+| Error envelope | `{"success":false,"message":"…","code":"VALIDATION_ERROR","errors":[{"field","message"}],"requestId":"uuid"}` |
+| Auth | `Authorization: Bearer <accessToken>` (15-minute JWT). Refresh via HttpOnly cookie, see `backend/docs/FRONTEND_HANDOFF.md`. |
+| Auth POSTs | `/auth/*` POSTs need header `X-Requested-With: tech4society` |
+| Body limit | JSON ≤ 16 KB; uploads ≤ `UPLOAD_MAX_MB` (5 MB) |
+| Validation | All bodies are strict: unknown fields → `400 VALIDATION_ERROR` |
+| Rate limits | 600 req/min/IP overall; chat 15/min/user; uploads 15/10 min/user; freshness 10/min/IP; anonymous check 30/min/IP → `429 RATE_LIMITED` |
+| Ownership | Everything under `/me` is scoped to the signed-in user. Other users' IDs return `404`. |
+
+Common error codes: `UNAUTHORIZED` 401, `FORBIDDEN` 403, `NOT_FOUND` 404, `CONFLICT` 409, `FILE_TOO_LARGE` 413, `UNSUPPORTED_FILE`/`UNSAFE_FILE`/`UNREADABLE_FILE` 415, `NOT_CORRECTABLE` 422, `INVALID_RULES` 422, `RATE_LIMITED` 429, `INTERNAL_ERROR` 500, `DATABASE_UNAVAILABLE` 503.
+
+Status vocabularies:
+- Rule result: `PASS` · `FAIL` · `UNKNOWN`
+- Scheme status: `ELIGIBLE` · `NOT_ELIGIBLE` · `NEEDS_MORE_INFORMATION` (missing data never means not eligible)
+- Document readiness: `READY` · `MISSING_DOCUMENTS` · `UNKNOWN`
+- Compatibility: `COMPATIBLE` · `CONFLICTING` · `CONDITIONAL` · `UNKNOWN` (UNKNOWN = no official statement, **not** "allowed")
+- Source freshness: `UNCHECKED` · `UNCHANGED` · `CHANGED_RULES_INTACT` · `REVIEW_REQUIRED` · `UNREACHABLE`
+- Application: `PLANNING` · `DOCUMENTS_READY` · `SUBMITTED` · `APPROVED` · `REJECTED` · `WITHDRAWN`
+
+---
+
+## Existing foundation endpoints (unchanged)
+
+`POST /auth/register {name,email,password}` → 201 `{user,accessToken,expiresIn}` · `POST /auth/login {email,password}` · `POST /auth/refresh` · `POST /auth/logout` · `GET/PATCH /users/me` · `PATCH /users/me/password`. Full details in `backend/docs/FRONTEND_HANDOFF.md`.
+
+## Public
+
+### GET /meta
+Languages, feature flags, integration status, states and the profile **field catalog** (build forms from it).
+```json
+{"languages":[{"code":"en","name":"English"},{"code":"hi","name":"Hindi"}],"defaultLanguage":"en",
+ "features":{"onboardingTour":true,"eligibilityPopup":true,"freshnessCheck":true,"documentPathfinder":true},
+ "integrations":{"ai":true,"governmentData":true,"translation":[{"name":"bhashini","available":false},{"name":"gemini","available":true}]},
+ "uploadMaxMb":5,"states":{"UP":"Uttar Pradesh"},
+ "fields":{"dateOfBirth":{"type":"date","label":"Date of birth","question":"What is your date of birth?","correctable":false},
+           "hasBankAccount":{"type":"boolean","label":"Has a bank account","question":"…","correctable":true}}}
+```
+
+### GET /schemes?category=&search=
+Approved schemes only. Each item: `id,name,description,ministry,level,state,categories,sourceUrl,applicationUrl,status,deadline,benefits[{text,citation{url,quote}}],verification{reviewStatus,ruleVersion,origin,reviewedAt,lastVerifiedAt,sourceStatus,sourceCheckedAt,sourceChangedAt,reviewRequired}`. Also returns `total`, `categories`.
+
+### GET /schemes/{id}
+Adds `eligibilityRules` (rule tree, every leaf has `citation{url,quote}`), `documents[{docType,name,required,alternatives[{docType,name}],purpose,citation,howToGet[],officialLinks[],citationStatus:"OFFICIAL_SOURCE"|"GENERAL_GUIDANCE"}]`, `procedure[{step,citation}]`, `compatibility[]`, `caveats[]`, `disclaimer`. Pending or unknown scheme → 404.
+
+### POST /schemes/{id}/freshness
+Re-fetches the official page(s) unless checked within `FRESHNESS_CACHE_MINUTES`. Checks every cited sentence is still present. **Never modifies approved rules.**
+```json
+{"schemeId":"pmuy","status":"UNCHANGED","message":"Official page checked: no changes since the rules were verified.","warn":false,
+ "lastVerifiedAt":"2026-11-28T…","checkedAt":"…","sourceChangedAt":null,"sourceUrl":"https://www.pmuy.gov.in/about.html","dataOrigin":"LIVE",
+ "sources":[{"url":"…","reachable":true,"changedSinceLastSnapshot":false,"quotesChecked":7,"missingQuotes":[]}]}
+```
+`dataOrigin` is `LIVE` or `CACHED`. Show the `message`; if `warn` is true, highlight it (REVIEW_REQUIRED: "Official page updated on [date]. Verify before applying.").
+
+### GET /schemes/{id}/open-data
+Related official datasets from data.gov.in (cached 24 h): `{source:"data.gov.in",total,items[{id,title,organisation[],orgType,updated,fields[],url}]}`. On outage: `{available:false,reason,items:[]}` with HTTP 200.
+
+### POST /eligibility/check — "check for someone else"
+Nothing is stored. Not-eligible schemes are **not listed** (only counted).
+```json
+// request
+{"facts":{"dateOfBirth":"1958-03-01","isBpl":true,"gender":"female"},"includeNeedsInfo":true}
+// response
+{"stored":false,"eligible":[{"id":"ignoaps","name":"…","documentReadiness":"UNKNOWN","missingDocuments":[],"reasons":[{"label":"60 years of age or above","citation":{"url":"…","quote":"…"}}],"relevance":{"score":12,"reasons":[],"note":"Relevance for sorting only — not a chance of approval."}}],
+ "needsMoreInformation":[{"id":"ignwps","name":"…","questions":[{"field":"maritalStatus","question":"What is your marital status?","neededFor":"Applicant is a widow"}]}],
+ "notEligibleCount":6,"disclaimer":"…"}
+```
+
+## Citizen (`/me`, Bearer required)
+
+### Profile
+- `GET /me/profile` → `{profile:{…facts},language,onboardingCompletedAt,exists,fields:{…catalog}}`
+- `PATCH /me/profile` (merge) / `PUT /me/profile` (replace):
+```json
+{"facts":{"dateOfBirth":"1994-05-10","gender":"female","state":"UP","hasBankAccount":true,"documents":["aadhaar"],"district":null},
+ "language":"hi","onboardingCompleted":true,"phone":"9876543210"}
+```
+`null` clears a fact. Response: `{profile, newlyEligible:[{schemeId,name}], popup:boolean}` — when `popup` is true, show the eligibility popup. Phone is stored only as a keyed hash (409 if linked to another account).
+- `DELETE /me/profile` → deletes all citizen data (profile, snapshots, notifications, saved, applications, documents). The login remains.
+- `GET /me/profile/questions` → `{questions:[{field,question,schemes[],type,values}]}` ranked by how many undecided schemes each answer settles.
+
+Profile facts (see `/meta.fields` for labels/questions/enums): `dateOfBirth, gender, maritalStatus, state, district, areaType, annualFamilyIncome, annualPersonalIncome, socialCategory, isBpl, poorHouseholdDeclaration, rationCardType, educationLevel, isStudent, employmentStatus, occupation, engagedInTraditionalTrade, hasDisability, disabilityPercent, severeOrMultipleDisability, isPregnantOrLactating, childOrder, childIsGirl, ownsPuccaHouse, hasBankAccount, householdHasLpgConnection, isGovtEmployeeFamily, isRegularGovtOrPsuEmployee, hadPmegpLoanLast5Years, hadMudraOrSvanidhiLoanLast5Years, mudraOrSvanidhiLoanFullyRepaid, familyMemberRegisteredVishwakarma, breadwinnerDied, breadwinnerAgeAtDeath, plansGreenfieldEnterprise, plansMicroEnterprise, existingBenefits[], documents[]`.
+
+### GET /me/dashboard
+```json
+{"profileStatus":{"exists":true,"completeness":32,"onboardingCompleted":false,"language":"hi"},
+ "summary":{"eligible":3,"needsMoreInformation":6,"correctable":2,"savedCount":0,"unreadNotifications":0,"schemesEvaluated":13},
+ "eligible":[{"id":"pmuy","name":"…","description":"…","categories":["women"],"status":"ELIGIBLE","documentReadiness":"MISSING_DOCUMENTS","missingDocuments":["ration_card"],"applicationOpen":true,"deadline":null,"lastVerifiedAt":"…","sourceUrl":"…","sourceStatus":"UNCHANGED","benefits":["…"],"relevance":{"score":40,"reasons":["Benefit value"],"note":"Relevance for sorting only — not a chance of approval."}}],
+ "needsMoreInformation":[{"…card":"…","questions":[{"field","question","neededFor"}]}],
+ "correctableBlockers":[{"…card":"…","blockers":[{"label":"Has a bank account","field":"hasBankAccount"}]}],
+ "comingSoon":[{"…card":"…","becomesEligibleOn":"2026-11-29"}],
+ "recentlyUnlocked":[{"…card":"…","unlockedAt":"…"}],
+ "saved":[], "applications":[{"id","schemeId","schemeName","status","updatedAt","submittedAt"}],
+ "topActions":[{"priority":1,"label":"Has a bank account","sharedAcross":2,"wouldBecomeEligible":["pmjjby","pmsby"]}],
+ "nextQuestions":[{"field","question","schemes":[]}],
+ "disclaimer":"…"}
+```
+
+### Eligibility
+- `GET /me/eligibility` → `[{schemeId,name,status,documentReadiness,becomesEligibleOn}]`
+- `GET /me/eligibility/{schemeId}` → full explanation: `status, rules[{id,field,label,result,reason,actual,citation{url,quote},correctable,negated?}], failed[], missingInformation[{field,question,neededFor}], correctableBlockers[], becomesEligibleOn, documentReadiness{status,items[{docType,required,alternatives,purpose,citation,satisfiedBy,status}],missing[]}, application{windowOpen,deadline}, disclaimer, caveats, scheme{id,name,sourceUrl,lastVerifiedAt,ruleVersion}`
+- `POST /me/eligibility/{schemeId}/simulate {changes:{hasBankAccount:true}}` → `{hypothetical:true,label:"HYPOTHETICAL RESULT — not your current eligibility",changes,actualStatus,hypotheticalStatus,result{status,failed,documentReadiness}}`. Only correctable facts (`hasBankAccount, mudraOrSvanidhiLoanFullyRepaid, existingBenefits, documents`) — others → `422 NOT_CORRECTABLE`.
+
+### GET /me/barriers — welfare barrier resolution
+```json
+{"actionPlan":[{"priority":1,"key":"field:hasBankAccount=true","type":"ELIGIBILITY_REQUIREMENT","field":"hasBankAccount","label":"Has a bank account",
+   "citation":{"url":"…","quote":"…"},"affects":[{"schemeId":"pmsby","schemeName":"…","blocks":"ELIGIBILITY"}],"sharedAcross":2,
+   "resolution":{"kind":"DOCUMENT","docType":"bank_account_details","title":"Get your Bank account (…)","issuer":"…","steps":["…"],"officialLinks":["https://pmjdy.gov.in/scheme"],"guidanceType":"cited","citation":{…},"viaScheme":{"id":"pmjdy","name":"…"}},
+   "hypothetical":{"label":"HYPOTHETICAL — what would change if you legitimately obtain this","change":{"hasBankAccount":true},"wouldBecomeEligible":["pmjjby","pmsby"],"wouldBecomeApplicationReady":[]},
+   "priorityScore":75}],
+ "sharedBlockers":[…same shape, sharedAcross>1…],
+ "questionsToAnswer":[{"field","question","schemes":[]}],
+ "nonCorrectableNote":"Some requirements (such as age, income…) cannot be changed and are never suggested…"}
+```
+`type` is `ELIGIBILITY_REQUIREMENT` or `MISSING_DOCUMENT` (with `alternatives[{docType,name}]`). `guidanceType`: `cited` (official quote) or `general`.
+
+### GET /me/compatibility?schemes=pmjdy,pmsby,pmjjby
+Without `schemes`, uses the citizen's eligible schemes. Response: `pairs[{schemes:[a,b],status,reason,citations[]}]`, `dependencies[{from,to,type:"ENABLES",reason}]`, `recommendedCombination{schemes[],excluded[],verifiedCompatiblePairs,pairsNeedingConfirmation[],note}`.
+
+### Saved & applications
+- `GET /me/saved`, `PUT /me/saved/{schemeId}`, `DELETE /me/saved/{schemeId}`
+- `GET /me/applications` → `[{id,schemeId,status,notes,submittedAt,createdAt,updatedAt}]` (notes encrypted at rest)
+- `POST /me/applications {schemeId,status?,notes?}` → 201 (409 if already tracked) · `PATCH /me/applications/{id} {status?,notes?}`
+
+### Notifications & popup
+- `GET /me/notifications` → latest 50 `{id,type,schemeId,title,body,readAt,createdAt}`
+- `GET /me/notifications/popup` → `{show:boolean,items:[…NEWLY_ELIGIBLE unread]}` — poll on dashboard load
+- `POST /me/notifications/{id}/read`, `POST /me/notifications/read-all` → `{updated:n}`
+
+### Documents (pathfinder)
+- `GET /me/documents` → `{held[],uploaded[{docType,name,source,expiresOn,expired}],catalog[{id,name,issuer,officialLinks,howToGet,guidanceType}]}`
+- `GET /me/documents/checklist` → `{checklist[{docType,name,status:"MISSING"|"AVAILABLE"|"OPTIONAL_MISSING",alternatives,satisfiedBy,neededFor[{schemeId,name,eligibility,purpose,citation}],howToGet,officialLinks,guidanceType}],missingCount}`
+- `POST /me/documents/declare {docType,held}` — self-declaration, re-evaluates
+- `POST /me/documents/upload` multipart: `file` (PDF/JPEG/PNG), `consentToAi` (`"true"` allows Gemini vision for scans), `docType` (optional hint). Response:
+```json
+{"extractionId":"uuid","docType":"income_certificate","docName":"Income certificate","fields":{"annualIncome":96000,"validUntil":"2027-03-31"},
+ "suggestions":{"annualFamilyIncome":96000},"method":"local","warnings":[],"expired":false,
+ "inconsistencies":[{"field","profileValue","documentValue","message"}],"rawFileStored":false,
+ "disclaimer":"Automated reading only. This does not verify that the document is genuine…","next":"…"}
+```
+- `POST /me/documents/extractions/{id}/confirm {docType?,applyFields:["annualFamilyIncome"]}` → `{docType,appliedFields,addedToDocuments,newlyEligible}` (once; expires after 1 h)
+- `DELETE /me/documents/extractions/{id}` — discard
+
+### Assistant
+- `POST /me/assistant/chat {message, language?, history?:[{role:"user"|"assistant",text}] (max 6)}`:
+```json
+{"answer":"…[1]…","citations":[{"n":1,"url":"https://www.pmuy.gov.in/faq.html","quote":"…"}],"grounded":true,"groundingNote":null,
+ "navigateTo":{"route":"documents","description":"…"},"askField":{"field":"rationCardType","question":"…"},
+ "schemesDiscussed":[{"id":"pmuy","status":"ELIGIBLE"}],"mode":"ai","language":"hi"}
+```
+`mode:"fallback"` (+`fallbackReason`, `note`) when Gemini is unavailable — answer is built from engine results. Routes for `navigateTo`: `dashboard, schemes, profile, documents, barriers, compatibility, applications, notifications, assistant`.
+- `GET /me/assistant/tour?lang=hi` → `{show,language,translated,provider,steps[{id,target,route,routeDescription,text}]}` — `show` is false once onboarding is completed.
+- `POST /me/translate {texts[],language}` → `{texts[],provider,translated}` (UI strings; falls back to English)
+
+## Admin (`/admin`, Bearer + role ADMIN)
+
+| Method & path | Purpose |
+|---|---|
+| GET /admin/review-queue | Pending rule versions `{id,schemeId,version,origin,confidence,reviewNotes,sourceUrl,createdAt,scheme{name}}` |
+| GET /admin/rule-versions/{id} | Full version + `quoteCheck[{url,quote,foundInLatestSnapshot,snapshotAt}]` + `activeVersion` for diff |
+| POST /admin/rule-versions/{id}/approve `{notes?}` | Activate (supersedes previous); 409 if not pending; 422 if invalid |
+| POST /admin/rule-versions/{id}/reject `{notes?}` | Reject |
+| GET /admin/schemes, GET /admin/schemes/{id}/versions | Inventory and version history |
+| POST /admin/ingestion/run `{urls?}` | 202; runs pipeline in background (official domains only) |
+| GET /admin/ingestion/runs | Recent runs with per-source outcomes |
+| POST /admin/reevaluate `{asOf?}` | Re-evaluate all citizens; `asOf` (YYYY-MM-DD) is demo time travel, disabled in production |
+| GET /admin/health | AI stats (models, cooldowns, failures), data.gov.in stats, translation providers, queue size |
+| GET /admin/audit-log | Approvals, rejections, detected source changes |
+
+## Environment variables
+
+| Variable | Required | Default | Purpose |
+|---|---|---|---|
+| DATABASE_URL, JWT_SECRET, CORS_ORIGINS | yes | — | Foundation |
+| FIELD_ENCRYPTION_KEY | yes | — | 32 random bytes base64 (AES-256-GCM). Never change after data exists |
+| HASH_PEPPER | yes | — | ≥32 chars, HMAC key for phone lookup |
+| GEMINI_API_KEY | no | — | Without it AI features fall back gracefully |
+| GEMINI_MODEL / GEMINI_FALLBACK_MODELS | no | gemini-3.8-flash / gemini-3.5-flash,gemini-2.5-flash | Model chain |
+| AI_ENABLED, AI_TIMEOUT_MS, AI_CACHE_TTL_HOURS, EXTRACTION_MIN_CONFIDENCE | no | true, 20000, 24, 0.85 | |
+| DATA_GOV_API_KEY, GOVERNMENT_API_ENABLED | no | —, true | data.gov.in + live official fetches |
+| ALLOWED_SOURCE_DOMAINS | no | gov.in,nic.in | Fetch allowlist |
+| FETCH_TIMEOUT_MS, FETCH_MAX_CONCURRENCY, FRESHNESS_CACHE_MINUTES | no | 15000, 2, 360 | |
+| INGEST_CRON, INGEST_ENABLED | no | `0 3 * * *` (IST), true | Nightly ingestion + re-evaluation |
+| BHASHINI_USER_ID / BHASHINI_API_KEY | no | blank | Blank = Gemini translates |
+| DEFAULT_LANGUAGE, SUPPORTED_LANGUAGES | no | en, en,hi,bn,ta,te,mr,gu,kn,ml,pa | |
+| UPLOAD_MAX_MB, DELETE_UPLOADS_AFTER_EXTRACTION | no | 5, true | Raw files are never persisted in any case |
+| FEATURE_ONBOARDING_TOUR, FEATURE_ELIGIBILITY_POPUP, FEATURE_FRESHNESS_CHECK, FEATURE_DOCUMENT_PATHFINDER | no | true | Feature flags |

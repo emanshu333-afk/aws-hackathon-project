@@ -1,3 +1,5 @@
+> Historical foundation report. Current status: [../../PROJECT_STATUS.md](../../PROJECT_STATUS.md).
+
 # Foundation delivery report · 28 November 2026
 
 The local backend is ready for the first domain module. Development and test databases were provisioned in a new isolated PostgreSQL cluster. Startup, readiness, migration, seeding and authenticated flows were exercised on Windows.

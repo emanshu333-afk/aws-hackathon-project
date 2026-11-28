@@ -1,5 +1,7 @@
 # Tech4Society backend
 
+> Scheme platform docs: [AGENTS](../AGENTS.md) · [Status](../PROJECT_STATUS.md) · [API](../API.md) · [Architecture](../ARCHITECTURE.md) · [Security](../SECURITY.md) · [Tests](../TEST_REPORT.md) · [Frontend](../FRONTEND_HANDOFF.md) · [Demo](../DEMO_GUIDE.md). New required env vars: FIELD_ENCRYPTION_KEY, HASH_PEPPER (see API.md).
+
 Express 5 modular monolith for a frontend team working in parallel. Start with the [frontend contract](docs/FRONTEND_HANDOFF.md) or the [implementation report](docs/PROJECT_STATUS.md).
 
 ## Start on Windows
