@@ -12,7 +12,7 @@ import tls from "node:tls";
 import dns from "node:dns/promises";
 import net from "node:net";
 import zlib from "node:zlib";
-import { X509Certificate } from "node:crypto";
+import { X509Certificate, constants as cryptoConstants } from "node:crypto";
 
 export class FetchError extends Error {
   constructor(code, message) {
@@ -85,7 +85,7 @@ async function vettedAddress(hostname) {
   return good[0];
 }
 
-function rawRequest(url, addr, { timeoutMs, maxBytes, ca, headers = {} }) {
+function rawRequest(url, addr, { timeoutMs, maxBytes, ca, headers = {}, legacyRenegotiation = false }) {
   const lib = url.protocol === "https:" ? https : http;
   return new Promise((resolve, reject) => {
     const req = lib.request(
@@ -98,6 +98,9 @@ function rawRequest(url, addr, { timeoutMs, maxBytes, ca, headers = {} }) {
             : cb(null, addr.address, addr.family),
         servername: url.hostname,
         ca,
+        // Some State servers only support legacy renegotiation. Allowed ONLY for configured hosts;
+        // certificate verification is unaffected. Requests carry no credentials or personal data.
+        ...(legacyRenegotiation ? { secureOptions: cryptoConstants.SSL_OP_LEGACY_SERVER_CONNECT } : {}),
         timeout: timeoutMs,
         headers: {
           "user-agent":
@@ -224,7 +227,7 @@ async function fetchIntermediates(url, addr, timeoutMs) {
  */
 export async function safeFetch(
   input,
-  { allowedDomains, timeoutMs = 15000, maxBytes = 8 * 1024 * 1024, maxRedirects = 5 },
+  { allowedDomains, timeoutMs = 15000, maxBytes = 8 * 1024 * 1024, maxRedirects = 5, legacyHosts = [], headers = {} },
 ) {
   let url;
   try {
@@ -248,7 +251,7 @@ export async function safeFetch(
     let ca = [...baseCa, ...(intermediates.get(url.hostname) ?? [])];
     let res;
     try {
-      res = await rawRequest(url, addr, { timeoutMs, maxBytes, ca });
+      res = await rawRequest(url, addr, { timeoutMs, maxBytes, ca, headers: hop === 0 ? headers : {}, legacyRenegotiation: hostAllowed(url.hostname, legacyHosts) });
     } catch (e) {
       const code = e.cause?.code;
       if (
@@ -264,7 +267,7 @@ export async function safeFetch(
         if (!pems.length) throw e;
         intermediates.set(url.hostname, pems);
         ca = [...baseCa, ...pems];
-        res = await rawRequest(url, addr, { timeoutMs, maxBytes, ca });
+        res = await rawRequest(url, addr, { timeoutMs, maxBytes, ca, headers: hop === 0 ? headers : {}, legacyRenegotiation: hostAllowed(url.hostname, legacyHosts) });
       } else throw e;
     }
     if ([301, 302, 303, 307, 308].includes(res.status) && res.headers.location) {
@@ -275,6 +278,8 @@ export async function safeFetch(
       url: url.toString(),
       status: res.status,
       contentType: String(res.headers["content-type"] ?? "").split(";")[0].trim(),
+      etag: res.headers.etag ?? null,
+      lastModified: res.headers["last-modified"] ?? null,
       body: res.body,
       fetchedAt: new Date(),
     };

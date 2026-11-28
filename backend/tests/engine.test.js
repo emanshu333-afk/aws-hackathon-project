@@ -36,9 +36,12 @@ describe("curated scheme data integrity", () => {
   it("only allowlisted official domains are used as sources", () => {
     for (const s of SCHEMES) expect(new URL(s.sourceUrl).hostname).toMatch(/(gov|nic)\.in$/);
   });
-  it("source-conflicted schemes stay out of the engine", () => {
-    expect(S.pmay_u.version).toBeNull();
-    expect(S.pm_svanidhi.version).toBeNull();
+  it("schemes with unresolved evidence stay out of the engine", () => {
+    expect(S.nfbs.version).toBeNull(); // age range/amount conflict unresolved
+    expect(S.pmay_g.version).toBeNull(); // operational period unconfirmed
+    // PMAY-U and PM SVANidhi conflicts were resolved with their current official guidelines.
+    expect(S.pmay_u.version).not.toBeNull();
+    expect(S.pm_svanidhi.version).not.toBeNull();
   });
 });
 
@@ -94,12 +97,12 @@ describe("scheme evaluation", () => {
     expect(r2.becomesEligibleOn).toBeNull();
   });
   it("income boundary (strictly less than ₹8 lakh for PMMVY)", () => {
-    const base = { gender: "female", isPregnantOrLactating: true, isRegularGovtOrPsuEmployee: false, childOrder: 1, socialCategory: "general", disabilityPercent: 0, rationCardType: "apl", existingBenefits: [] };
+    const base = { gender: "female", isPregnantOrLactating: true, isRegularGovtOrPsuEmployee: false, receivesSimilarMaternityBenefit: false, isAnganwadiOrAshaWorker: false, childOrder: 1, socialCategory: "general", disabilityPercent: 0, rationCardType: "apl", existingBenefits: [] };
     expect(ev("pmmvy", { ...base, annualFamilyIncome: 799999 }).status).toBe(ELIGIBLE);
     expect(ev("pmmvy", { ...base, annualFamilyIncome: 800000 }).status).toBe(NOT_ELIGIBLE);
   });
   it("nested OR: second child only if a girl", () => {
-    const base = { gender: "female", isPregnantOrLactating: true, isRegularGovtOrPsuEmployee: false, socialCategory: "sc" };
+    const base = { gender: "female", isPregnantOrLactating: true, isRegularGovtOrPsuEmployee: false, receivesSimilarMaternityBenefit: false, socialCategory: "sc" };
     expect(ev("pmmvy", { ...base, childOrder: 2, childIsGirl: true }).status).toBe(ELIGIBLE);
     expect(ev("pmmvy", { ...base, childOrder: 2, childIsGirl: false }).status).toBe(NOT_ELIGIBLE);
     expect(ev("pmmvy", { ...base, childOrder: 2 }).status).toBe(NEEDS_INFO);
@@ -117,7 +120,7 @@ describe("scheme evaluation", () => {
     expect(ev("stand_up_india", { ...base, gender: "female", socialCategory: "general" }).status).toBe(ELIGIBLE);
   });
   it("completely ineligible citizen gets no eligible schemes", () => {
-    const p = { dateOfBirth: dob(75), gender: "male", hasBankAccount: true, isBpl: false, maritalStatus: "married", socialCategory: "general", plansGreenfieldEnterprise: false, plansMicroEnterprise: false, engagedInTraditionalTrade: false, severeOrMultipleDisability: false, breadwinnerDied: false, isPregnantOrLactating: false, householdHasLpgConnection: true };
+    const p = { dateOfBirth: dob(75), gender: "male", hasBankAccount: true, isBpl: false, maritalStatus: "married", socialCategory: "general", plansGreenfieldEnterprise: false, plansMicroEnterprise: false, engagedInTraditionalTrade: false, severeOrMultipleDisability: false, breadwinnerDied: false, isPregnantOrLactating: false, householdHasLpgConnection: true, state: "UP", areaType: "rural", occupation: "other", ownsPuccaHouse: true };
     const statuses = evaluateAll(APPROVED, p, { now: NOW }).map((e) => e.result.status);
     expect(statuses).not.toContain(ELIGIBLE);
     expect(statuses.every((s) => s === NOT_ELIGIBLE)).toBe(true);

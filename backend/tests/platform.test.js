@@ -106,9 +106,10 @@ describe.skipIf(!configured)("Scheme platform with PostgreSQL", () => {
     const r = await request(app).get("/api/v1/schemes").expect(200);
     const ids = r.body.data.items.map((s) => s.id);
     expect(ids).toContain("pmsby");
-    expect(ids).not.toContain("pmay_u"); // pending review
+    expect(ids).not.toContain("nfbs"); // pending review (unresolved evidence)
+    expect(ids).not.toContain("pmay_g");
     expect(r.body.data.items[0].verification.lastVerifiedAt).toBeTruthy();
-    await request(app).get("/api/v1/schemes/pmay_u").expect(404);
+    await request(app).get("/api/v1/schemes/nfbs").expect(404);
   });
 
   it("requires authentication and blocks non-admins from admin routes", async () => {

@@ -27,6 +27,7 @@ model User {
   applications Application[]
   documents UserDocument[]
   extractions DocumentExtraction[]
+  receipts EligibilityReceipt[]
 }
 model Session {
   id String @id @default(uuid()) @db.Uuid
@@ -114,6 +115,12 @@ model SchemeRuleVersion {
   createdAt       DateTime     @default(now()) @db.Timestamptz(3)
   reviewedAt      DateTime?    @db.Timestamptz(3)
   reviewedById    String?      @db.Uuid
+  // knownGaps, completeness, applicationWindow, verification method
+  assurance       Json         @default("{}")
+  // Set ONLY when a real team member signs off (POST /admin/rule-versions/{id}/human-verify)
+  humanVerifiedAt   DateTime?  @db.Timestamptz(3)
+  humanVerifiedById String?    @db.Uuid
+  humanVerificationNotes String?
 
   @@unique([schemeId, version])
   @@index([status])
@@ -127,6 +134,8 @@ model SourceSnapshot {
   contentHash String   @db.Char(64)
   text        String
   httpStatus  Int
+  etag        String?  @db.VarChar(300)
+  lastModified String? @db.VarChar(100)
   fetchedAt   DateTime @default(now()) @db.Timestamptz(3)
 
   @@index([url, fetchedAt])
@@ -195,8 +204,10 @@ model Notification {
   title     String    @db.VarChar(200)
   body      String
   readAt    DateTime? @db.Timestamptz(3)
+  dedupeKey String?   @db.VarChar(160)
   createdAt DateTime  @default(now()) @db.Timestamptz(3)
 
+  @@unique([userId, dedupeKey])
   @@index([userId, createdAt])
 }
 
@@ -260,4 +271,20 @@ model AuditLog {
   createdAt DateTime @default(now()) @db.Timestamptz(3)
 
   @@index([createdAt])
+}
+
+// Decision receipt: rule outcomes + keyed digest of the facts used (no copy of the profile).
+model EligibilityReceipt {
+  id            String   @id @default(uuid()) @db.Uuid
+  userId        String   @db.Uuid
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  schemeId      String   @db.VarChar(60)
+  ruleVersionId String   @db.Uuid
+  referenceDate DateTime @db.Date
+  status        String   @db.VarChar(30)
+  outcomes      Json
+  factsDigest   String   @db.Char(64)
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([userId, createdAt])
 }

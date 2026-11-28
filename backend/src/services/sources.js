@@ -12,16 +12,20 @@ export async function extractPdfText(buffer) {
   return { text: String(text), pages: totalPages };
 }
 
-/** Fetch an official URL and return normalized text + hash. */
-export async function fetchSource(url, config, { fetcher = safeFetch } = {}) {
-  const res = await fetcher(url, { allowedDomains: config.ALLOWED_SOURCE_DOMAINS, timeoutMs: config.FETCH_TIMEOUT_MS, maxBytes: 20 * 1024 * 1024 });
+/** Fetch an official URL and return normalized text + hash. Sends conditional headers when known. */
+export async function fetchSource(url, config, { fetcher = safeFetch, validators } = {}) {
+  const conditional = {};
+  if (validators?.etag) conditional["if-none-match"] = validators.etag;
+  if (validators?.lastModified) conditional["if-modified-since"] = validators.lastModified;
+  const res = await fetcher(url, { allowedDomains: config.ALLOWED_SOURCE_DOMAINS, legacyHosts: config.LEGACY_TLS_RENEGOTIATION_HOSTS ?? [], timeoutMs: config.FETCH_TIMEOUT_MS, maxBytes: 20 * 1024 * 1024, headers: conditional });
+  if (res.status === 304) return { url: res.url, status: 304, notModified: true, fetchedAt: res.fetchedAt, etag: res.etag ?? validators?.etag ?? null, lastModified: res.lastModified ?? validators?.lastModified ?? null };
   if (res.status !== 200) throw new FetchError("HTTP_" + res.status, `Source returned HTTP ${res.status}`);
   let text;
   if (res.contentType === "application/pdf" || res.body.subarray(0, 5).toString() === "%PDF-") text = (await extractPdfText(res.body)).text;
   else text = htmlToText(res.body.toString("utf8"));
   const normalized = normalizeText(text);
   if (normalized.length < 200) throw new FetchError("NO_CONTENT", "Source has no readable text (possibly rendered by JavaScript)");
-  return { url: res.url, status: res.status, text, normalized, hash: sha256(normalized), fetchedAt: res.fetchedAt };
+  return { url: res.url, status: res.status, text, normalized, hash: sha256(normalized), fetchedAt: res.fetchedAt, etag: res.etag ?? null, lastModified: res.lastModified ?? null };
 }
 
 /** Citations grouped by URL for a rule version. */

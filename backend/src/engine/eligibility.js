@@ -196,7 +196,14 @@ export function evaluateScheme(scheme, version, profile, { now = new Date() } = 
     // Only an age minimum can become true with time alone; all other failures need real change.
     becomesEligibleOn: status === NOT_ELIGIBLE && failed.length === unlocks.length && unlocks.length ? unlocks.sort().at(-1) : null,
     documentReadiness: documentReadiness(version.documents ?? [], profile?.documents),
-    application: { windowOpen, deadline },
+    application: { windowOpen, deadline, windowStatus: version.assurance?.applicationWindow?.status ?? "UNKNOWN" },
+    // ELIGIBLE on a PARTIAL rule set means "no modelled rule fails" — not a confident result.
+    assurance: {
+      completeness: version.assurance?.completeness ?? "COMPLETE",
+      knownGaps: version.assurance?.knownGaps ?? [],
+      humanVerified: Boolean(version.humanVerified),
+      confidence: result === PASS ? ((version.assurance?.completeness ?? "COMPLETE") === "COMPLETE" ? "MODELLED_RULES_ALL_PASS" : "LIKELY_REMAINING_CONDITIONS_UNMODELLED") : null,
+    },
     disclaimer: "Policy eligibility based on official rules only. Final approval is decided by the implementing government authority after verification.",
   };
 }

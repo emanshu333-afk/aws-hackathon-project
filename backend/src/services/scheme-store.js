@@ -13,9 +13,17 @@ const versionPayload = (s) => ({
   procedure: s.procedure ?? [],
   compatibility: s.compatibility ?? [],
   caveats: s.caveats ?? [],
+  assurance: assuranceOf(s),
+});
+/** Honest provenance: curated evidence was machine-verified verbatim; humans must still sign off. */
+export const assuranceOf = (s) => ({
+  knownGaps: s.knownGaps ?? [],
+  completeness: s.completeness ?? ((s.knownGaps ?? []).length ? "PARTIAL" : "COMPLETE"),
+  applicationWindow: s.applicationWindow ?? { status: "UNKNOWN", note: "No application window is stated in the cited sources; treat as continuous unless the office says otherwise." },
+  verificationMethod: "AI_ASSISTED_CURATION_WITH_VERBATIM_QUOTE_CHECK",
 });
 
-export function makeSchemeStore(db) {
+export function makeSchemeStore(db, { requireHumanVerification = false, onChange } = {}) {
   let cache = null; // { at, schemes }
   const TTL = 60_000;
 
@@ -42,6 +50,8 @@ export function makeSchemeStore(db) {
         const latest = existing?.versions[0];
         if (latest && latest.extractionNotes?.contentHash === contentHash) {
           report.unchanged++;
+          // Self-heal: a curated PENDING scheme must not keep an older curated version active.
+          if (s.reviewStatus !== "APPROVED" && existing.activeVersionId && existing.activeVersionId !== latest.id) await withdraw(tx, s, existing.activeVersionId, report);
           return;
         }
         const status = s.reviewStatus === "APPROVED" ? "APPROVED" : "PENDING_REVIEW";
@@ -57,19 +67,30 @@ export function makeSchemeStore(db) {
           if (existing?.activeVersionId)
             await tx.schemeRuleVersion.update({ where: { id: existing.activeVersionId }, data: { status: "SUPERSEDED" } });
           await tx.scheme.update({ where: { id: s.id }, data: { activeVersionId: v.id, lastVerifiedAt: new Date(s.lastVerifiedAt) } });
-        }
+        } else if (existing?.activeVersionId) await withdraw(tx, s, existing.activeVersionId, report);
         if (latest) report.versioned++;
       });
     }
     cache = null;
+    if ((report.created || report.versioned) && onChange) onChange({ reason: "CURATED_RULES_CHANGED" });
     return report;
+  }
+
+  /** The curated review found active rules unreliable: withdraw them until re-approved. */
+  async function withdraw(tx, s, activeVersionId, report) {
+    const active = await tx.schemeRuleVersion.findUnique({ where: { id: activeVersionId }, select: { origin: true, version: true } });
+    if (active?.origin !== "CURATED") return;
+    await tx.schemeRuleVersion.update({ where: { id: activeVersionId }, data: { status: "SUPERSEDED" } });
+    await tx.scheme.update({ where: { id: s.id }, data: { activeVersionId: null } });
+    await tx.auditLog.create({ data: { action: "RULE_VERSION_WITHDRAWN", target: s.id + "#" + active.version, meta: { reason: s.reviewNotes ?? "Curated review moved scheme to PENDING_REVIEW" } } });
+    report.withdrawn = (report.withdrawn ?? 0) + 1;
   }
 
   /** Schemes with an APPROVED active version — the only input the engine ever sees. */
   async function activeSchemes() {
     if (cache && Date.now() - cache.at < TTL) return cache.schemes;
     const rows = await db.scheme.findMany({
-      where: { activeVersionId: { not: null }, activeVersion: { status: "APPROVED" } },
+      where: { activeVersionId: { not: null }, activeVersion: { status: "APPROVED", ...(requireHumanVerification ? { humanVerifiedAt: { not: null } } : {}) } },
       include: { activeVersion: true },
       orderBy: { id: "asc" },
     });
@@ -116,6 +137,7 @@ export function makeSchemeStore(db) {
       return approved;
     });
     cache = null;
+    if (result && onChange) onChange({ reason: "RULE_VERSION_APPROVED", schemeId: result.schemeId });
     return result;
   }
 
@@ -128,7 +150,20 @@ export function makeSchemeStore(db) {
     return v.count > 0;
   }
 
-  return { seedCurated, activeSchemes, getScheme, reviewQueue, approve, reject, invalidate: () => (cache = null) };
+  /** A real team member confirms the rules against the official source. */
+  async function humanVerify(versionId, reviewerId, notes) {
+    const v = await db.schemeRuleVersion.updateManyAndReturn({
+      where: { id: versionId, status: "APPROVED" },
+      data: { humanVerifiedAt: new Date(), humanVerifiedById: reviewerId, humanVerificationNotes: notes ?? null },
+    });
+    if (!v.length) return null;
+    await db.auditLog.create({ data: { actorId: reviewerId, action: "RULE_VERSION_HUMAN_VERIFIED", target: v[0].schemeId + "#" + v[0].version, meta: { versionId } } });
+    cache = null;
+    if (requireHumanVerification && onChange) onChange({ reason: "RULE_VERSION_HUMAN_VERIFIED", schemeId: v[0].schemeId });
+    return v[0];
+  }
+
+  return { humanVerify, seedCurated, activeSchemes, getScheme, reviewQueue, approve, reject, invalidate: () => (cache = null) };
 }
 
 export function toScheme(row) {
@@ -140,7 +175,12 @@ export function toScheme(row) {
     lastVerifiedAt: row.lastVerifiedAt, sourceStatus: row.sourceStatus, sourceCheckedAt: row.sourceCheckedAt,
     sourceChangedAt: row.sourceChangedAt,
     version: v && v.status === "APPROVED"
-      ? { id: v.id, version: v.version, origin: v.origin, rules: v.rules, documents: v.documents, benefits: v.benefits, procedure: v.procedure, compatibility: v.compatibility, caveats: v.caveats, reviewedAt: v.reviewedAt }
+      ? {
+          id: v.id, version: v.version, origin: v.origin, rules: v.rules, documents: v.documents, benefits: v.benefits, procedure: v.procedure,
+          compatibility: v.compatibility, caveats: v.caveats, reviewedAt: v.reviewedAt, assurance: v.assurance ?? {},
+          deadline: v.assurance?.applicationWindow?.until ?? null,
+          humanVerified: Boolean(v.humanVerifiedAt), humanVerifiedAt: v.humanVerifiedAt ?? null,
+        }
       : null,
   };
 }

@@ -202,3 +202,20 @@ export function rankEligible(evaluations, { saved = new Set(), now = new Date() 
 }
 
 export const correctableFields = () => Object.entries(FIELDS).filter(([, d]) => d.correctable).map(([k]) => k);
+
+/**
+ * Presentation category for one evaluation. Main recommendations contain ONLY
+ * ELIGIBLE_CONFIRMED: every modelled rule passes, the rule set has no known unmodelled
+ * exclusions, the source is not awaiting review and the application window is not closed.
+ */
+export function classify(scheme, result) {
+  if (result.status === ELIGIBLE) {
+    if (!result.application.windowOpen) return "WINDOW_CLOSED";
+    if (scheme.sourceStatus === "REVIEW_REQUIRED") return "STALE_REVIEW";
+    if (result.assurance?.completeness === "PARTIAL") return "ELIGIBLE_TO_CONFIRM";
+    return "ELIGIBLE_CONFIRMED";
+  }
+  if (result.becomesEligibleOn) return "COMING_SOON";
+  if (result.status === NEEDS_INFO) return "NEEDS_INFO";
+  return "NOT_ELIGIBLE";
+}
