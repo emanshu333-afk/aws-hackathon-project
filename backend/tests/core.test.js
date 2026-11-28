@@ -10,6 +10,8 @@ const config = settings({
   DATABASE_URL: "postgresql://test@localhost/test",
   JWT_SECRET: "x".repeat(32),
   CORS_ORIGINS: "http://localhost:5173",
+  FIELD_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64"),
+  HASH_PEPPER: "p".repeat(32),
 });
 const app = createApp(
   { $queryRaw: () => Promise.reject(Error("private database details")) },

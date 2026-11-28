@@ -1,0 +1,151 @@
+// Document catalog used by the document pathfinder and barrier resolution.
+// officialLinks were checked reachable on 2026-11-28 through the safe fetcher.
+// "howToGet" steps are GENERAL guidance (marked guidanceType: "general"); procedures differ by
+// State, so every entry tells the citizen to confirm with the issuing office.
+export const DOCUMENTS = {
+  aadhaar: {
+    name: "Aadhaar card",
+    issuer: "Unique Identification Authority of India (UIDAI)",
+    officialLinks: ["https://uidai.gov.in/", "https://myaadhaar.uidai.gov.in/"],
+    howToGet: [
+      "Visit an Aadhaar enrolment centre (many banks and post offices host one) with proof of identity and address.",
+      "Enrolment is free; keep the enrolment slip to track status.",
+      "Download e-Aadhaar from the myAadhaar portal once generated.",
+    ],
+    guidanceType: "general",
+    typicalTime: "Varies; track using the enrolment ID",
+    extractFields: ["name", "dateOfBirth", "gender"],
+    keywords: ["aadhaar", "unique identification", "uidai", "आधार"],
+  },
+  bank_account_details: {
+    name: "Bank account (passbook / account number and IFSC)",
+    issuer: "Any bank or Business Correspondent (Bank Mitra)",
+    officialLinks: ["https://pmjdy.gov.in/scheme"],
+    howToGet: [
+      "Open a zero-balance basic savings account under Pradhan Mantri Jan Dhan Yojana at any bank branch or Bank Mitra outlet.",
+      "Carry your Aadhaar or another officially valid identity document.",
+    ],
+    guidanceType: "cited",
+    citation: {
+      url: "https://pmjdy.gov.in/scheme",
+      quote: "a basic savings bank deposit (BSBD) account can be opened in any bank branch or Business Correspondent (Bank Mitra) outlet, by persons not having any other account.",
+    },
+    resolvesFields: { hasBankAccount: true },
+    relatedScheme: "pmjdy",
+    extractFields: ["accountHolderName"],
+    keywords: ["passbook", "ifsc", "account no", "savings account", "bank"],
+  },
+  ration_card: {
+    name: "Ration card",
+    issuer: "State Food & Civil Supplies Department (National Food Security Act)",
+    officialLinks: ["https://nfsa.gov.in/"],
+    howToGet: [
+      "Apply to your State's Food & Civil Supplies department (online State portal, ration office or Common Service Centre).",
+      "Carry Aadhaar of family members, address proof and a family photograph as asked by your State.",
+    ],
+    guidanceType: "general",
+    extractFields: ["cardType", "headOfFamily", "familyMembersCount"],
+    keywords: ["ration card", "food security", "nfsa", "antyodaya", "priority household", "राशन"],
+  },
+  family_composition_certificate: {
+    name: "State Government document certifying family composition",
+    issuer: "State Government",
+    officialLinks: [],
+    howToGet: ["Ask your Tehsil/Revenue office or State e-District service for a family composition (family member) certificate."],
+    guidanceType: "general",
+    keywords: ["family member certificate", "family composition"],
+  },
+  migrant_self_declaration: {
+    name: "Self-declaration (Annexure I, for migrant applicants under PMUY)",
+    issuer: "Self (format from LPG distributor / PMUY portal)",
+    officialLinks: ["https://www.pmuy.gov.in/"],
+    howToGet: ["Collect the Annexure I self-declaration format from the LPG distributor or the PMUY portal, fill and sign it."],
+    guidanceType: "cited",
+    citation: {
+      url: "https://www.pmuy.gov.in/about.html",
+      quote: "Self-Declaration as per Annexure I (for migrant applicants)",
+    },
+    keywords: ["annexure i", "self declaration"],
+  },
+  income_certificate: {
+    name: "Income certificate",
+    issuer: "State Revenue Department (Tehsildar / e-District)",
+    officialLinks: ["https://csc.gov.in/"],
+    howToGet: [
+      "Apply on your State's e-District portal or at a Common Service Centre (CSC).",
+      "Attach identity proof, address proof and income evidence (salary slip / self-declaration) as required by your State.",
+      "The Revenue office verifies and issues the certificate; validity is set by your State.",
+    ],
+    guidanceType: "general",
+    hasExpiry: true,
+    extractFields: ["annualIncome", "issueDate", "validUntil"],
+    keywords: ["income certificate", "annual income", "आय प्रमाण"],
+  },
+  caste_certificate: {
+    name: "Caste certificate (SC/ST/OBC)",
+    issuer: "State Revenue Department (Tehsildar / SDM / e-District)",
+    officialLinks: ["https://csc.gov.in/"],
+    howToGet: [
+      "Apply on your State's e-District portal or at a Common Service Centre.",
+      "Attach proof of residence and evidence of caste (e.g. a family member's certificate) as your State requires.",
+    ],
+    guidanceType: "general",
+    extractFields: ["category"],
+    keywords: ["caste certificate", "scheduled caste", "scheduled tribe", "other backward", "जाति"],
+  },
+  bpl_certificate: {
+    name: "BPL card / certificate",
+    issuer: "State Rural Development / Urban Local Body",
+    officialLinks: [],
+    howToGet: ["Ask your Gram Panchayat / Block office (rural) or municipal office (urban) whether your household is on the BPL list and how to get a certificate."],
+    guidanceType: "general",
+    keywords: ["below poverty line", "bpl"],
+  },
+  disability_certificate: {
+    name: "Disability certificate / UDID card",
+    issuer: "Medical authority notified by the State (UDID project)",
+    officialLinks: ["https://swavlambancard.gov.in/"],
+    howToGet: [
+      "Apply online for a UDID card on the Swavlamban Card portal.",
+      "Attend the medical assessment at the hospital assigned to you; the certificate states the disability percentage.",
+    ],
+    guidanceType: "general",
+    extractFields: ["disabilityPercent", "validUntil"],
+    keywords: ["udid", "disability", "divyang", "benchmark disability"],
+  },
+  eshram_card: {
+    name: "e-Shram card",
+    issuer: "Ministry of Labour & Employment",
+    officialLinks: ["https://eshram.gov.in/"],
+    howToGet: ["Self-register on the e-Shram portal with Aadhaar-linked mobile number, or register at a Common Service Centre."],
+    guidanceType: "general",
+    resolvesFields: { existingBenefits: ["eshram_card"] },
+    keywords: ["e-shram", "eshram", "uan"],
+  },
+  death_certificate: {
+    name: "Death certificate of the deceased breadwinner",
+    issuer: "Registrar of Births & Deaths (local body)",
+    officialLinks: [],
+    howToGet: ["Apply to the local Registrar of Births and Deaths (municipality / gram panchayat) where the death occurred."],
+    guidanceType: "general",
+    keywords: ["death certificate"],
+  },
+  age_proof: {
+    name: "Age proof (birth certificate / school certificate / Aadhaar)",
+    issuer: "Various",
+    officialLinks: [],
+    howToGet: ["Use a birth certificate, school leaving certificate or other document accepted by the implementing office."],
+    guidanceType: "general",
+    keywords: ["birth certificate", "date of birth", "school leaving"],
+  },
+  mcp_card: {
+    name: "Mother and Child Protection (MCP) card",
+    issuer: "Anganwadi Centre / Health facility",
+    officialLinks: [],
+    howToGet: ["Register your pregnancy at the nearest Anganwadi Centre or government health facility to receive the MCP card."],
+    guidanceType: "general",
+    keywords: ["mcp card", "mother and child protection", "anganwadi"],
+  },
+};
+
+export const DOCUMENT_TYPES = Object.keys(DOCUMENTS);

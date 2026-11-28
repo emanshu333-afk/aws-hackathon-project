@@ -16,6 +16,31 @@ const origins = z.string().transform((value, ctx) => {
     ctx.addIssue({ code: "custom", message: "Use exact HTTP origins" });
   return items;
 });
+const list = (fallback) =>
+  z
+    .string()
+    .default(fallback)
+    .transform((v) =>
+      v
+        .split(",")
+        .map((s) => s.trim().toLowerCase())
+        .filter(Boolean),
+    );
+const flag = (fallback) =>
+  z
+    .enum(["true", "false", "1", "0"])
+    .default(fallback)
+    .transform((v) => v === "true" || v === "1");
+// Keys must decode to exactly 32 random bytes.
+const key32 = z
+  .string()
+  .refine((v) => Buffer.from(v, "base64").length === 32, "Must be 32 bytes, base64-encoded");
+// Treat placeholder/blank optional secrets as absent.
+const optionalSecret = z
+  .string()
+  .optional()
+  .transform((v) => (!v || /^PASTE_|^\s*$/.test(v) ? undefined : v.trim()));
+
 export function settings(input = process.env) {
   const parsed = z
     .object({
@@ -27,6 +52,33 @@ export function settings(input = process.env) {
       DATABASE_URL: z.url().regex(/^postgres(?:ql)?:\/\//),
       JWT_SECRET: z.string().min(32),
       CORS_ORIGINS: origins,
+      FIELD_ENCRYPTION_KEY: key32,
+      HASH_PEPPER: z.string().min(32),
+      GEMINI_API_KEY: optionalSecret,
+      GEMINI_MODEL: z.string().regex(/^[a-z0-9.-]+$/).default("gemini-3.8-flash"),
+      GEMINI_FALLBACK_MODELS: list("gemini-3.5-flash,gemini-2.5-flash"),
+      AI_ENABLED: flag("true"),
+      AI_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).default(20000),
+      AI_CACHE_TTL_HOURS: z.coerce.number().min(0).max(720).default(24),
+      EXTRACTION_MIN_CONFIDENCE: z.coerce.number().min(0).max(1).default(0.85),
+      DATA_GOV_API_KEY: optionalSecret,
+      GOVERNMENT_API_ENABLED: flag("true"),
+      ALLOWED_SOURCE_DOMAINS: list("gov.in,nic.in"),
+      FETCH_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(15000),
+      FETCH_MAX_CONCURRENCY: z.coerce.number().int().min(1).max(8).default(2),
+      FRESHNESS_CACHE_MINUTES: z.coerce.number().min(0).max(10080).default(360),
+      INGEST_CRON: z.string().default("0 3 * * *"),
+      INGEST_ENABLED: flag("true"),
+      BHASHINI_USER_ID: optionalSecret,
+      BHASHINI_API_KEY: optionalSecret,
+      DEFAULT_LANGUAGE: z.string().default("en"),
+      SUPPORTED_LANGUAGES: list("en,hi,bn,ta,te,mr,gu,kn,ml,pa"),
+      UPLOAD_MAX_MB: z.coerce.number().min(1).max(20).default(5),
+      DELETE_UPLOADS_AFTER_EXTRACTION: flag("true"),
+      FEATURE_ONBOARDING_TOUR: flag("true"),
+      FEATURE_ELIGIBILITY_POPUP: flag("true"),
+      FEATURE_FRESHNESS_CHECK: flag("true"),
+      FEATURE_DOCUMENT_PATHFINDER: flag("true"),
     })
     .safeParse(input);
   if (!parsed.success)
@@ -39,5 +91,7 @@ export function settings(input = process.env) {
     parsed.data.CORS_ORIGINS.some((s) => !s.startsWith("https://"))
   )
     throw Error("Production requires HTTPS frontend origins");
+  if (!parsed.data.SUPPORTED_LANGUAGES.includes(parsed.data.DEFAULT_LANGUAGE))
+    throw Error("DEFAULT_LANGUAGE must be one of SUPPORTED_LANGUAGES");
   return parsed.data;
 }
