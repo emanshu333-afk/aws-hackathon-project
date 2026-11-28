@@ -216,6 +216,10 @@ export function makeCitizenService(db, vault, store, { family = null, notificati
       db.eligibilityReceipt.deleteMany({ where: { userId } }),
       db.householdMember.deleteMany({ where: { ownerId: userId } }),
       db.notificationPreference.deleteMany({ where: { userId } }),
+      // Usage analytics hold no content; detach them from the person on erasure. Billing records
+      // (subscription, payment orders) are kept as financial records of the login account.
+      db.aiUsageEvent.updateMany({ where: { userId }, data: { userId: null } }),
+      db.usageCounter.deleteMany({ where: { userId } }),
       db.user.update({ where: { id: userId }, data: { phoneHash: null } }),
     ]);
   }

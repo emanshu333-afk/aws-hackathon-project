@@ -283,6 +283,18 @@ export function analyzeMessage(
       aliasList(unique).includes(words(part.slice(0, prefix)))
     )
       part = part.slice(prefix + 1).trim();
+    else if (unique) {
+      // Also strip a leading scheme name without a colon ("PMSBY annual premium is ..."), only
+      // when the leading tokens normalise exactly to one of the selected scheme's aliases.
+      const tokens = part.split(/\s+/);
+      for (const alias of [...aliasList(unique)].sort((a, b) => b.length - a.length)) {
+        const n = alias.split(" ").length;
+        if (tokens.length > n && words(tokens.slice(0, n).join(" ")) === alias) {
+          part = tokens.slice(n).join(" ");
+          break;
+        }
+      }
+    }
     if (!part || matched.some((s) => aliasList(s).includes(words(part))))
       continue;
     const claim = verify(part, eligible);

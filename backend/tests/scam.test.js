@@ -42,6 +42,12 @@ describe("offline scam check", () => {
     ["PMMY: guaranteed free grant of ₹10 lakh", "SUSPICIOUS"],
     ["PMSBY: annual premium ₹20", "CHECKED_CLAIMS_SUPPORTED"],
     ["PMSBY: annual premium ₹99", "CONTRADICTED"],
+    // Natural phrasing without a colon after the scheme name (WhatsApp-style forwards).
+    ["PMSBY annual premium is ₹20 per year", "CHECKED_CLAIMS_SUPPORTED"],
+    ["Pradhan Mantri Suraksha Bima Yojana annual premium is Rs 20 per year", "CHECKED_CLAIMS_SUPPORTED"],
+    ["PMSBY annual premium is Rs 50 per year", "CONTRADICTED"],
+    ["PMSBY annual premium is ₹20 per month", "UNVERIFIED"],
+    ["PMSBY annual premium is ₹20 per year. Send OTP to claim", "SUSPICIOUS"],
   ])("%s", (message, result) => {
     expect(analyze(message).result).toBe(result);
   });
