@@ -1,4 +1,7 @@
 import express from "express";
+import { z } from "zod";
+import { analyzeMessage } from "./engine/scam-check.js";
+import { validate } from "./http.js";
 import helmet from "helmet";
 import cors from "cors";
 import swagger from "swagger-ui-express";
@@ -15,7 +18,7 @@ import {
 } from "./http.js";
 import { authRoutes, authenticated } from "./modules/auth/routes.js";
 import { userRoutes } from "./modules/users/routes.js";
-import { citizenRoutes } from "./modules/citizen/routes.js";
+import { citizenRoutes, limiter } from "./modules/citizen/routes.js";
 import { schemeRoutes, checkRoutes } from "./modules/schemes/routes.js";
 import { adminRoutes } from "./modules/admin/routes.js";
 import { makeVault } from "./lib/crypto.js";
@@ -120,6 +123,10 @@ export function createApp(db, config, overrides = {}) {
       fields: Object.fromEntries(Object.entries(FIELDS).map(([k, d]) => [k, { type: d.type, label: d.label, question: d.question, values: d.values, correctable: Boolean(d.correctable) }])),
     }),
   );
+  api.post("/tools/scam-check", limiter(60000,30,false), validate(z.strictObject({
+    message:z.string().trim().min(1).max(4000), language:z.enum(["en","hi","pa"]).default("en"),
+    schemeId:z.string().regex(/^[a-z0-9_]{2,60}$/).optional(),
+  })), async(req,res)=>ok(res,analyzeMessage(req.body,await services.store.activeSchemes())));
   api.use("/auth", authRoutes(db, config));
   const auth = authenticated(db, config);
   api.use("/users", userRoutes(db, auth));
