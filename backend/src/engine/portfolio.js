@@ -154,6 +154,7 @@ function nextActionsFor(entry, scheme, result) {
     return a;
   }
   if (entry.participation === "APPLIED") return [{ type: "TRACK", text: "Your application is pending with the government office. Update its status here when you hear back." }];
+  if (entry.eligibility === "COMING_SOON") return [{ type: "WAIT", date: result.becomesEligibleOn, text: `You become eligible on ${result.becomesEligibleOn} (age condition). Nothing to do before then.` }];
   if (entry.blockedBy.length) return [{ type: "CLARIFY", text: "An existing enrolment appears to block this scheme. See the conflict explanation before applying." }];
   if (result.status === NEEDS_INFO) for (const q of result.missingInformation) a.push({ type: "ANSWER", field: q.field, text: q.question });
   for (const m of result.documentReadiness.missing) a.push({ type: "GET_DOCUMENT", docType: m.docType, text: `Get your ${DOCUMENTS[m.docType]?.name ?? m.docType}` + (m.alternatives.length ? ` (or ${m.alternatives.map((x) => DOCUMENTS[x]?.name ?? x).join(" / ")})` : "") });
@@ -176,16 +177,19 @@ export function buildPortfolio(evaluations, ctx = {}) {
   for (const c of report.enrolmentConflicts) blocking.set(c.schemeId, [...(blocking.get(c.schemeId) ?? []), c]);
 
   const entries = [];
+  // Same horizon as the dashboard: an age unlock decades away is not a current opportunity.
+  const horizon = new Date((now ?? new Date()).getTime() + 365 * 864e5).toISOString().slice(0, 10);
   for (const { scheme, result } of evaluations) {
     const enrolment = enrolmentById.get(scheme.id);
     const participation = participationOf(enrolment);
     const eligibility = classify(scheme, result);
-    if (participation === "NOT_TRACKED" && eligibility === "NOT_ELIGIBLE") continue;
+    if (participation === "NOT_TRACKED" && (eligibility === "NOT_ELIGIBLE" || (eligibility === "COMING_SOON" && result.becomesEligibleOn > horizon))) continue;
     const benefit = benefitOf(scheme, profile, { now });
     const blockedBy = (blocking.get(scheme.id) ?? []).map((c) => ({ status: c.status, causedBy: c.causedBy, restriction: c.restriction, explanation: c.explanation }));
     const benefitStatus =
       participation === "ENROLLED" ? (enrolment.source === "SELF_DECLARED" ? "USER_REPORTED_HELD" : "USER_REPORTED_APPROVED")
       : participation === "APPLIED" ? "APPLIED_PENDING"
+      : blockedBy.some((b) => b.status === CONFIRMED_CONFLICT) ? "BLOCKED_BY_EXISTING_ENROLMENT"
       : eligibility === "ELIGIBLE_CONFIRMED" ? "POTENTIAL"
       : eligibility === "ELIGIBLE_TO_CONFIRM" ? "POTENTIAL_TO_CONFIRM"
       : "NOT_YET_DETERMINED";
@@ -198,6 +202,11 @@ export function buildPortfolio(evaluations, ctx = {}) {
     entry.nextActions = nextActionsFor(entry, scheme, result);
     entries.push(entry);
   }
+
+  const ORDER = ["ENROLLED", "APPLIED"];
+  const ELIG_ORDER = ["ELIGIBLE_CONFIRMED", "ELIGIBLE_TO_CONFIRM", "WINDOW_CLOSED", "STALE_REVIEW", "COMING_SOON", "NEEDS_INFO", "NOT_ELIGIBLE"];
+  const rank = (e) => (ORDER.includes(e.participation) ? ORDER.indexOf(e.participation) : 2 + ELIG_ORDER.indexOf(e.eligibility));
+  entries.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
 
   // Optimisation: held/pending schemes are fixed; candidates are eligible, not blocked by a confirmed conflict.
   const fixed = entries.filter((e) => ["ENROLLED", "APPLIED"].includes(e.participation));

@@ -23,6 +23,8 @@
     "admin:create": "node --env-file=.env scripts/ops.js create-admin",
     "reevaluate": "node --env-file=.env scripts/ops.js reevaluate",
     "demo": "node scripts/demo.js",
+    "demo:fairshare": "node --env-file=.env scripts/demo-fairshare.js",
+    "benchmark": "node scripts/benchmark.js && node scripts/benchmark-portfolio.js",
     "docs:openapi": "node scripts/build-openapi.js"
   },
   "dependencies": {

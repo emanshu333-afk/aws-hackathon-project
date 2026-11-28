@@ -149,12 +149,22 @@ describe("benefit portfolio", () => {
     const p = buildPortfolio(evals(ujjwalaWoman), { profile: ujjwalaWoman, householdEnrolments: [{ schemeId: "pmuy", status: "ENROLLED", memberRef: "m1" }], now: NOW });
     expect(p.recommendation.selected).not.toContain("pmuy");
     expect(p.recommendation.excluded.find((e) => e.schemeId === "pmuy")).toMatchObject({ reason: "CONFLICTS_WITH_EXISTING_ENROLMENT" });
+    expect(p.entries.find((e) => e.schemeId === "pmuy").benefitStatus).toBe("BLOCKED_BY_EXISTING_ENROLMENT");
   });
   it("unknown application windows produce a 'check window' action, never an implied open window", () => {
     const p = buildPortfolio(evals(widow), { profile: widow, now: NOW });
     const e = p.entries.find((x) => x.schemeId === "pb_old_age_pension");
     expect(e.application.windowOpen).toBeNull();
     expect(e.nextActions.map((a) => a.type)).toContain("CHECK_WINDOW");
+  });
+  it("does not present an age unlock decades away as a current opportunity", () => {
+    const young = { dateOfBirth: dob(31), isBpl: true, documents: [] };
+    const p = buildPortfolio(evals(young), { profile: young, now: NOW });
+    expect(p.entries.map((e) => e.schemeId)).not.toContain("ignoaps"); // turns 60 in ~29 years
+    const nearly = { dateOfBirth: `${NOW.getUTCFullYear() - 59}-06-01`, isBpl: true, documents: [] }; // 59 now, turns 60 on 1 June next year
+    const e = buildPortfolio(evals(nearly), { profile: nearly, now: NOW }).entries.find((x) => x.schemeId === "ignoaps");
+    expect(e.eligibility).toBe("COMING_SOON");
+    expect(e.nextActions).toEqual([expect.objectContaining({ type: "WAIT" })]);
   });
   it("totalsFor treats CONDITIONAL pairs as a range", () => {
     const mk = (id, annualInr) => ({ schemeId: id, categories: ["x"], benefit: { kind: "RECURRING_CASH", summable: true, annualInr } });
