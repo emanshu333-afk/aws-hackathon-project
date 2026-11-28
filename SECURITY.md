@@ -55,3 +55,12 @@ The scam checker has no DB writer, fetcher or AI adapter. It compares text local
 | Rate limits | Per-user limits on checkout (10/min), sandbox completion (20/min), member creation (20/min), household plan (30/min), notification preferences (20/min). | code |
 
 Remaining risks: per-process AI budget (multiple instances each get the full budget); no real payment provider adapter (blocked on credentials/account approval); usage analytics keep `userId` for per-user cost until erasure; sandbox webhook secret is derived from `JWT_SECRET` unless `PAYMENT_WEBHOOK_SECRET` is set.
+
+## Continuation review (2026-11-28, later)
+
+- **System Lab isolation:** opt-in flag, refused in production at startup, ADMIN-only, modifies only two synthetic `.invalid` accounts, fixture schemes in memory (the review-queue fixture row is deleted in the same scenario), scoped reminder runner, tokens redacted from responses, fault injection only through a fake provider transport (Google is never contacted). Same-origin browser requests are accepted only while the lab is enabled. Tests cover disabled/production/non-admin access and data isolation.
+- **AI budget** is now shared across instances (`ProviderBudget`), closing the per-process risk listed earlier.
+- **Key rotation:** `npm run keys:reencrypt` re-encrypts all encrypted columns with compare-and-set; the bulk-job gap listed earlier is closed.
+- **Fraud protection:** fee-demand wording gap fixed in the offline scam checker.
+- **Family notifications** never include member names (notification text is stored in plaintext).
+- Still open: live payment provider, deployment hardening, legal review of family/minor data, analytics `userId` retained until erasure.

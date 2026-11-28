@@ -1,9 +1,112 @@
 # FairShare backend — implementation report (2026-11-28)
 
 Audience: the FairShare team (presenting to judges) and whoever continues the backend.
-All people in tests, demos and benchmarks are synthetic. No real payment, government application or external AI call was made while producing this report.
+All people in tests, demos and benchmarks are synthetic. No real payment, government application or external AI call was made while producing this report. (The live citation check below fetched public government pages only.)
 
 ---
+
+# Part A — Continuation session (System Lab, remaining gaps, monetization UX)
+
+**Starting point:** `cdcc400`, clean tree, 195 tests. **End:** `d1bf922` + docs commit, clean tree, **211/211 tests (11 files), lint clean**, migrations through **0006** on both databases.
+
+## A1. What changed (simple language)
+
+| Area | What was done | Evidence |
+|---|---|---|
+| Baseline defect | Suite was red under load: 1 timeout in the concurrent-dashboard test. Root cause: `Intl.DateTimeFormat` constructed ~thousands of times per dashboard (113 µs each). One shared formatter: **barrierReport 110 → 13.6 ms, evaluateAll 8.2 → 1.4 ms**. | `ce7e241`; suite green |
+| Fraud protection gap | "PM Ujjwala: pay ₹500 *processing fee*…" was **not flagged**. Fee rule now covers processing/activation/service fees and "pay/transfer ₹N" (genuine premiums excluded). | `scam.test.js` +4 cases |
+| Yearly plan | ₹499 / 365 days from config; interval stored on orders and subscriptions; client cannot send a price (strict schema → 400). | `fairshare.test.js` |
+| Shared AI budget | Daily provider ceiling now shared by all server instances (`ProviderBudget`, one conditional upsert); per-process fallback if the DB is unreachable. 12 parallel takers vs limit 4 → exactly 4. | test |
+| Family alerts & rechecks | Members re-evaluated on create/update and nightly; owner notified of genuine transitions by *relationship* ("Your parent may now qualify…"), never the member's name; idempotent. | test |
+| Key rotation tool | `npm run keys:reencrypt [-- --dry-run]`: re-encrypts every encrypted column under the current key with compare-and-set; optional owner scoping. | test rotates and restores |
+| Assistant | `memberId` questions use that member's facts (404 across accounts); `Idempotency-Key` replays without re-charging. | test |
+| Plus report | `GET /me/portfolio/report` (Markdown download, no profile facts), `reportExport` entitlement. | test |
+| Portfolio honesty | Same-kind cash benefits split across status groups are listed in `totals.crossGroupOverlaps` so groups never look additive. | test |
+| **System Lab** | 73 one-click scenarios + browser console (see A3). | `lab.test.js`; browser run 73/73 |
+| Live verification | `npm run schemes:verify`: **14 schemes, 98 quotes, 0 missing, 0 unreachable**; IGNOAPS/IGNWPS/IGNDPS pages changed but all quotes intact (`CHANGED_RULES_INTACT`, flagged, nothing auto-published). Withheld Punjab entries untouched. | run log |
+
+Migration **0006** (additive): `Subscription.interval`, `PaymentOrder.interval` (default `monthly`), `ProviderBudget`, `MemberEligibilitySnapshot`.
+
+## A2. How the main new pieces work
+
+**System Lab — WHAT:** an admin-only page (`/lab/`) where judges click buttons that run real backend code. **WHY:** judges can see failure handling, security and paywall enforcement instead of trusting slides. **HOW (simple):** each button feeds a synthetic input — a fake "Gemini is down" response, a forged payment message, a scam text — into the same code citizens use, then checks the result. **HOW (technical):** `src/services/lab.js` builds a real `makeAi()` with a fault-injecting HTTP transport and a real assistant; billing scenarios go through checkout and the HMAC webhook path; fixture schemes live in memory (`lab_fixture_*`, labelled "LAB FIXTURE"); HTTP-level scenarios start a temporary listener on the same Express app and use normal session tokens; pass/fail = all checks true. **TECHNOLOGY:** dependency injection, controlled fault simulation, scoped side effects. **PROOF:** `tests/lab.test.js` runs all 73 through the API; Playwright run in a real browser: 73 pass, 0 fail, 6.4 s. **LIMITATIONS:** proves our handling of simulated provider responses, not Google's real behaviour; a lab run is not a load test. **JUDGE ANSWER:** "Only the outside world is faked; retries, cooldowns, validation, quotas and webhooks are the production code."
+
+**Shared AI budget — WHY:** with two server instances each previously allowed the full daily budget. **HOW:** key `gemini:<IST date>`; `INSERT … ON CONFLICT DO UPDATE SET used = used + 1 WHERE used < limit RETURNING used`.
+
+**Family rechecks — HOW:** `MemberEligibilitySnapshot` stores each member's last status per scheme; the same "genuine transition" rule as for account holders (first evaluation never notifies).
+
+**Key rotation — HOW:** set the new key as `FIELD_ENCRYPTION_KEY`, the old one in `FIELD_ENCRYPTION_KEYS_PREVIOUS`, dry-run, run, then retire the old key when `remainingOnPreviousKeys` is 0.
+
+## A3. System Lab inventory (73 scenarios)
+
+| Category | # | Simulated input | Real logic executed |
+|---|---|---|---|
+| AI Intelligence | 4 | Provider replies (hallucination, wrong-scheme sentence, injection text) | makeAi, assistant routing, verbatim evidence validation, untrusted wrapping |
+| Reliability and Failure Handling | 5 | 429 + Retry-After, 503, timeout, recovery; in-process clock for Retry-After | retry/backoff, cooldowns, deadlines, deterministic fallback |
+| Scam Detection | 9 | Synthetic messages | offline scam checker, redaction |
+| Eligibility and Conflicts | 10 | Synthetic profiles; one in-memory CLOSED-window copy of Ujjwala | eligibility engine, conflict engine, family effective profiles |
+| Document Optimization | 7 | Synthetic document problems (assumed costs) | optimizer, baseline checklists, cycle detection, dependency graph |
+| Benefit Optimization | 7 | Synthetic profiles; one labelled synthetic conflict graph | portfolio, exact vs greedy optimizer, totals |
+| Monetization | 15 | Sandbox provider; forged webhook | entitlements, atomic quotas, checkout, signed webhooks, expiry/cancel/downgrade, HTTP 402s |
+| Security and Encryption | 9 | Synthetic sample data; random throwaway key | vault (seal/open/tamper/wrong key), HTTP 401/404/400, real limiter factory on an isolated route |
+| Notifications | 7 | In-memory fixture schemes | citizen re-evaluation, RULES_CHANGED, scoped reminder runner, DB dedupe, review queue (fixture row deleted immediately) |
+
+**Isolation and safety:** off unless `DEMO_LAB_ENABLED=true`; `settings()` throws if that flag is set with `NODE_ENV=production`; routes require ADMIN; only two synthetic accounts on the reserved `.invalid` domain are modified; reminders, rotation and budgets are scoped; tokens are redacted from responses; same-origin browser requests are accepted only in lab mode. Tests assert 404 when disabled or in production, 401/403 for non-admins, no fixture published, no lab rows on other accounts, and no JWTs in responses.
+
+**Console** (`backend/public/lab/`, no build step, textContent-only rendering): System Lab dashboard (run all, reset, expected vs actual, checks, WHAT/WHY/HOW/TECHNOLOGY/RESULT/LIMITATION, sanitized details, dependency graphs); **Citizen experience** (plan & AI-usage meter, assistant with mode labels and quota, scam checker, portfolio with locked Plus preview, family, notifications, document plan); **Pricing & subscription** (Free vs Plus from the API, monthly/yearly, sandbox checkout with success/failure/retry, subscription settings with cancel/resume and history). Verified in a browser: yearly upgrade free → Plus changed the AI meter 5/5 → 5/100.
+
+## A4. Completion — before vs after (same checklist as Part B, weights disclosed)
+
+| Subsystem (weight) | Before | After | Change |
+|---|---|---|---|
+| Eligibility (15) | 5/6 | 5/6 | contradictory-input detection still open |
+| AI assistant (12) | 7/9 | 8/9 | + family-member questions; multi-provider adapter still open |
+| Scam detector (8) | 6/7 | 6/7 | fee-wording gap fixed (quality); deadline-claim verification still open |
+| Conflict engine (10) | 6/7 | 6/7 | catalogue coverage limited by data |
+| Document planner (8) | 4/5 | 4/5 | document validity inside plans still open |
+| Portfolio (10) | 5/7 | 5/7 | renewal data & verified receipt need external data |
+| Family (8) | 5/6 | **6/6** | member notifications/rechecks |
+| Ingestion & verification (7) | 5/6 | 5/6 | live verification re-run passed |
+| Notifications (6) | 7/8 | **8/8** | member-level alerts |
+| Plans & metering (8) | 6/6 | 6/6 | + yearly plan, shared budget |
+| Payments (5) | 3/4 | 3/4 | live provider externally blocked |
+| AI economics (3) | 3/3 | 3/3 | |
+| **Backend feature completion** | **83.3%** | **86.7%** | 12.50+10.67+6.86+8.57+6.40+7.14+8.00+5.83+6.00+8.00+3.75+3.00 |
+
+Separate scores (each criterion equally weighted; criteria listed so they can be challenged):
+
+| Score | Criteria met | Result |
+|---|---|---|
+| Backend correctness & testing | full suite green and re-run ✓; lint ✓; additive migrations applied to both DBs ✓; concurrency tests ✓; negative-authorisation tests ✓; live citation verification ✓; automated browser E2E in CI ✗ (manual Playwright run only); load testing ✗ | **6/8 = 75%** |
+| Frontend integration | Lab console covers 10 of the 14 required experiences (assistant, scam, document plan, conflicts, portfolio, family, notifications, pricing, checkout, subscription); missing: onboarding/profile editing, main dashboard, scheme discovery/filtering, scheme detail. The **product frontend is not in this repository** (teammates), so its integration is unmeasured. | **demo console 71%; product frontend: unknown/0% verifiable here** |
+| Monetization readiness | configurable plans ✓; monthly+yearly ✓; backend-enforced entitlements ✓; atomic metering ✓; quota UX ✓; sandbox lifecycle ✓; pricing UI ✓; checkout UI ✓; subscription settings UI ✓; cost analytics ✓; live payment provider ✗ (external); validated pricing ✗ | **10/12 = 83%** (sandbox, not revenue) |
+| Hackathon demo readiness | offline scripted demo ✓; System Lab 73/73 ✓; judge guide ✓; works with AI off ✓; one-click reset ✓; browser-verified ✓; real Gemini path verified on this machine ✗ (dev server's live AI call fell back) | **6/7 = 86%** |
+| Production readiness | shared AI budget ✓; key-rotation tooling ✓; rate limits ✓; security review ✓; live payments ✗; deployment hardening (TLS, secrets manager, backups) ✗; monitoring/alerting ✗; legal review of family/minor data ✗; load testing ✗; production frontend ✗ | **4/10 = 40%** |
+
+## A5. Evidence-based answers
+
+- **Backend complete before this mission:** 83.3% (feature checklist). **Now:** 86.7%. **Remaining backend work:** ~13% of the checklist — multi-provider AI adapter, contradictory-input detection, deadline-claim verification in the scam checker, document validity inside plans, more curated compatibility data, renewal data, live payment adapter (blocked).
+- **Frontend remaining:** the product frontend's four missing experiences above plus wiring all screens to the API per `API.md`; the lab console proves every API it uses works.
+- **Can we demonstrate monetization?** Yes, end to end in sandbox mode (and say so): quota exhaustion, 402s, pricing, checkout, signed webhook activation, higher limits, cancel/expiry.
+- **Can we demonstrate all core intelligent features?** Yes, via the System Lab and the citizen console.
+- **Before judging:** create your own admin (`npm run admin:create`), run `npm run lab`, click Reset, rehearse `JUDGE_GUIDE.md`; optionally verify the real Gemini key on the demo machine.
+- **Before real users:** live payment provider, deployment hardening and monitoring, legal review (consent, minors, retention), production frontend, pricing validation, load testing, and human sign-off on the three changed NSAP sources.
+
+## A6. Continuation checklist (exact)
+
+1. Product frontend: implement onboarding/profile, dashboard, discovery/filters, scheme detail; reuse API calls from `backend/public/lab/app.js` as reference.
+2. Review the three `CHANGED_RULES_INTACT` NSAP sources in the admin review tasks; record human verification.
+3. Live payments: provider adapter in `services/billing.js` (`checkout` creates provider order; `handleWebhook` verifies the provider's signature and maps events); set `PAYMENTS_PROVIDER`, `PAYMENT_WEBHOOK_SECRET`; run `fairshare.test.js` webhook tests against provider sandbox payloads.
+4. Add Playwright E2E for the lab console to CI (the manual run is documented above).
+5. Scam checker: verify deadline claims against cited windows; engine: flag contradictory profile answers generally.
+6. Provider-independent AI interface (second adapter) if a second provider is approved.
+7. Deployment: TLS termination, secrets manager, DB backups, structured log shipping and alerting; load test dashboard and chat paths.
+
+Test commands: `npm test` (PowerShell), `npm run lint`, `npm run schemes:verify`, `npm run benchmark`, `npm run demo:fairshare`, `npm run lab`.
+
+---
+
+# Part B — First session report (unchanged below)
 
 ## 1. Executive summary (plain language)
 

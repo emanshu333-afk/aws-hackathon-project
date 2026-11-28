@@ -275,3 +275,17 @@ All responses use the standard envelope. New error codes: `402 PLAN_LIMIT` (fami
 
 ### New environment variables
 `PLAN_FREE_AI_DAILY` (5), `PLAN_PLUS_AI_DAILY` (100), `PLAN_FREE_FAMILY_MEMBERS` (1), `PLAN_PLUS_FAMILY_MEMBERS` (6), `PLAN_PLUS_PRICE_INR` (49), `PLAN_PLUS_PERIOD_DAYS` (30), `PAYMENTS_PROVIDER` (sandbox|none), `PAYMENT_WEBHOOK_SECRET` (optional; sandbox derives one outside production), `AI_MAX_RETRIES` (1), `AI_MODEL_PRICING` (JSON, optional — never defaulted), `USD_INR_RATE` (optional), `FIELD_ENCRYPTION_KEYS_PREVIOUS` (comma-separated old keys for rotation), `NOTIFICATION_DAILY_CAP` (10), `DEADLINE_REMINDER_DAYS` ("14,3").
+
+## System Lab API (development/demo only — not in openapi.json)
+
+Mounted only when `DEMO_LAB_ENABLED=true` and `NODE_ENV` is not `production` (startup fails if both are set). All routes require an ADMIN bearer token. UI: `GET /lab/` (static).
+
+| Method & path | Purpose |
+|---|---|
+| `GET /api/v1/lab/scenarios` | 73 scenarios with category, expected behaviour, declared simulated input and WHAT/WHY/HOW/TECHNOLOGY/LIMITATION |
+| `POST /api/v1/lab/scenarios/{id}/run` | Run one scenario → `{status: PASS|FAIL|BLOCKED, checks[], actual, details (sanitized), ms}` |
+| `POST /api/v1/lab/run-all` | Run every scenario sequentially → `{summary, results[]}` (5/min) |
+| `POST /api/v1/lab/reset` | Delete and recreate only the two synthetic lab accounts |
+| `POST /api/v1/lab/session` | Short-lived normal citizen token for the synthetic lab citizen (used by the console's citizen and pricing tabs) |
+
+Also new for clients: `POST /me/billing/checkout` accepts `interval: "monthly" | "yearly"`; `GET /billing/plans` returns `prices[]` per plan; `POST /me/assistant/chat` accepts `memberId` and an `Idempotency-Key` header (replays return `replayed: true`); `GET /me/portfolio/report` (Plus). Portfolio `totals.crossGroupOverlaps` lists same-kind benefits split across groups.

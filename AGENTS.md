@@ -16,6 +16,7 @@ The backend for an Intelligent Government Scheme Discovery and Eligibility Platf
 8. **Migrations must be additive.** Generate them with `npx prisma migrate diff --from-schema <old> --to-schema prisma/schema.prisma --script`, review them, and apply with `npm run db:migrate` + `npm run db:test:migrate`.
 9. **Don't weaken tests.**
 10. **Never activate a paid entitlement except through a verified webhook** (`services/billing.js`). The sandbox must stay refused in production.
+12. **The System Lab must stay dev-only:** never mount it in production, never let it touch non-lab accounts or publish fixture schemes (`src/services/lab.js`).
 11. **Never add benefit amounts that are not cash, and never sum across statuses** — see `engine/portfolio.js`.
 
 ## Commands (run from `backend/`; use PowerShell for tests)
@@ -30,6 +31,8 @@ The backend for an Intelligent Government Scheme Discovery and Eligibility Platf
 | `npm run admin:create` | Needs `ADMIN_EMAIL` and `ADMIN_PASSWORD` in the shell |
 | `npm run reevaluate [YYYY-MM-DD]` | Re-evaluate everyone |
 | `npm run demo [baseUrl]` | Scripted demo (synthetic users) |
+| `npm run lab` | Server with the System Lab at http://127.0.0.1:5050/lab/ (dev only, admin login; LAB_PORT overrides) |
+| `npm run keys:reencrypt` | Re-encrypt all fields under the current key (`-- --dry-run` first) |
 | `npm run demo:fairshare` | In-process 11-step demo (simulated AI, sandbox payments, synthetic users deleted afterwards) |
 | `npm run benchmark` | Document-optimizer scenario + seeded synthetic portfolio/conflict benchmarks |
 | `npm run docs:openapi` | Regenerate the OpenAPI paths after adding endpoints (also update the path count in `tests/core.test.js`) |

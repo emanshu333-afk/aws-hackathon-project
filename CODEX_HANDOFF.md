@@ -31,3 +31,8 @@ Assurance and optimizer checkpoint after 4fb1ecb. Corrected unknown windows (nul
 ## Claude continuation checkpoint (2026-11-28)
 
 Recovered and committed the previous uncommitted work (09b69c2, 156/156), then added the conflict engine, benefit portfolio/optimizer, family profiles, notification preferences/reminders, freemium metering, sandbox payments and AI economics, plus security fixes (GCM tag length, key rotation, enforced AI budget, backoff, rate limits). Migrations 0004/0005 are additive and applied to both DBs. 195/195 tests, lint clean, 87 OpenAPI paths. Full details, benchmarks, completion matrix and continuation checklist: FAIRSHARE_BACKEND_REPORT.md. Demo: `npm run demo:fairshare`.
+
+
+## Claude continuation checkpoint 2 (2026-11-28)
+
+Perf fix (formatter reuse), backend gaps closed (yearly plan, shared AI budget, member rechecks/alerts, key-rotation tool, chat idempotency + member questions, Plus report), fee-scam gap fixed, migration 0006 applied to both DBs, System Lab (73 scenarios) with browser console verified in Playwright. 211/211 tests, lint clean, live verification 98/98 quotes. See FAIRSHARE_BACKEND_REPORT.md Part A and JUDGE_GUIDE.md.
