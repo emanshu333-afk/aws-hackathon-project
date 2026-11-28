@@ -13,6 +13,7 @@ import type {
   FactProvenance,
   Language,
 } from '../types/yojana';
+import { getText } from '../types/yojana';
 import { t } from '../i18n/translations';
 import { sanitizeGovUrl } from '../utils/urlPolicy';
 
@@ -97,7 +98,6 @@ export function DocumentPathView({
       <div className="evidence-layout">
         {/* Left: Organized Document Buckets */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
-          {/* Still needed */}
           <section aria-labelledby="docs-needed-heading">
             <h3
               id="docs-needed-heading"
@@ -116,7 +116,9 @@ export function DocumentPathView({
               <p style={{ fontSize: '0.9rem', color: 'var(--ink-muted)' }}>
                 {lang === 'hi'
                   ? 'इस योजना के सभी सूचीबद्ध दस्तावेज़ तैयार चिह्नित हैं।'
-                  : 'All listed documents for this scheme are marked ready.'}
+                  : lang === 'pa'
+                    ? 'ਇਸ ਯੋਜਨਾ ਦੇ ਸਾਰੇ ਸੂਚੀਬੱਧ ਦਸਤਾਵੇਜ਼ ਤਿਆਰ ਨਿਸ਼ਾਨਬੱਧ ਹਨ।'
+                    : 'All listed documents for this scheme are marked ready.'}
               </p>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
@@ -143,7 +145,7 @@ export function DocumentPathView({
                       }}
                     >
                       <div>
-                        <div style={{ fontWeight: 700 }}>{doc.name[lang]}</div>
+                        <div style={{ fontWeight: 700 }}>{getText(doc.name, lang)}</div>
                         <div
                           style={{
                             fontSize: '0.86rem',
@@ -151,7 +153,7 @@ export function DocumentPathView({
                             marginTop: '0.2rem',
                           }}
                         >
-                          {doc.purpose[lang]}
+                          {getText(doc.purpose, lang)}
                         </div>
                       </div>
                       <span className="badge badge-marigold">
@@ -187,7 +189,6 @@ export function DocumentPathView({
             )}
           </section>
 
-          {/* I have this */}
           <section aria-labelledby="docs-have-heading">
             <h3
               id="docs-have-heading"
@@ -226,7 +227,7 @@ export function DocumentPathView({
                     }}
                   >
                     <div>
-                      <div style={{ fontWeight: 700 }}>{doc.name[lang]}</div>
+                      <div style={{ fontWeight: 700 }}>{getText(doc.name, lang)}</div>
                       <div style={{ fontSize: '0.82rem', color: 'var(--ink-muted)' }}>
                         {provenanceLabel(lang, doc.provenance)}
                       </div>
@@ -240,7 +241,11 @@ export function DocumentPathView({
                       onClick={() => setSelectedDocId(doc.id)}
                     >
                       <FileText size={15} aria-hidden="true" />
-                      {lang === 'hi' ? 'विवरण देखें' : 'View details'}
+                      {lang === 'hi'
+                        ? 'विवरण देखें'
+                        : lang === 'pa'
+                          ? 'ਵੇਰਵਾ ਦੇਖੋ'
+                          : 'View details'}
                     </button>
                     <button
                       type="button"
@@ -256,7 +261,6 @@ export function DocumentPathView({
             </div>
           </section>
 
-          {/* Accepted alternatives */}
           {altDocs.length > 0 && (
             <section aria-labelledby="docs-alts-heading">
               <h3 id="docs-alts-heading" style={{ fontSize: '1rem', marginBottom: '0.5rem' }}>
@@ -266,7 +270,7 @@ export function DocumentPathView({
                 {altDocs.map((doc) =>
                   doc.acceptedAlternatives?.map((alt, i) => (
                     <li key={`${doc.id}-alt-${i}`} style={{ marginBottom: '0.35rem' }}>
-                      <strong>{doc.name[lang]}:</strong> {alt[lang]}
+                      <strong>{getText(doc.name, lang)}:</strong> {getText(alt, lang)}
                     </li>
                   ))
                 )}
@@ -286,17 +290,17 @@ export function DocumentPathView({
               {t(lang, 'docGuideHeading')}
             </p>
             <h3 style={{ fontSize: '1.15rem', marginBottom: '0.35rem' }}>
-              {selectedDoc.name[lang]}
+              {getText(selectedDoc.name, lang)}
             </h3>
             <p style={{ fontSize: '0.9rem', color: 'var(--ink-secondary)', marginBottom: '0.9rem' }}>
-              {selectedDoc.purpose[lang]}
+              {getText(selectedDoc.purpose, lang)}
             </p>
 
             <dl style={{ margin: 0, display: 'grid', gap: '0.75rem', fontSize: '0.92rem' }}>
               <div>
                 <dt style={{ fontWeight: 700 }}>{t(lang, 'issuingAuthorityHeading')}</dt>
                 <dd style={{ margin: '0.15rem 0 0', color: 'var(--ink-secondary)' }}>
-                  {selectedDoc.issuingAuthority[lang]}
+                  {getText(selectedDoc.issuingAuthority, lang)}
                 </dd>
               </div>
 
@@ -305,7 +309,7 @@ export function DocumentPathView({
                 <dd style={{ margin: '0.2rem 0 0' }}>
                   <ul style={{ paddingLeft: '1.15rem', margin: 0 }}>
                     {selectedDoc.prerequisites.map((p, idx) => (
-                      <li key={idx}>{p[lang]}</li>
+                      <li key={idx}>{getText(p, lang)}</li>
                     ))}
                   </ul>
                 </dd>
@@ -317,7 +321,7 @@ export function DocumentPathView({
                   <ol style={{ paddingLeft: '1.2rem', margin: 0 }}>
                     {selectedDoc.officialSteps.map((step, idx) => (
                       <li key={idx} style={{ marginBottom: '0.35rem' }}>
-                        {step[lang]}
+                        {getText(step, lang)}
                       </li>
                     ))}
                   </ol>
@@ -334,21 +338,20 @@ export function DocumentPathView({
                       rel="noopener noreferrer"
                       style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontWeight: 600 }}
                     >
-                      {selectedDoc.destinationName[lang]}
+                      {getText(selectedDoc.destinationName, lang)}
                       <ExternalLink size={14} aria-hidden="true" />
                     </a>
                   ) : (
-                    <span>{selectedDoc.destinationName[lang]}</span>
+                    <span>{getText(selectedDoc.destinationName, lang)}</span>
                   )}
                 </dd>
               </div>
 
-              {/* Operational fields shown ONLY when supplied by reviewed backend record */}
               {selectedDoc.feeInfo && (
                 <div>
                   <dt style={{ fontWeight: 700 }}>{t(lang, 'docFeeLabel')}</dt>
                   <dd style={{ margin: '0.15rem 0 0', color: 'var(--ink-secondary)' }}>
-                    {selectedDoc.feeInfo[lang]}
+                    {getText(selectedDoc.feeInfo, lang)}
                   </dd>
                 </div>
               )}
@@ -356,7 +359,7 @@ export function DocumentPathView({
                 <div>
                   <dt style={{ fontWeight: 700 }}>{t(lang, 'docHoursLabel')}</dt>
                   <dd style={{ margin: '0.15rem 0 0', color: 'var(--ink-secondary)' }}>
-                    {selectedDoc.openingHours[lang]}
+                    {getText(selectedDoc.openingHours, lang)}
                   </dd>
                 </div>
               )}
@@ -364,7 +367,7 @@ export function DocumentPathView({
                 <div>
                   <dt style={{ fontWeight: 700 }}>{t(lang, 'docAppointmentLabel')}</dt>
                   <dd style={{ margin: '0.15rem 0 0', color: 'var(--ink-secondary)' }}>
-                    {selectedDoc.appointmentInfo[lang]}
+                    {getText(selectedDoc.appointmentInfo, lang)}
                   </dd>
                 </div>
               )}
@@ -372,7 +375,7 @@ export function DocumentPathView({
                 <div>
                   <dt style={{ fontWeight: 700 }}>{t(lang, 'docProcessingLabel')}</dt>
                   <dd style={{ margin: '0.15rem 0 0', color: 'var(--ink-secondary)' }}>
-                    {selectedDoc.processingTime[lang]}
+                    {getText(selectedDoc.processingTime, lang)}
                   </dd>
                 </div>
               )}
@@ -387,17 +390,16 @@ export function DocumentPathView({
                       rel="noopener noreferrer"
                       style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
                     >
-                      {selectedDoc.sourceTitle[lang]}
+                      {getText(selectedDoc.sourceTitle, lang)}
                       <ExternalLink size={14} aria-hidden="true" />
                     </a>
                   ) : (
-                    selectedDoc.sourceTitle[lang]
+                    getText(selectedDoc.sourceTitle, lang)
                   )}
                 </dd>
               </div>
             </dl>
 
-            {/* Synthetic Certificate OCR Demo + Manual Entry */}
             {selectedDoc.ocrDemoSupported && selectedDoc.ocrMockSample && (
               <div
                 style={{
@@ -444,10 +446,10 @@ export function DocumentPathView({
                     }}
                   >
                     <div style={{ fontSize: '0.84rem', fontWeight: 700 }}>
-                      {selectedDoc.ocrMockSample.fieldLabel[lang]}
+                      {getText(selectedDoc.ocrMockSample.fieldLabel, lang)}
                     </div>
                     <div style={{ fontSize: '1.05rem', fontWeight: 700, margin: '0.25rem 0 0.55rem' }}>
-                      {selectedDoc.ocrMockSample.displayValue[lang]}
+                      {getText(selectedDoc.ocrMockSample.displayValue, lang)}
                     </div>
                     {ocrConfirmedDocId === selectedDoc.id ? (
                       <div style={{ fontSize: '0.84rem', color: 'var(--ink-primary)', fontWeight: 600 }}>
@@ -473,7 +475,6 @@ export function DocumentPathView({
                   </div>
                 )}
 
-                {/* Manual entry fallback */}
                 <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'flex-end', flexWrap: 'wrap' }}>
                   <div style={{ flex: '1 1 160px' }}>
                     <label
@@ -503,7 +504,11 @@ export function DocumentPathView({
                       }
                     }}
                   >
-                    {lang === 'hi' ? 'मैन्युअल सहेजें' : 'Save manual'}
+                    {lang === 'hi'
+                      ? 'मैन्युअल सहेजें'
+                      : lang === 'pa'
+                        ? 'ਹੱਥੀਂ ਸੁਰੱਖਿਅਤ ਕਰੋ'
+                        : 'Save manual'}
                   </button>
                 </div>
               </div>

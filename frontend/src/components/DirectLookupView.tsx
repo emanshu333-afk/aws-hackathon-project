@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ArrowRight, Search } from 'lucide-react';
 import type { Language, RecommendationsResponse } from '../types/yojana';
+import { getText } from '../types/yojana';
 import { t } from '../i18n/translations';
 import type { EvidenceTab } from './EvidenceSheet';
 
@@ -29,6 +30,7 @@ export function DirectLookupView({
         (s) =>
           s.title.en.toLowerCase().includes(q) ||
           s.title.hi.toLowerCase().includes(q) ||
+          (s.title.pa?.toLowerCase().includes(q) ?? false) ||
           s.schemeId.toLowerCase().includes(q)
       )
     : all;
@@ -58,7 +60,13 @@ export function DirectLookupView({
               type="search"
               className="field-input"
               style={{ width: '100%', paddingLeft: '2.4rem' }}
-              placeholder={lang === 'hi' ? 'जैसे PM-USP, NAPS…' : 'e.g. PM-USP, NAPS…'}
+              placeholder={
+                lang === 'hi'
+                  ? 'जैसे PM-USP, NAPS…'
+                  : lang === 'pa'
+                    ? 'ਜਿਵੇਂ PM-USP, NAPS…'
+                    : 'e.g. PM-USP, NAPS…'
+              }
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
@@ -89,15 +97,17 @@ export function DirectLookupView({
                     ? t(lang, 'statusEligibilityMatch')
                     : t(lang, 'directLookupNotEligible')}
                 </span>
-                <span className="eyebrow">{scheme.ministryOrDepartment[lang]}</span>
+                <span className="eyebrow">{getText(scheme.ministryOrDepartment, lang)}</span>
               </div>
               <h2 className="editorial-heading" style={{ fontSize: '1.25rem', marginBottom: '0.3rem' }}>
-                {scheme.title[lang]}
+                {getText(scheme.title, lang)}
               </h2>
               <p style={{ fontSize: '0.94rem', color: 'var(--ink-secondary)', marginBottom: 0 }}>
                 {scheme.eligible
-                  ? scheme.whyMatchedOneLine[lang]
-                  : scheme.exclusionSummary?.[lang] ?? scheme.whyMatchedOneLine[lang]}
+                  ? getText(scheme.whyMatchedOneLine, lang)
+                  : scheme.exclusionSummary
+                    ? getText(scheme.exclusionSummary, lang)
+                    : getText(scheme.whyMatchedOneLine, lang)}
               </p>
             </div>
             <div>

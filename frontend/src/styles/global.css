@@ -14,8 +14,22 @@ html {
   -webkit-font-smoothing: antialiased;
 }
 
+html[data-text-scale='lg'] {
+  font-size: 18px;
+}
+
+html[data-text-scale='xl'] {
+  font-size: 20px;
+}
+
 html[lang='hi'] {
-  line-height: var(--line-height-hi);
+  font-family: var(--font-hi);
+  line-height: var(--line-height-indic);
+}
+
+html[lang='pa'] {
+  font-family: var(--font-pa);
+  line-height: var(--line-height-indic);
 }
 
 body {
@@ -151,8 +165,9 @@ dialog::backdrop {
   color: var(--ink-primary);
 }
 
-html[lang='hi'] .editorial-heading {
-  font-family: var(--font-sans);
+html[lang='hi'] .editorial-heading,
+html[lang='pa'] .editorial-heading {
+  font-family: inherit;
   font-weight: 700;
   letter-spacing: 0;
   line-height: 1.45;
@@ -166,10 +181,85 @@ html[lang='hi'] .editorial-heading {
   color: var(--ink-secondary);
 }
 
-html[lang='hi'] .eyebrow {
+html[lang='hi'] .eyebrow,
+html[lang='pa'] .eyebrow {
   text-transform: none;
   letter-spacing: 0.01em;
   font-size: 0.84rem;
+}
+
+/* FairShare Stamp & Path Line Motifs */
+.eligibility-stamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.75rem;
+  border: 2px solid var(--eligible);
+  border-radius: 5px;
+  color: var(--eligible);
+  font-weight: 800;
+  font-size: 0.84rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  background: rgba(46, 125, 91, 0.08);
+  transform: rotate(-1.5deg);
+}
+
+.eligibility-stamp--needs {
+  border-color: var(--needs-info);
+  color: var(--ink-marigold);
+  background: var(--bg-marigold-tint);
+}
+
+.eligibility-stamp--not {
+  border-color: var(--not-eligible);
+  color: var(--not-eligible);
+  background: rgba(111, 127, 124, 0.09);
+}
+
+.path-strip {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  overflow-x: auto;
+  padding: 0.35rem 0 0.6rem;
+}
+
+.path-node-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.65rem;
+  border-radius: 999px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--bg-surface);
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+  min-height: 36px;
+}
+
+.path-node-btn[aria-pressed='true'] {
+  border-color: var(--ink-primary);
+  background: var(--bg-sage);
+  box-shadow: 0 0 0 2px var(--accent-marigold);
+}
+
+.path-connector {
+  flex: 1 0 18px;
+  min-width: 18px;
+  height: 0;
+  border-top: 2px solid var(--eligible);
+}
+
+.path-connector--dotted {
+  border-top-style: dotted;
+  border-top-color: var(--accent-marigold);
+}
+
+.path-connector--muted {
+  border-top-style: dashed;
+  border-top-color: var(--not-eligible);
 }
 
 /* Buttons */

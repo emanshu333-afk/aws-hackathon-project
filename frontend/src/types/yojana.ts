@@ -1,9 +1,25 @@
-export type Language = 'en' | 'hi';
+export type Language = 'en' | 'hi' | 'pa';
 export type DataMode = 'demo' | 'api';
+export type TextScale = 'md' | 'lg' | 'xl';
 
 export interface LocalizedText {
   en: string;
   hi: string;
+  pa?: string;
+}
+
+export function pickLocalized(
+  text: LocalizedText,
+  lang: Language
+): { value: string; fallbackToEn: boolean } {
+  if (lang === 'hi' && text.hi) return { value: text.hi, fallbackToEn: false };
+  if (lang === 'pa' && text.pa) return { value: text.pa, fallbackToEn: false };
+  if (lang === 'pa' && !text.pa) return { value: text.en, fallbackToEn: true };
+  return { value: text.en, fallbackToEn: false };
+}
+
+export function getText(text: LocalizedText, lang: Language): string {
+  return pickLocalized(text, lang).value;
 }
 
 export type FactProvenance =
@@ -177,4 +193,23 @@ export interface AuthSession {
   accountId: string;
   displayName: string;
   authLabel: LocalizedText;
+}
+
+export interface ReviewQueueItem {
+  id: string;
+  schemeId: string;
+  schemeName: LocalizedText;
+  ruleLabel: LocalizedText;
+  sourceExcerpt: string;
+  highlightedClause: string;
+  sourceUrl: string;
+  extractedThreshold: string;
+  confidencePercent: number;
+  status: 'pending' | 'approved' | 'rejected';
+  lastVerified: string;
+}
+
+export interface SystemMeta {
+  totalVerifiedSchemes: number;
+  lastSyncIso: string;
 }

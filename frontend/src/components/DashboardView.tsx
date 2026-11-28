@@ -18,6 +18,7 @@ import type {
   RecommendationsResponse,
   SchemeRecommendation,
 } from '../types/yojana';
+import { getText } from '../types/yojana';
 import { t } from '../i18n/translations';
 import { sanitizeGovUrl } from '../utils/urlPolicy';
 import { FreshnessStrip } from './FreshnessStrip';
@@ -117,7 +118,11 @@ export function DashboardView({
     return (
       <section aria-busy="true" className="folded-sheet" style={{ padding: '1.5rem' }}>
         <p style={{ fontWeight: 600 }}>
-          {lang === 'hi' ? 'योजना पात्रता की जाँच हो रही है…' : 'Evaluating scheme eligibility…'}
+          {lang === 'hi'
+            ? 'योजना पात्रता की जाँच हो रही है…'
+            : lang === 'pa'
+              ? 'ਯੋਜਨਾ ਯੋਗਤਾ ਦੀ ਜਾਂਚ ਹੋ ਰਹੀ ਹੈ…'
+              : 'Evaluating scheme eligibility…'}
         </p>
       </section>
     );
@@ -130,7 +135,6 @@ export function DashboardView({
     (s) => s.windowStatus === 'closed' || s.windowStatus === 'unconfirmed'
   );
 
-  // Check if PM-USP CSSS was excluded due to concurrent scholarship in temporary profile
   const excludedPmUsp = recommendations.nonRecommendableSchemes.find(
     (s) => s.schemeId === 'pm-usp-csss' && s.exclusionSummary
   );
@@ -144,7 +148,6 @@ export function DashboardView({
     return (
       <li key={scheme.schemeId} className="scheme-row">
         <div style={{ minWidth: 0 }}>
-          {/* New since your last check event */}
           {scheme.matchEvent && !scheme.matchEvent.acknowledged && (
             <div
               role="status"
@@ -176,11 +179,11 @@ export function DashboardView({
                 </div>
                 {scheme.matchEvent.simulationLabel && (
                   <div style={{ fontSize: '0.8rem', fontWeight: 700, marginTop: '0.15rem' }}>
-                    {scheme.matchEvent.simulationLabel[lang]}
+                    {getText(scheme.matchEvent.simulationLabel, lang)}
                   </div>
                 )}
                 <div style={{ fontSize: '0.88rem', color: 'var(--ink-primary)', marginTop: '0.2rem' }}>
-                  {scheme.matchEvent.changedCondition[lang]}
+                  {getText(scheme.matchEvent.changedCondition, lang)}
                 </div>
               </div>
               <button
@@ -195,7 +198,7 @@ export function DashboardView({
           )}
 
           <p className="eyebrow" style={{ marginBottom: '0.2rem' }}>
-            {scheme.ministryOrDepartment[lang]}
+            {getText(scheme.ministryOrDepartment, lang)}
           </p>
           <h3
             className="editorial-heading"
@@ -216,16 +219,14 @@ export function DashboardView({
                 textUnderlineOffset: '4px',
               }}
             >
-              {scheme.title[lang]}
+              {getText(scheme.title, lang)}
             </button>
           </h3>
 
-          {/* One-line reason specific to this citizen */}
           <p style={{ fontSize: '0.96rem', color: 'var(--ink-secondary)', marginBottom: '0.5rem' }}>
-            {scheme.whyMatchedOneLine[lang]}
+            {getText(scheme.whyMatchedOneLine, lang)}
           </p>
 
-          {/* Four explicitly separated concepts: Eligibility, Window, Documents, Current Benefits */}
           <div className="status-ledger">
             <div className="status-cell">
               <span className="status-key">{t(lang, 'statusEligibility')}:</span>
@@ -273,18 +274,17 @@ export function DashboardView({
             </div>
           </div>
 
-          {/* Source & Human Verification Date */}
           {scheme.freshness.reviewStatus === 'review_pending' ? (
             <div style={{ marginTop: '0.6rem' }}>
               <div style={{ fontSize: '0.84rem', color: 'var(--ink-muted)', marginBottom: '0.35rem' }}>
                 {t(lang, 'officialSourceLabel')}:{' '}
                 {safeSource ? (
                   <a href={safeSource} target="_blank" rel="noopener noreferrer">
-                    {scheme.officialSourceTitle[lang]}{' '}
+                    {getText(scheme.officialSourceTitle, lang)}{' '}
                     <ExternalLink size={12} aria-hidden="true" />
                   </a>
                 ) : (
-                  scheme.officialSourceTitle[lang]
+                  getText(scheme.officialSourceTitle, lang)
                 )}
               </div>
               <FreshnessStrip lang={lang} freshness={scheme.freshness} compact />
@@ -304,11 +304,11 @@ export function DashboardView({
                 {t(lang, 'officialSourceLabel')}:{' '}
                 {safeSource ? (
                   <a href={safeSource} target="_blank" rel="noopener noreferrer">
-                    {scheme.officialSourceTitle[lang]}{' '}
+                    {getText(scheme.officialSourceTitle, lang)}{' '}
                     <ExternalLink size={12} aria-hidden="true" />
                   </a>
                 ) : (
-                  scheme.officialSourceTitle[lang]
+                  getText(scheme.officialSourceTitle, lang)
                 )}
               </span>
               <span>
@@ -318,7 +318,6 @@ export function DashboardView({
             </div>
           )}
 
-          {/* Expandable inline "Why I match" evidence preview + Document next step right on the dashboard */}
           <div style={{ marginTop: '0.75rem', display: 'flex', flexWrap: 'wrap', gap: '0.6rem', alignItems: 'center' }}>
             <button
               type="button"
@@ -339,7 +338,9 @@ export function DashboardView({
               <span>
                 {lang === 'hi'
                   ? 'त्वरित प्रमाण व अगला दस्तावेज़ देखें'
-                  : 'Quick “Why I match” & next document'}
+                  : lang === 'pa'
+                    ? 'ਤੁਰੰਤ ਸਬੂਤ ਤੇ ਅਗਲਾ ਦਸਤਾਵੇਜ਼ ਦੇਖੋ'
+                    : 'Quick “Why I match” & next document'}
               </span>
             </button>
 
@@ -353,8 +354,12 @@ export function DashboardView({
               >
                 <FileWarning size={15} aria-hidden="true" />
                 <span>
-                  {lang === 'hi' ? 'अगला दस्तावेज़: ' : 'Next document: '}
-                  {firstNeededDoc.name[lang]}
+                  {lang === 'hi'
+                    ? 'अगला दस्तावेज़: '
+                    : lang === 'pa'
+                      ? 'ਅਗਲਾ ਦਸਤਾਵੇਜ਼: '
+                      : 'Next document: '}
+                  {getText(firstNeededDoc.name, lang)}
                 </span>
               </button>
             )}
@@ -372,7 +377,7 @@ export function DashboardView({
               }}
             >
               <div style={{ fontWeight: 700, marginBottom: '0.2rem' }}>
-                {primaryCondition.label[lang]} — {primaryCondition.citizenFactValue[lang]}
+                {getText(primaryCondition.label, lang)} — {getText(primaryCondition.citizenFactValue, lang)}
               </div>
               <div style={{ fontFamily: 'var(--font-serif)', color: 'var(--ink-primary)' }}>
                 “{primaryCondition.officialQuote}”
@@ -381,7 +386,6 @@ export function DashboardView({
           )}
         </div>
 
-        {/* One clear primary action */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', alignItems: 'flex-start' }}>
           <button
             type="button"
@@ -399,7 +403,6 @@ export function DashboardView({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.35rem' }}>
-      {/* Temporary Profile Isolation Banner */}
       {isTemporaryProfile && (
         <section
           role="region"
@@ -431,7 +434,6 @@ export function DashboardView({
         </section>
       )}
 
-      {/* Result-Change Explanation when an exclusion removed PM-USP CSSS in temporary check */}
       {isTemporaryProfile && excludedPmUsp && (
         <section
           aria-labelledby="result-change-heading"
@@ -442,10 +444,12 @@ export function DashboardView({
             <AlertCircle size={20} aria-hidden="true" color="var(--ink-danger)" style={{ flexShrink: 0, marginTop: '2px' }} />
             <div style={{ flex: 1 }}>
               <h2 id="result-change-heading" style={{ fontSize: '1.02rem', color: 'var(--ink-danger)', marginBottom: '0.25rem' }}>
-                {t(lang, 'resultChangeTitle')}: {excludedPmUsp.title[lang]}
+                {t(lang, 'resultChangeTitle')}: {getText(excludedPmUsp.title, lang)}
               </h2>
               <p style={{ fontSize: '0.92rem', marginBottom: '0.65rem' }}>
-                {excludedPmUsp.exclusionSummary?.[lang]}
+                {excludedPmUsp.exclusionSummary
+                  ? getText(excludedPmUsp.exclusionSummary, lang)
+                  : ''}
               </p>
               <button
                 type="button"
@@ -459,7 +463,6 @@ export function DashboardView({
         </section>
       )}
 
-      {/* Dashboard Header: Active Profile + "My scheme matches" + Edit Profile */}
       <header
         data-tour-anchor="mobile-matches"
         style={{
@@ -496,7 +499,6 @@ export function DashboardView({
         </button>
       </header>
 
-      {/* Unanswered question hint */}
       {recommendations.unansweredFieldHint && (
         <div
           style={{
@@ -513,7 +515,7 @@ export function DashboardView({
         >
           <div style={{ fontSize: '0.92rem' }}>
             <strong>{t(lang, 'unansweredHintTitle')}:</strong>{' '}
-            {recommendations.unansweredFieldHint.prompt[lang]}
+            {getText(recommendations.unansweredFieldHint.prompt, lang)}
           </div>
           <button
             type="button"
@@ -526,7 +528,6 @@ export function DashboardView({
         </div>
       )}
 
-      {/* Empty Matches State */}
       {recommendations.matches.length === 0 ? (
         <section className="folded-sheet" style={{ padding: '1.5rem' }}>
           <h2 className="editorial-heading" style={{ fontSize: '1.35rem', marginBottom: '0.45rem' }}>
@@ -539,11 +540,16 @@ export function DashboardView({
             <div style={{ fontWeight: 700, fontSize: '0.9rem', marginBottom: '0.35rem' }}>
               {t(lang, 'catalogueCoverageLabel')} (
               {recommendations.coverage.totalReviewedSchemes}{' '}
-              {lang === 'hi' ? 'समीक्षित योजनाएँ' : 'reviewed schemes'})
+              {lang === 'hi'
+                ? 'समीक्षित योजनाएँ'
+                : lang === 'pa'
+                  ? 'ਸਮੀਖਿਅਤ ਯੋਜਨਾਵਾਂ'
+                  : 'reviewed schemes'}
+              )
             </div>
             <ul style={{ margin: 0, paddingLeft: '1.2rem', fontSize: '0.9rem', color: 'var(--ink-secondary)' }}>
               {recommendations.coverage.coveredCategories.map((c, idx) => (
-                <li key={idx}>{c[lang]}</li>
+                <li key={idx}>{getText(c, lang)}</li>
               ))}
             </ul>
           </div>
@@ -553,7 +559,6 @@ export function DashboardView({
         </section>
       ) : (
         <>
-          {/* Section A: Open / Upcoming Windows */}
           {openMatches.length > 0 && (
             <section aria-labelledby="open-now-heading">
               <h2
@@ -569,7 +574,6 @@ export function DashboardView({
             </section>
           )}
 
-          {/* Section B: Confirmed matches — closed or unconfirmed windows kept visually separate */}
           {closedOrUnknownMatches.length > 0 && (
             <section aria-labelledby="closed-unknown-heading">
               <h2
@@ -589,7 +593,6 @@ export function DashboardView({
         </>
       )}
 
-      {/* Catalogue Freshness & Birthday Simulation Control (Screen 7) */}
       <section
         aria-labelledby="freshness-footer-heading"
         style={{
@@ -612,7 +615,9 @@ export function DashboardView({
           <p style={{ fontSize: '0.84rem', color: 'var(--ink-secondary)', marginBottom: 0 }}>
             {lang === 'hi'
               ? `समीक्षित सूची अंतिम ऑडिट: ${recommendations.coverage.lastCatalogueAudit}। जन्मदिन सूचना केवल तभी दिखती है जब बैकएंड आयु संदर्भ तिथि और अन्य सभी शर्तें पुष्ट करे।`
-              : `Catalogue audited ${recommendations.coverage.lastCatalogueAudit}. Birthday alerts appear only when the backend confirms both the scheme's age reference date and every other condition.`}
+              : lang === 'pa'
+                ? `ਸਮੀਖਿਅਤ ਸੂਚੀ ਆਖ਼ਰੀ ਜਾਂਚ: ${recommendations.coverage.lastCatalogueAudit}। ਜਨਮਦਿਨ ਸੂਚਨਾ ਕੇਵਲ ਉਦੋਂ ਹੀ ਦਿਖਾਈ ਦਿੰਦੀ ਹੈ ਜਦੋਂ ਬੈਕਐਂਡ ਉਮਰ ਮਿਤੀ ਅਤੇ ਹੋਰ ਸਾਰੀਆਂ ਸ਼ਰਤਾਂ ਪੁਸ਼ਟ ਕਰੇ।`
+                : `Catalogue audited ${recommendations.coverage.lastCatalogueAudit}. Birthday alerts appear only when the backend confirms both the scheme's age reference date and every other condition.`}
           </p>
         </div>
 

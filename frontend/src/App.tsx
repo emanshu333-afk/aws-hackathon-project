@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { HelpCircle, LogIn } from 'lucide-react';
-import { DEMO_PROFILES } from './data/fixtures';
+import {
+  DEMO_PROFILES,
+  REVIEW_QUEUE_FIXTURES,
+  SYSTEM_META_FIXTURE,
+} from './data/fixtures';
 import {
   ApiUnavailableError,
   evaluateRecommendations,
@@ -12,6 +16,7 @@ import type {
   DataMode,
   Language,
   RecommendationsResponse,
+  TextScale,
 } from './types/yojana';
 import { t } from './i18n/translations';
 import { AppShell, type ActiveRoute } from './components/AppShell';
@@ -22,15 +27,32 @@ import { EvidenceSheet, type EvidenceTab } from './components/EvidenceSheet';
 import { DocumentPathView } from './components/DocumentPathView';
 import { ProfileDrawer } from './components/ProfileDrawer';
 import { DirectLookupView } from './components/DirectLookupView';
+import { DesignLabView } from './components/DesignLabView';
+import { SettingsView } from './components/SettingsView';
+import { RuleReviewView } from './components/RuleReviewView';
+import { NewlyEligibleDialog } from './components/NewlyEligibleDialog';
+import { CommandPalette } from './components/CommandPalette';
 
-const LANG_STORAGE_KEY = 'yojana_saathi_lang';
+const LANG_STORAGE_KEY = 'fairshare_lang';
+const TEXT_SCALE_KEY = 'fairshare_text_scale';
 
 function readInitialLang(): Language {
   try {
     const saved = window.localStorage.getItem(LANG_STORAGE_KEY);
-    return saved === 'hi' ? 'hi' : 'en';
+    if (saved === 'hi' || saved === 'pa') return saved;
+    return 'en';
   } catch {
     return 'en';
+  }
+}
+
+function readInitialTextScale(): TextScale {
+  try {
+    const saved = window.localStorage.getItem(TEXT_SCALE_KEY);
+    if (saved === 'lg' || saved === 'xl') return saved;
+    return 'md';
+  } catch {
+    return 'md';
   }
 }
 
@@ -42,7 +64,8 @@ interface HashLocationState {
   docId: string | null;
 }
 
-function parseHashLocation(): HashLocationState {
+function parseLocation(): HashLocationState {
+  const path = window.location.pathname.replace(/\/+$/, '');
   const hash = window.location.hash.replace(/^#/, '');
   const params = new URLSearchParams(hash);
   if (params.get('screen') === 'signin') {
@@ -53,10 +76,15 @@ function parseHashLocation(): HashLocationState {
   const tab: EvidenceTab =
     rawTab === 'need' || rawTab === 'apply' ? rawTab : 'why';
   const rawRoute = params.get('route');
-  const route: ActiveRoute =
-    rawRoute === 'documents' || rawRoute === 'lookup' || rawRoute === 'profile'
-      ? rawRoute
-      : 'matches';
+
+  let route: ActiveRoute = 'matches';
+  if (path === '/design-lab' || rawRoute === 'design-lab') route = 'design-lab';
+  else if (path === '/review' || rawRoute === 'review') route = 'review';
+  else if (path === '/settings' || rawRoute === 'settings') route = 'settings';
+  else if (rawRoute === 'documents') route = 'documents';
+  else if (rawRoute === 'lookup') route = 'lookup';
+  else if (rawRoute === 'profile') route = 'profile';
+
   const docId = params.get('doc');
   return { screen: 'app', route, schemeId, tab, docId };
 }
@@ -73,20 +101,20 @@ function writeHashLocation(state: HashLocationState) {
     params.set('route', state.route);
   }
   const nextHash = `#${params.toString()}`;
-  if (window.location.hash !== nextHash) {
-    window.history.pushState(null, '', nextHash);
+  const targetUrl = `/${nextHash}`;
+  if (window.location.pathname !== '/' || window.location.hash !== nextHash) {
+    window.history.pushState(null, '', targetUrl);
   }
 }
 
 export function App() {
   const [lang, setLang] = useState<Language>(readInitialLang);
+  const [textScale, setTextScale] = useState<TextScale>(readInitialTextScale);
   const [mode, setMode] = useState<DataMode>(
     import.meta.env.VITE_DEFAULT_MODE === 'api' ? 'api' : 'demo'
   );
 
-  // Start directly on an explicitly labelled Demo Citizen Session unless #screen=signin is active,
-  // so the citizen dashboard is immediately reviewable while Screen 1 remains 1-click accessible.
-  const [loc, setLoc] = useState<HashLocationState>(() => parseHashLocation());
+  const [loc, setLoc] = useState<HashLocationState>(() => parseLocation());
 
   const [session, setSession] = useState<AuthSession>({
     authenticated: true,
@@ -94,14 +122,14 @@ export function App() {
     accountId: 'demo-aarav-01',
     displayName: 'Aarav Sharma',
     authLabel: {
-      en: 'Demo Citizen Session (Synthetic)',
-      hi: 'डेमो नागरिक सत्र (कृत्रिम प्रोफ़ाइल)',
+      en: 'Demo Citizen Session (Sample)',
+      hi: 'डेमो नागरिक सत्र (नमूना प्रोफ़ाइल)',
+      pa: 'ਡੈਮੋ ਨਾਗਰਿਕ ਸੈਸ਼ਨ (ਨਮੂਨਾ ਪ੍ਰੋਫ਼ਾਈਲ)',
     },
   });
   const [authError, setAuthError] = useState<string | null>(null);
   const [isAuthSubmitting, setIsAuthSubmitting] = useState(false);
 
-  // Isolated state for "Myself" vs temporary "Someone else"
   const [myProfile, setMyProfile] = useState<CitizenProfile>(DEMO_PROFILES.aarav_myself);
   const [myReadyDocs, setMyReadyDocs] = useState<Set<string>>(
     () => new Set(['doc-class12-marksheet'])
@@ -118,17 +146,19 @@ export function App() {
   const activeAckEvents = isTemporaryProfile ? tempAckEvents : myAckEvents;
 
   const [birthdaySimActive, setBirthdaySimActive] = useState(false);
+  const [newlyEligibleDismissed, setNewlyEligibleDismissed] = useState(false);
+  const [cmdOpen, setCmdOpen] = useState(false);
+
   const [recommendations, setRecommendations] =
     useState<RecommendationsResponse | null>(null);
   const [isLoadingRecs, setIsLoadingRecs] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
 
-  // Tour state (persisted per account)
   const [tourOpen, setTourOpen] = useState(false);
   const [tourReturnFocus, setTourReturnFocus] = useState<HTMLElement | null>(null);
   const [showWelcomeGuideStrip, setShowWelcomeGuideStrip] = useState(() => {
     try {
-      return !window.localStorage.getItem(`yojana_tour_done_demo-aarav-01`);
+      return !window.localStorage.getItem('fairshare_tour_done_demo-aarav-01');
     } catch {
       return true;
     }
@@ -144,14 +174,31 @@ export function App() {
   }, [lang]);
 
   useEffect(() => {
-    const onHashChange = () => {
-      setLoc(parseHashLocation());
+    document.documentElement.dataset.textScale = textScale;
+    try {
+      window.localStorage.setItem(TEXT_SCALE_KEY, textScale);
+    } catch {
+      // Ignore storage failures
+    }
+  }, [textScale]);
+
+  useEffect(() => {
+    const onNavChange = () => {
+      setLoc(parseLocation());
     };
-    window.addEventListener('hashchange', onHashChange);
-    window.addEventListener('popstate', onHashChange);
+    const onGlobalKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCmdOpen((open) => !open);
+      }
+    };
+    window.addEventListener('hashchange', onNavChange);
+    window.addEventListener('popstate', onNavChange);
+    window.addEventListener('keydown', onGlobalKey);
     return () => {
-      window.removeEventListener('hashchange', onHashChange);
-      window.removeEventListener('popstate', onHashChange);
+      window.removeEventListener('hashchange', onNavChange);
+      window.removeEventListener('popstate', onNavChange);
+      window.removeEventListener('keydown', onGlobalKey);
     };
   }, []);
 
@@ -254,12 +301,23 @@ export function App() {
     });
   };
 
+  const handleDeleteSessionData = () => {
+    setTempProfile(null);
+    setTempReadyDocs(new Set());
+    setTempAckEvents(new Set());
+    setMyProfile(DEMO_PROFILES.aarav_myself);
+    setMyReadyDocs(new Set(['doc-class12-marksheet']));
+    setMyAckEvents(new Set());
+    setBirthdaySimActive(false);
+    setNewlyEligibleDismissed(false);
+  };
+
   const handleTourClose = (completed: boolean) => {
     setTourOpen(false);
     if (completed) {
       setShowWelcomeGuideStrip(false);
       try {
-        window.localStorage.setItem(`yojana_tour_done_${session.accountId}`, '1');
+        window.localStorage.setItem(`fairshare_tour_done_${session.accountId}`, '1');
       } catch {
         // ignore
       }
@@ -312,8 +370,9 @@ export function App() {
             accountId: 'demo-aarav-01',
             displayName: 'Aarav Sharma',
             authLabel: {
-              en: 'Demo Citizen Session (Synthetic)',
-              hi: 'डेमो नागरिक सत्र (कृत्रिम प्रोफ़ाइल)',
+              en: 'Demo Citizen Session (Sample)',
+              hi: 'डेमो नागरिक सत्र (नमूना प्रोफ़ाइल)',
+              pa: 'ਡੈਮੋ ਨਾਗਰਿਕ ਸੈਸ਼ਨ (ਨਮੂਨਾ ਪ੍ਰੋਫ਼ਾਈਲ)',
             },
           });
           navigate({
@@ -324,7 +383,7 @@ export function App() {
             docId: null,
           });
           try {
-            const done = window.localStorage.getItem('yojana_tour_done_demo-aarav-01');
+            const done = window.localStorage.getItem('fairshare_tour_done_demo-aarav-01');
             if (!done) setTourOpen(true);
           } catch {
             setTourOpen(true);
@@ -334,13 +393,22 @@ export function App() {
     );
   }
 
+  const allSchemes = recommendations
+    ? [...recommendations.matches, ...recommendations.nonRecommendableSchemes]
+    : [];
+
   const openScheme = loc.schemeId
-    ? recommendations?.matches.find((s) => s.schemeId === loc.schemeId) ??
-      recommendations?.nonRecommendableSchemes.find(
-        (s) => s.schemeId === loc.schemeId
-      ) ??
-      null
+    ? allSchemes.find((s) => s.schemeId === loc.schemeId) ?? null
     : null;
+
+  const newlyEligibleScheme =
+    birthdaySimActive && !newlyEligibleDismissed
+      ? recommendations?.matches.find(
+          (s) =>
+            s.matchEvent?.type === 'birthday_age_transition' &&
+            !s.matchEvent.acknowledged
+        ) ?? null
+      : null;
 
   const aggregatedDocuments =
     recommendations?.matches.flatMap((s) => s.documents) ??
@@ -369,12 +437,14 @@ export function App() {
         }
         activeProfile={activeProfile}
         isTemporaryProfile={isTemporaryProfile}
+        meta={SYSTEM_META_FIXTURE}
         onStartSomeoneElse={handleStartSomeoneElse}
         onReturnToMyself={handleReturnToMyself}
         onReplayTour={(el) => {
           setTourReturnFocus(el);
           setTourOpen(true);
         }}
+        onOpenCommandPalette={() => setCmdOpen(true)}
         onSignOut={() =>
           navigate({
             screen: 'signin',
@@ -385,7 +455,6 @@ export function App() {
           })
         }
       >
-        {/* Non-blocking first-login orientation banner */}
         {showWelcomeGuideStrip && !openScheme && loc.route === 'matches' && (
           <div
             role="region"
@@ -404,10 +473,12 @@ export function App() {
             }}
           >
             <div style={{ fontSize: '0.92rem' }}>
-              <strong>{session.authLabel[lang]}:</strong>{' '}
+              <strong>{session.authLabel[lang] ?? session.authLabel.en}:</strong>{' '}
               {lang === 'hi'
-                ? 'पहली बार उपयोग कर रहे हैं? 3-चरणीय गाइड से मिलान, दस्तावेज़ और आवेदन प्रक्रिया समझें।'
-                : 'First time here? Take the 3-step guided tour or switch to Sign-In / language options.'}
+                ? 'पहली बार उपयोग कर रहे हैं? साथी के 3-चरणीय गाइड से मिलान, दस्तावेज़ और आवेदन प्रक्रिया समझें।'
+                : lang === 'pa'
+                  ? 'ਪਹਿਲੀ ਵਾਰ ਵਰਤ ਰਹੇ ਹੋ? ਸਾਥੀ ਦੀ 3-ਪੜਾਵੀ ਗਾਈਡ ਨਾਲ ਮੇਲ, ਦਸਤਾਵੇਜ਼ ਅਤੇ ਅਰਜ਼ੀ ਪ੍ਰਕਿਰਿਆ ਸਮਝੋ।'
+                  : 'First time here? Take the 3-step Saathi tour or switch to Sign-In / language options.'}
             </div>
             <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
               <button
@@ -437,7 +508,11 @@ export function App() {
                 }
               >
                 <LogIn size={15} aria-hidden="true" />
-                {lang === 'hi' ? 'साइन-इन स्क्रीन' : 'Sign-in screen'}
+                {lang === 'hi'
+                  ? 'साइन-इन स्क्रीन'
+                  : lang === 'pa'
+                    ? 'ਸਾਈਨ-ਇਨ ਸਕ੍ਰੀਨ'
+                    : 'Sign-in screen'}
               </button>
             </div>
           </div>
@@ -462,6 +537,29 @@ export function App() {
             onToggleDocReady={handleToggleDocReady}
             onConfirmExtractedValue={handleConfirmExtractedValue}
           />
+        ) : loc.route === 'design-lab' ? (
+          <DesignLabView
+            lang={lang}
+            onChangeLang={setLang}
+            textScale={textScale}
+            onChangeTextScale={setTextScale}
+          />
+        ) : loc.route === 'review' ? (
+          <RuleReviewView lang={lang} initialQueue={REVIEW_QUEUE_FIXTURES} />
+        ) : loc.route === 'settings' ? (
+          <SettingsView
+            lang={lang}
+            onChangeLang={setLang}
+            textScale={textScale}
+            onChangeTextScale={setTextScale}
+            activeProfile={activeProfile}
+            readyDocIds={activeReadyDocs}
+            onReplayTour={(el) => {
+              setTourReturnFocus(el);
+              setTourOpen(true);
+            }}
+            onDeleteSessionData={handleDeleteSessionData}
+          />
         ) : loc.route === 'documents' ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
             <header>
@@ -471,7 +569,9 @@ export function App() {
               <p style={{ color: 'var(--ink-secondary)', marginBottom: 0 }}>
                 {lang === 'hi'
                   ? 'सक्रिय प्रोफ़ाइल की योजनाओं के लिए आवश्यक दस्तावेज़ और प्राप्त करने के चरण।'
-                  : 'Required proofs, accepted alternatives, and step-by-step official paths for the active profile.'}
+                  : lang === 'pa'
+                    ? 'ਸਰਗਰਮ ਪ੍ਰੋਫ਼ਾਈਲ ਦੀਆਂ ਯੋਜਨਾਵਾਂ ਲਈ ਲੋੜੀਂਦੇ ਦਸਤਾਵੇਜ਼ ਅਤੇ ਪ੍ਰਾਪਤੀ ਦੇ ਕਦਮ।'
+                    : 'Required proofs, accepted alternatives, and step-by-step official paths for the active profile.'}
               </p>
             </header>
             <DocumentPathView
@@ -558,7 +658,10 @@ export function App() {
             }
             onReturnToMyself={handleReturnToMyself}
             onAcknowledgeEvent={handleAcknowledgeEvent}
-            onToggleBirthdaySimulation={() => setBirthdaySimActive((v) => !v)}
+            onToggleBirthdaySimulation={() => {
+              setBirthdaySimActive((v) => !v);
+              setNewlyEligibleDismissed(false);
+            }}
           />
         )}
       </AppShell>
@@ -568,6 +671,48 @@ export function App() {
         lang={lang}
         onClose={handleTourClose}
         returnFocusTo={tourReturnFocus}
+      />
+
+      <NewlyEligibleDialog
+        open={Boolean(newlyEligibleScheme)}
+        lang={lang}
+        scheme={newlyEligibleScheme}
+        onSeeHowToApply={(schemeId) => {
+          setNewlyEligibleDismissed(true);
+          navigate({
+            screen: 'app',
+            route: 'matches',
+            schemeId,
+            tab: 'apply',
+            docId: null,
+          });
+        }}
+        onRemindLater={() => setNewlyEligibleDismissed(true)}
+      />
+
+      <CommandPalette
+        open={cmdOpen}
+        lang={lang}
+        schemes={allSchemes}
+        onClose={() => setCmdOpen(false)}
+        onSelectRoute={(route) =>
+          navigate({
+            screen: 'app',
+            route,
+            schemeId: null,
+            tab: 'why',
+            docId: null,
+          })
+        }
+        onSelectScheme={(schemeId) =>
+          navigate({
+            screen: 'app',
+            route: 'matches',
+            schemeId,
+            tab: 'why',
+            docId: null,
+          })
+        }
       />
     </>
   );

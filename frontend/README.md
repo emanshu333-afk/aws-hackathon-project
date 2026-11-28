@@ -1,6 +1,6 @@
-# Yojana Saathi — DG-02 Citizen Frontend
+# FairShare — Citizen Frontend (with Saathi)
 
-Bilingual (English + हिन्दी) citizen scheme discovery, official-evidence verification, document readiness, and application guidance interface for **Yojana Saathi**.
+Multilingual (`English`, `हिन्दी`, `ਪੰਜਾਬੀ`) citizen scheme discovery, official-evidence verification, document readiness, and Saathi application guidance interface for **FairShare**.
 
 ## Local Development
 
@@ -10,7 +10,16 @@ npm install
 npm run dev
 ```
 
-Default preview URL: `http://localhost:5173/`
+Default preview URL: `http://127.0.0.1:5173/`
+
+## Key Routes
+- `#route=matches` — Citizen scheme matches dashboard
+- `#scheme=<id>&tab=<why|need|apply>` — Folded-page official evidence, path strip, eligibility stamp, documents, and Saathi guide
+- `#route=documents` — Document Path Finder & sample certificate extraction
+- `#route=lookup` — Check any scheme & exclusions
+- `#route=settings` — Language, `A / A+ / A++` text scale, export JSON, and delete session data
+- `/design-lab` (`#route=design-lab`) — Tri-script specimen (`Latin`, `Devanagari`, `Gurmukhi`), palette contrast swatches, and motif states
+- `/review` (`#route=review`) — Internal Human Rule Review Console
 
 ## Quality Checks
 
@@ -20,13 +29,6 @@ npm test
 npm run build
 ```
 
-## Design & Accessibility References
-
-- **UI/UX Pro Max Skill (`nextlevelbuilder/ui-ux-pro-max-skill`)**: Semantic token hierarchy, >= 4.5:1 contrast guardrails, SVG iconography without decorative emoji icons, `prefers-reduced-motion` compliance, and visible `:focus-visible` states.
-- **Radix UI (`@radix-ui/react-dropdown-menu`)**: Accessible keyboard-navigable `"Checking for: Myself ▾"` profile switcher.
-- **Motion (`motion/react` / Motion Primitives)**: Restrained folded-page sheet enter transitions and introductory reveal guarded by `useReducedMotion()`.
-- **Modern Web Guidance**: Native `<dialog>` scroll-containment patterns, non-intrusive blur/submit form validation with `aria-invalid` and `aria-describedby`, and `interpolate-size: allow-keywords` progressive disclosure transitions.
-
 ## Backend API Contract
 
-See [src/services/apiContracts.md](src/services/apiContracts.md) for the expected `/auth/session` and `/recommendations/evaluate` payloads when switching from `Demo Mode` to `Live Backend API`.
+See [src/services/apiContracts.md](src/services/apiContracts.md) and [src/api/contract.ts](src/api/contract.ts) alongside [../docs/design/backend-requests.md](../docs/design/backend-requests.md).

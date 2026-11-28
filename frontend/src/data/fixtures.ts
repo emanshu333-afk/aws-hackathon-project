@@ -5,8 +5,64 @@ import type {
   EligibilityCondition,
   LocalizedText,
   RecommendationsResponse,
+  ReviewQueueItem,
   SchemeRecommendation,
+  SystemMeta,
 } from '../types/yojana';
+
+export const SYSTEM_META_FIXTURE: SystemMeta = {
+  totalVerifiedSchemes: 3,
+  lastSyncIso: '2026-11-28T17:55+05:30',
+};
+
+export const REVIEW_QUEUE_FIXTURES: ReviewQueueItem[] = [
+  {
+    id: 'rev-pmusp-income',
+    schemeId: 'pm-usp-csss',
+    schemeName: {
+      en: 'PM-USP Central Sector Scheme of Scholarship (CSSS)',
+      hi: 'पीएम-उच्चतर शिक्षा प्रोत्साहन (PM-USP) केंद्रीय छात्रवृत्ति योजना',
+      pa: 'PM-USP ਕੇਂਦਰੀ ਖੇਤਰ ਵਜ਼ੀਫ਼ਾ ਯੋਜਨਾ (CSSS)',
+    },
+    ruleLabel: {
+      en: 'Parental income ceiling <= ₹4.5 lakh',
+      hi: 'पारिवारिक आय सीमा <= ₹4.5 लाख',
+      pa: 'ਪਰਿਵਾਰਕ ਆਮਦਨ ਸੀਮਾ <= ₹4.5 ਲੱਖ',
+    },
+    sourceExcerpt:
+      'Department of Higher Education, Ministry of Education — Fresh Scholarship Eligibility Guidelines for College and University Students.',
+    highlightedClause:
+      'Having gross parental/family income up to Rs. 4.5 lakh per annum.',
+    sourceUrl: 'https://www.education.gov.in/scholarships-education-loan-0',
+    extractedThreshold: 'annualFamilyIncomeInr <= 450000',
+    confidencePercent: 94,
+    status: 'approved',
+    lastVerified: '2026-10-18',
+  },
+  {
+    id: 'rev-book-compat',
+    schemeId: 'institutional-book-grant',
+    schemeName: {
+      en: 'State Technical Book & Equipment Assistance (Reviewed Sample)',
+      hi: 'राज्य तकनीकी पुस्तक एवं उपकरण सहायता योजना (समीक्षित नमूना)',
+      pa: 'ਰਾਜ ਤਕਨੀਕੀ ਪੁਸਤਕ ਅਤੇ ਉਪਕਰਣ ਸਹਾਇਤਾ (ਨਮੂਨਾ)',
+    },
+    ruleLabel: {
+      en: 'Concurrent tuition waiver compatibility clause',
+      hi: 'अन्य शुल्क छूट के साथ संगतता नियम',
+      pa: 'ਹੋਰ ਫ਼ੀਸ ਛੋਟ ਨਾਲ ਅਨੁਕੂਲਤਾ ਨਿਯਮ',
+    },
+    sourceExcerpt:
+      'State Technical Education Portal Circular § 4 — Equipment & Textbook Reimbursement for First-Year B.Tech/Diploma Students.',
+    highlightedClause:
+      'Annual family income of the student from all sources shall not exceed Rs. 6.00 lakh.',
+    sourceUrl: 'https://www.myscheme.gov.in/',
+    extractedThreshold: 'compatibility = unconfirmed (circular silent on waivers)',
+    confidencePercent: 71,
+    status: 'pending',
+    lastVerified: '2026-09-29',
+  },
+];
 
 export const BENEFIT_OPTIONS: Array<{ id: string; label: LocalizedText }> = [
   {
@@ -538,20 +594,24 @@ function buildPmUspScheme(
     title: {
       en: 'PM-USP Central Sector Scheme of Scholarship (CSSS)',
       hi: 'पीएम-उच्चतर शिक्षा प्रोत्साहन (PM-USP) केंद्रीय छात्रवृत्ति योजना',
+      pa: 'PM-USP ਕੇਂਦਰੀ ਖੇਤਰ ਵਜ਼ੀਫ਼ਾ ਯੋਜਨਾ (CSSS)',
     },
     ministryOrDepartment: {
       en: 'Ministry of Education, Government of India',
       hi: 'शिक्षा मंत्रालय, भारत सरकार',
+      pa: 'ਸਿੱਖਿਆ ਮੰਤਰਾਲਾ, ਭਾਰਤ ਸਰਕਾਰ',
     },
     benefitSummary: {
       en: '₹12,000/year for first 3 years of graduation; ₹20,000/year for 4th–5th year / PG',
       hi: 'स्नातक के प्रथम 3 वर्ष ₹12,000/वर्ष; चौथे–पाँचवें वर्ष एवं स्नातकोत्तर में ₹20,000/वर्ष',
+      pa: 'ਗ੍ਰੈਜੂਏਸ਼ਨ ਦੇ ਪਹਿਲੇ 3 ਸਾਲ ₹12,000/ਸਾਲ; ਚੌਥੇ-ਪੰਜਵੇਂ ਸਾਲ / PG ਲਈ ₹20,000/ਸਾਲ',
     },
     eligible,
     recommendable: eligible,
     whyMatchedOneLine: {
       en: 'Class XII 86th percentile, ₹2.80L family income, regular UG enrollment, and no conflicting scholarship.',
       hi: 'कक्षा 12 में 86वाँ पर्सेंटाइल, ₹2.80 लाख आय, नियमित स्नातक नामांकन और कोई अन्य छात्रवृत्ति नहीं।',
+      pa: 'ਜਮਾਤ 12 ਵਿੱਚ 86ਵਾਂ ਪਰਸੈਂਟਾਈਲ, ₹2.80 ਲੱਖ ਆਮਦਨ, ਨਿਯਮਤ UG ਦਾਖ਼ਲਾ ਅਤੇ ਕੋਈ ਹੋਰ ਵਜ਼ੀਫ਼ਾ ਨਹੀਂ।',
     },
     exclusionSummary: noOtherScholarship
       ? undefined

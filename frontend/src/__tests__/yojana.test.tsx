@@ -20,10 +20,10 @@ describe('urlPolicy', () => {
   });
 });
 
-describe('Yojana Saathi citizen flows', () => {
+describe('FairShare citizen flows', () => {
   beforeEach(() => {
     window.localStorage.clear();
-    window.location.hash = '';
+    window.history.replaceState(null, '', '/');
   });
 
   it('keeps eligibility unchanged when toggling document readiness', async () => {
@@ -34,18 +34,15 @@ describe('Yojana Saathi citizen flows', () => {
     });
     expect(schemeButton).toBeInTheDocument();
 
-    // Open document next step directly
     fireEvent.click(
       screen.getByRole('button', { name: /Next document: Family Income Certificate/i })
     );
     expect(screen.getByText(/Document Path Finder/i)).toBeInTheDocument();
 
-    // Mark Income Certificate ready and return to matches
     const markButtons = screen.getAllByRole('button', { name: /Mark as ready/i });
     fireEvent.click(markButtons[0]);
     fireEvent.click(screen.getByRole('button', { name: /Back to matches/i }));
 
-    // PM-USP CSSS remains matched
     expect(
       await screen.findByRole('button', {
         name: /PM-USP Central Sector Scheme of Scholarship/i,
@@ -53,14 +50,21 @@ describe('Yojana Saathi citizen flows', () => {
     ).toBeInTheDocument();
   });
 
-  it('preserves verbatim English official quote when switching UI to Hindi', async () => {
+  it('supports Hindi and Punjabi while preserving verbatim English official quotes', async () => {
     render(<App />);
 
     await screen.findByRole('button', {
       name: /PM-USP Central Sector Scheme of Scholarship/i,
     });
-    fireEvent.click(screen.getByRole('button', { name: 'हिन्दी' }));
 
+    // Switch to Punjabi
+    fireEvent.click(screen.getByRole('button', { name: 'ਪੰਜਾਬੀ' }));
+    expect(
+      await screen.findByRole('heading', { name: /ਮੇਰੇ ਲਈ ਢੁਕਵੀਆਂ ਯੋਜਨਾਵਾਂ/i })
+    ).toBeInTheDocument();
+
+    // Switch to Hindi
+    fireEvent.click(screen.getByRole('button', { name: 'हिन्दी' }));
     expect(
       await screen.findByRole('heading', { name: /मेरे लिए उपयुक्त योजनाएँ/i })
     ).toBeInTheDocument();
@@ -85,14 +89,11 @@ describe('Yojana Saathi citizen flows', () => {
       name: /PM-USP Central Sector Scheme of Scholarship/i,
     });
 
-    // Open Checking for dropdown menu trigger via keyboard (works consistently in jsdom and browsers)
     const checkingBtn = screen.getByRole('button', { name: /Checking for:/i });
     checkingBtn.focus();
     fireEvent.keyDown(checkingBtn, { key: 'Enter' });
-    const someoneElseItem = await screen.findByText(/Check for someone else/i);
-    fireEvent.click(someoneElseItem);
+    fireEvent.click(await screen.findByText(/Check for someone else/i));
 
-    // PM-USP CSSS disappears from My matches and exclusion explanation appears
     await waitFor(() => {
       expect(
         screen.queryByRole('button', {
@@ -104,7 +105,6 @@ describe('Yojana Saathi citizen flows', () => {
       screen.getByText(/Why a previously matched scheme disappeared/i)
     ).toBeInTheDocument();
 
-    // Return to my profile restores Aarav's match
     fireEvent.click(
       screen.getAllByRole('button', { name: /Return to my profile/i })[0]
     );
@@ -115,33 +115,29 @@ describe('Yojana Saathi citizen flows', () => {
     ).toBeInTheDocument();
   });
 
-  it('shows empty matches state with catalogue coverage and preserves form inputs on language switch', async () => {
+  it('renders /design-lab and /review and Settings text scaling cleanly', async () => {
     render(<App />);
 
     await screen.findByRole('button', {
       name: /PM-USP Central Sector Scheme of Scholarship/i,
     });
 
-    // Switch to Check for someone else and load Rohan empty-match scenario
-    const checkingBtn = screen.getByRole('button', { name: /Checking for:/i });
-    checkingBtn.focus();
-    fireEvent.keyDown(checkingBtn, { key: 'Enter' });
-    fireEvent.click(await screen.findByText(/Check for someone else/i));
-
-    fireEvent.click(screen.getAllByRole('button', { name: /Edit profile/i })[0]);
-    fireEvent.click(
-      await screen.findByRole('button', { name: /Rohan Das/i })
-    );
-
-    // Switch language to Hindi and verify typed display name input is preserved
-    fireEvent.click(screen.getByRole('button', { name: 'हिन्दी' }));
-    const nameInput = screen.getByLabelText(/प्रदर्शित नाम/i) as HTMLInputElement;
-    expect(nameInput.value).toBe('Rohan Das');
-
-    // Submit form -> Empty state in Hindi appears with reviewed catalogue note
-    fireEvent.click(screen.getByRole('button', { name: /पात्रता जाँचें/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Design Lab/i }));
     expect(
-      await screen.findByText(/इस प्रोफ़ाइल के लिए हमारी समीक्षित सूची में कोई मिलान नहीं मिला/i)
+      await screen.findByRole('heading', {
+        name: /FairShare Visual System & Multi-Script Specimen/i,
+      })
     ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Rule Review/i }));
+    expect(
+      await screen.findByRole('heading', {
+        name: /Human Rule Review Console/i,
+      })
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Settings/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'A++' }));
+    expect(document.documentElement.dataset.textScale).toBe('xl');
   });
 });

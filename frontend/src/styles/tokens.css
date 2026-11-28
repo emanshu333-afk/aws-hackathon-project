@@ -1,29 +1,44 @@
 :root {
-  /* Core Citizen Booklet Palette */
-  --bg-canvas: #f7f5ee;
+  /* Core FairShare Paper-and-Ink Palette (§0A.2 preserved + semantic extensions) */
+  --paper: #f7f5ee;
+  --paper-2: #e4ece4;
+  --ink: #173c32;
+  --ink-2: #35544b;
+  --accent: #c98923;
+
+  --bg-canvas: var(--paper);
   --bg-surface: #fdfcf8;
-  --bg-sage: #e4ece4;
+  --bg-sage: var(--paper-2);
   --bg-sage-soft: #eef3ee;
   --bg-marigold-tint: #fbf3e2;
   --bg-danger-tint: #f9ecea;
 
-  --ink-primary: #173c32;
-  --ink-secondary: #35544b;
+  --ink-primary: var(--ink);
+  --ink-secondary: var(--ink-2);
   --ink-muted: #506961;
   --ink-on-primary: #f7f5ee;
+  /* Never use #C98923 as small text on #F7F5EE (2.7:1); use #7A4E08 (>6.5:1) */
   --ink-marigold: #7a4e08;
   --ink-danger: #7f2920;
 
-  --accent-marigold: #c98923;
-  --accent-green: #173c32;
+  /* Semantic Status Colours (paired with icon & label, WCAG AA >= 4.5:1 on paper) */
+  --eligible: #23684a;
+  --needs-info: #b7791f;
+  --not-eligible: #51605d;
+  --error: #b3402f;
+
+  --accent-marigold: var(--accent);
+  --accent-green: var(--ink);
   --border-rule: #d0dbd0;
   --border-strong: #9fb3a5;
 
   /* Typography */
-  --font-sans: 'Noto Sans', 'Noto Sans Devanagari', system-ui, -apple-system, sans-serif;
-  --font-serif: 'Newsreader', 'Noto Sans Devanagari', Georgia, serif;
+  --font-sans: 'Noto Sans', 'Noto Sans Devanagari', 'Noto Sans Gurmukhi', system-ui, -apple-system, sans-serif;
+  --font-hi: 'Noto Sans', 'Noto Sans Devanagari', system-ui, -apple-system, sans-serif;
+  --font-pa: 'Noto Sans', 'Noto Sans Gurmukhi', system-ui, -apple-system, sans-serif;
+  --font-serif: 'Newsreader', 'Noto Sans Devanagari', 'Noto Sans Gurmukhi', Georgia, serif;
   --line-height-en: 1.55;
-  --line-height-hi: 1.72;
+  --line-height-indic: 1.72;
 
   /* Geometry & Elevation */
   --radius-sm: 6px;
@@ -34,6 +49,6 @@
   --focus-ring: 0 0 0 3px #f7f5ee, 0 0 0 5px #c98923;
 
   /* Layout */
-  --rail-width: 228px;
+  --rail-width: 236px;
   --max-reading-width: 780px;
 }

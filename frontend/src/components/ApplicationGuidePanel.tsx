@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ExternalLink, Info, MessageSquareText } from 'lucide-react';
 import type { Language, SchemeRecommendation } from '../types/yojana';
+import { getText } from '../types/yojana';
 import { t } from '../i18n/translations';
 import { getDisplayHost, sanitizeGovUrl } from '../utils/urlPolicy';
 
@@ -45,7 +46,7 @@ export function ApplicationGuidePanel({
             {t(lang, 'guidePanelTitle')}
           </div>
           <div style={{ fontWeight: 700, fontSize: '1.05rem', marginTop: '0.15rem' }}>
-            {t(lang, 'guidePanelSubtitle')} {scheme.title[lang]}
+            {t(lang, 'guidePanelSubtitle')} {getText(scheme.title, lang)}
           </div>
         </div>
 
@@ -93,7 +94,7 @@ export function ApplicationGuidePanel({
               aria-pressed={active}
               onClick={() => setSelectedQuestionId(item.questionId)}
             >
-              {item.question[lang]}
+              {getText(item.question, lang)}
             </button>
           );
         })}
@@ -110,7 +111,7 @@ export function ApplicationGuidePanel({
           }}
         >
           <h3 style={{ fontSize: '1.05rem', marginBottom: '0.7rem' }}>
-            {activeAnswer.question[lang]}
+            {getText(activeAnswer.question, lang)}
           </h3>
 
           <ol style={{ paddingLeft: '1.25rem', margin: 0, display: 'grid', gap: '0.65rem' }}>
@@ -118,7 +119,7 @@ export function ApplicationGuidePanel({
               const citeUrl = sanitizeGovUrl(step.citation.url);
               return (
                 <li key={index} style={{ fontSize: '0.95rem' }}>
-                  <span>{step.text[lang]} </span>
+                  <span>{getText(step.text, lang)} </span>
                   {citeUrl ? (
                     <a
                       href={citeUrl}
@@ -133,12 +134,12 @@ export function ApplicationGuidePanel({
                         marginLeft: '0.25rem',
                       }}
                     >
-                      [{step.citation.label[lang]}]
+                      [{getText(step.citation.label, lang)}]
                       <ExternalLink size={12} aria-hidden="true" />
                     </a>
                   ) : (
                     <span style={{ fontSize: '0.84rem', fontWeight: 700 }}>
-                      [{step.citation.label[lang]}]
+                      [{getText(step.citation.label, lang)}]
                     </span>
                   )}
                 </li>
@@ -161,7 +162,7 @@ export function ApplicationGuidePanel({
               }}
             >
               <Info size={16} aria-hidden="true" style={{ flexShrink: 0, marginTop: '2px' }} />
-              <span>{activeAnswer.missingDetailsNotice[lang]}</span>
+              <span>{getText(activeAnswer.missingDetailsNotice, lang)}</span>
             </div>
           )}
         </div>
@@ -183,7 +184,7 @@ export function ApplicationGuidePanel({
       >
         <div style={{ flex: '1 1 280px' }}>
           <div style={{ fontWeight: 700, fontSize: '0.95rem' }}>
-            {scheme.applyDestinationName[lang]}
+            {getText(scheme.applyDestinationName, lang)}
           </div>
           <p style={{ fontSize: '0.85rem', color: 'var(--ink-secondary)', margin: '0.25rem 0 0' }}>
             {t(lang, 'guideExternalWarning')}

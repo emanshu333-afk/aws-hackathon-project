@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { HelpCircle, Users } from 'lucide-react';
 import { BENEFIT_OPTIONS, DEMO_PROFILES, WHY_WE_ASK } from '../data/fixtures';
 import type { CitizenProfile, Language } from '../types/yojana';
+import { getText } from '../types/yojana';
 import { t } from '../i18n/translations';
 
 interface ProfileDrawerProps {
@@ -118,7 +119,7 @@ export function ProfileDrawer({
                   }
                   onClick={() => onLoadScenario(key)}
                 >
-                  {sc.label[lang]}
+                  {getText(sc.label, lang)}
                 </button>
               );
             })}
@@ -222,7 +223,7 @@ export function ProfileDrawer({
                 color: 'var(--ink-secondary)',
               }}
             >
-              {WHY_WE_ASK.annualFamilyIncomeInr[lang]}
+              {getText(WHY_WE_ASK.annualFamilyIncomeInr, lang)}
             </div>
           )}
           <input
@@ -393,7 +394,7 @@ export function ProfileDrawer({
             </select>
             {openWhyKey === 'category' && (
               <div style={{ fontSize: '0.84rem', color: 'var(--ink-secondary)' }}>
-                {WHY_WE_ASK.category[lang]}
+                {getText(WHY_WE_ASK.category, lang)}
               </div>
             )}
           </div>
@@ -465,7 +466,7 @@ export function ProfileDrawer({
                 marginBottom: '0.6rem',
               }}
             >
-              {WHY_WE_ASK.currentBenefitsReceived[lang]}
+              {getText(WHY_WE_ASK.currentBenefitsReceived, lang)}
             </div>
           )}
           <div style={{ display: 'grid', gap: '0.35rem' }}>
@@ -479,7 +480,7 @@ export function ProfileDrawer({
                   checked={draft.currentBenefitsReceived.includes(b.id)}
                   onChange={() => toggleBenefit('currentBenefitsReceived', b.id)}
                 />
-                <span>{b.label[lang]}</span>
+                <span>{getText(b.label, lang)}</span>
               </label>
             ))}
           </div>
@@ -507,7 +508,7 @@ export function ProfileDrawer({
                   checked={draft.benefitsAppliedFor.includes(b.id)}
                   onChange={() => toggleBenefit('benefitsAppliedFor', b.id)}
                 />
-                <span>{b.label[lang]}</span>
+                <span>{getText(b.label, lang)}</span>
               </label>
             ))}
           </div>

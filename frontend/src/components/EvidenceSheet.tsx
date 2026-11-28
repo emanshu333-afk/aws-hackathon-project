@@ -13,11 +13,13 @@ import type {
   Language,
   SchemeRecommendation,
 } from '../types/yojana';
+import { getText } from '../types/yojana';
 import { t } from '../i18n/translations';
 import { sanitizeGovUrl } from '../utils/urlPolicy';
 import { DocumentPathView, provenanceLabel } from './DocumentPathView';
 import { ApplicationGuidePanel } from './ApplicationGuidePanel';
 import { FreshnessStrip } from './FreshnessStrip';
+import { EligibilityStamp, PathProgressStrip } from './FairShareMotifs';
 
 export type EvidenceTab = 'why' | 'need' | 'apply';
 
@@ -37,12 +39,12 @@ interface EvidenceSheetProps {
 
 function ConditionStatusIcon({ status }: { status: EligibilityCondition['status'] }) {
   if (status === 'satisfied') {
-    return <CheckCircle2 size={18} aria-hidden="true" color="var(--ink-primary)" />;
+    return <CheckCircle2 size={18} aria-hidden="true" color="var(--eligible)" />;
   }
   if (status === 'failed') {
-    return <XCircle size={18} aria-hidden="true" color="var(--ink-danger)" />;
+    return <XCircle size={18} aria-hidden="true" color="var(--error)" />;
   }
-  return <HelpCircle size={18} aria-hidden="true" color="var(--ink-marigold)" />;
+  return <HelpCircle size={18} aria-hidden="true" color="var(--needs-info)" />;
 }
 
 export function EvidenceSheet({
@@ -83,6 +85,12 @@ export function EvidenceSheet({
     ? sanitizeGovUrl(selectedCondition.sourceUrl)
     : null;
 
+  const verdict = scheme.eligible
+    ? 'eligible'
+    : scheme.conditions.some((c) => c.status === 'unconfirmed')
+      ? 'needs_info'
+      : 'not_eligible';
+
   return (
     <motion.article
       aria-labelledby="evidence-sheet-title"
@@ -94,11 +102,17 @@ export function EvidenceSheet({
       className="folded-sheet folded-sheet--accent"
       style={{ padding: 'clamp(1.1rem, 3vw, 2rem)' }}
     >
-      <div style={{ marginBottom: '1rem' }}>
+      <div style={{ marginBottom: '1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
         <button type="button" className="btn btn-ghost" onClick={onBack}>
           <ArrowLeft size={16} aria-hidden="true" />
           <span>{t(lang, 'backToMatches')}</span>
         </button>
+
+        <EligibilityStamp
+          lang={lang}
+          verdict={verdict}
+          animateKey={`${scheme.schemeId}-${verdict}`}
+        />
       </div>
 
       <header
@@ -109,7 +123,7 @@ export function EvidenceSheet({
         }}
       >
         <p className="eyebrow" style={{ marginBottom: '0.35rem' }}>
-          {scheme.ministryOrDepartment[lang]}
+          {getText(scheme.ministryOrDepartment, lang)}
         </p>
         <h1
           id="evidence-sheet-title"
@@ -118,10 +132,10 @@ export function EvidenceSheet({
           className="editorial-heading"
           style={{ fontSize: 'clamp(1.4rem, 2.8vw, 1.95rem)', marginBottom: '0.4rem' }}
         >
-          {scheme.title[lang]}
+          {getText(scheme.title, lang)}
         </h1>
         <p style={{ fontSize: '0.98rem', color: 'var(--ink-secondary)', marginBottom: '0.7rem' }}>
-          {scheme.benefitSummary[lang]}
+          {getText(scheme.benefitSummary, lang)}
         </p>
 
         {!scheme.eligible && scheme.exclusionSummary && (
@@ -130,7 +144,7 @@ export function EvidenceSheet({
             className="badge badge-danger"
             style={{ display: 'block', padding: '0.7rem 0.9rem', marginBottom: '0.75rem', fontSize: '0.92rem' }}
           >
-            {scheme.exclusionSummary[lang]}
+            {getText(scheme.exclusionSummary, lang)}
           </div>
         )}
 
@@ -140,7 +154,7 @@ export function EvidenceSheet({
       {/* Three explicit sections: Why I match | What I need | How to apply */}
       <div
         role="tablist"
-        aria-label={scheme.title[lang]}
+        aria-label={getText(scheme.title, lang)}
         style={{
           display: 'flex',
           flexWrap: 'wrap',
@@ -177,15 +191,21 @@ export function EvidenceSheet({
         </button>
       </div>
 
-      {/* Section 1: Why I match (Signature Evidence Interaction) */}
+      {/* Section 1: Why I match */}
       {activeTab === 'why' && (
         <section aria-label={t(lang, 'tabWhyIMatch')}>
-          <p style={{ fontSize: '0.94rem', color: 'var(--ink-secondary)', marginBottom: '1rem' }}>
+          <p style={{ fontSize: '0.94rem', color: 'var(--ink-secondary)', marginBottom: '0.65rem' }}>
             {t(lang, 'whyMatchPrompt')}
           </p>
 
-          <div className="evidence-layout">
-            {/* Condition list — selected rule stays visible */}
+          <PathProgressStrip
+            lang={lang}
+            conditions={scheme.conditions}
+            selectedId={selectedCondition?.id ?? null}
+            onSelect={setSelectedCondId}
+          />
+
+          <div className="evidence-layout" style={{ marginTop: '0.85rem' }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
               {scheme.conditions.map((cond) => {
                 const isSelected = selectedCondition?.id === cond.id;
@@ -203,7 +223,7 @@ export function EvidenceSheet({
                         </div>
                         <div>
                           <div style={{ fontWeight: 700, fontSize: '0.95rem' }}>
-                            {cond.label[lang]}
+                            {getText(cond.label, lang)}
                           </div>
                           <div
                             style={{
@@ -212,7 +232,7 @@ export function EvidenceSheet({
                               marginTop: '0.2rem',
                             }}
                           >
-                            {cond.citizenFactValue[lang]}
+                            {getText(cond.citizenFactValue, lang)}
                           </div>
                         </div>
                       </div>
@@ -228,14 +248,20 @@ export function EvidenceSheet({
                         {cond.status === 'satisfied'
                           ? lang === 'hi'
                             ? 'पूर्ण'
-                            : 'Pass'
+                            : lang === 'pa'
+                              ? 'ਪੂਰਾ'
+                              : 'Pass'
                           : cond.status === 'failed'
                             ? lang === 'hi'
                               ? 'अपवर्जित'
-                              : 'Fail'
+                              : lang === 'pa'
+                                ? 'ਬਾਹਰ'
+                                : 'Fail'
                             : lang === 'hi'
                               ? 'अपुष्ट'
-                              : 'Check'}
+                              : lang === 'pa'
+                                ? 'ਬਾਕੀ'
+                                : 'Check'}
                       </span>
                     </button>
                   </div>
@@ -243,7 +269,6 @@ export function EvidenceSheet({
               })}
             </div>
 
-            {/* Margin Annotation (desktop side panel / mobile inline disclosure below visible condition) */}
             {selectedCondition && (
               <aside
                 aria-live="polite"
@@ -274,8 +299,8 @@ export function EvidenceSheet({
                   <div>
                     <dt style={{ fontWeight: 700 }}>{t(lang, 'citizenFactHeading')}</dt>
                     <dd style={{ margin: '0.2rem 0 0' }}>
-                      <span>{selectedCondition.citizenFactLabel[lang]}: </span>
-                      <strong>{selectedCondition.citizenFactValue[lang]}</strong>{' '}
+                      <span>{getText(selectedCondition.citizenFactLabel, lang)}: </span>
+                      <strong>{getText(selectedCondition.citizenFactValue, lang)}</strong>{' '}
                       <span className="badge badge-sage" style={{ marginLeft: '0.35rem' }}>
                         {provenanceLabel(lang, selectedCondition.citizenFactProvenance)}
                       </span>
@@ -285,7 +310,7 @@ export function EvidenceSheet({
                   <div>
                     <dt style={{ fontWeight: 700 }}>{t(lang, 'backendRuleHeading')}</dt>
                     <dd style={{ margin: '0.2rem 0 0', color: 'var(--ink-secondary)' }}>
-                      {selectedCondition.backendRuleApplied[lang]}
+                      {getText(selectedCondition.backendRuleApplied, lang)}
                     </dd>
                   </div>
 
@@ -301,7 +326,7 @@ export function EvidenceSheet({
                   <div>
                     <dt style={{ fontWeight: 700 }}>{t(lang, 'issuingAuthorityHeading')}</dt>
                     <dd style={{ margin: '0.15rem 0 0', color: 'var(--ink-secondary)' }}>
-                      {selectedCondition.issuingAuthority[lang]}
+                      {getText(selectedCondition.issuingAuthority, lang)}
                     </dd>
                   </div>
 
@@ -335,11 +360,11 @@ export function EvidenceSheet({
                             fontWeight: 600,
                           }}
                         >
-                          {selectedCondition.sourceTitle[lang]}
+                          {getText(selectedCondition.sourceTitle, lang)}
                           <ExternalLink size={14} aria-hidden="true" />
                         </a>
                       ) : (
-                        selectedCondition.sourceTitle[lang]
+                        getText(selectedCondition.sourceTitle, lang)
                       )}
                     </dd>
                   </div>
@@ -364,7 +389,7 @@ export function EvidenceSheet({
         </section>
       )}
 
-      {/* Section 3: How to apply */}
+      {/* Section 3: How to apply (Saathi) */}
       {activeTab === 'apply' && (
         <section aria-label={t(lang, 'tabHowToApply')}>
           <ApplicationGuidePanel lang={lang} scheme={scheme} />

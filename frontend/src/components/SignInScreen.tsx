@@ -19,7 +19,6 @@ interface SignInScreenProps {
 export function SignInScreen({
   lang,
   onChangeLang,
-  mode,
   onChangeMode,
   onStartDemoSession,
   onAttemptBackendSignIn,
@@ -51,7 +50,7 @@ export function SignInScreen({
         initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: shouldReduceMotion ? 0 : 0.35, ease: 'easeOut' }}
-        style={{ width: '100%', maxWidth: '820px' }}
+        style={{ width: '100%', maxWidth: '840px' }}
       >
         {/* Header Bar with Language Choice BEFORE Tour */}
         <div
@@ -64,7 +63,7 @@ export function SignInScreen({
             marginBottom: '1.75rem',
           }}
         >
-          <BrandMark lang={lang} />
+          <BrandMark lang={lang} animated />
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
             <span className="visually-hidden" id="signin-lang-label">
               {t(lang, 'chooseLanguageLabel')}
@@ -88,6 +87,13 @@ export function SignInScreen({
               >
                 {t(lang, 'langHindi')}
               </button>
+              <button
+                type="button"
+                aria-pressed={lang === 'pa'}
+                onClick={() => onChangeLang('pa')}
+              >
+                {t(lang, 'langPunjabi')}
+              </button>
             </div>
           </div>
         </div>
@@ -98,7 +104,7 @@ export function SignInScreen({
           style={{ padding: 'clamp(1.35rem, 3.5vw, 2.4rem)' }}
         >
           <p className="eyebrow" style={{ marginBottom: '0.5rem' }}>
-            DG-02 · {lang === 'hi' ? 'नागरिक सूचना पुस्तिका' : 'Citizen Information Booklet'}
+            FairShare · {t(lang, 'brandTagline')}
           </p>
           <h1
             className="editorial-heading"
@@ -256,7 +262,6 @@ export function SignInScreen({
                   disabled={isSubmitting}
                 >
                   {isSubmitting ? '...' : t(lang, 'signInSubmit')}
-                  {mode === 'api' ? '' : ''}
                 </button>
               </form>
             </section>

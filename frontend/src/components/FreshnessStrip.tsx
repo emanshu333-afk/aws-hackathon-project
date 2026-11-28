@@ -1,5 +1,6 @@
 import { AlertTriangle, CalendarClock, CheckCircle2, RefreshCw } from 'lucide-react';
 import type { FreshnessState, Language } from '../types/yojana';
+import { getText } from '../types/yojana';
 import { t } from '../i18n/translations';
 
 interface FreshnessStripProps {
@@ -54,7 +55,11 @@ export function FreshnessStrip({
           freshness.reviewStatus === 'verified' && (
             <span className="badge badge-sage">
               <CheckCircle2 size={13} aria-hidden="true" />
-              {lang === 'hi' ? 'समीक्षित रिकॉर्ड' : 'Reviewed record'}
+              {lang === 'hi'
+                ? 'समीक्षित रिकॉर्ड'
+                : lang === 'pa'
+                  ? 'ਸਮੀਖਿਅਤ ਰਿਕਾਰਡ'
+                  : 'Reviewed record'}
             </span>
           )}
       </div>
@@ -78,7 +83,7 @@ export function FreshnessStrip({
             <div>{t(lang, 'reviewPendingBanner')}</div>
             {freshness.reviewerNote && (
               <div style={{ marginTop: '0.2rem', fontWeight: 600 }}>
-                {freshness.reviewerNote[lang]}
+                {getText(freshness.reviewerNote, lang)}
               </div>
             )}
           </div>

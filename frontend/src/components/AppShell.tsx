@@ -1,20 +1,31 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import {
   ChevronDown,
+  ClipboardCheck,
+  Command,
   FileCheck2,
   HelpCircle,
   LayoutList,
+  Palette,
+  RotateCcw,
   SearchCheck,
+  Settings,
   UserCog,
   UserPlus,
-  RotateCcw,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
-import type { CitizenProfile, DataMode, Language } from '../types/yojana';
+import type { CitizenProfile, DataMode, Language, SystemMeta } from '../types/yojana';
 import { t } from '../i18n/translations';
 import { BrandMark } from './BrandMark';
 
-export type ActiveRoute = 'matches' | 'documents' | 'lookup' | 'profile';
+export type ActiveRoute =
+  | 'matches'
+  | 'documents'
+  | 'lookup'
+  | 'profile'
+  | 'settings'
+  | 'design-lab'
+  | 'review';
 
 interface AppShellProps {
   lang: Language;
@@ -25,9 +36,11 @@ interface AppShellProps {
   onNavigate: (route: ActiveRoute) => void;
   activeProfile: CitizenProfile;
   isTemporaryProfile: boolean;
+  meta: SystemMeta;
   onStartSomeoneElse: () => void;
   onReturnToMyself: () => void;
   onReplayTour: (triggerEl: HTMLElement | null) => void;
+  onOpenCommandPalette: () => void;
   onSignOut: () => void;
   children: ReactNode;
 }
@@ -41,9 +54,11 @@ export function AppShell({
   onNavigate,
   activeProfile,
   isTemporaryProfile,
+  meta,
   onStartSomeoneElse,
   onReturnToMyself,
   onReplayTour,
+  onOpenCommandPalette,
   onSignOut,
   children,
 }: AppShellProps) {
@@ -52,28 +67,48 @@ export function AppShell({
     label: string;
     icon: ReactNode;
     tourAnchor?: string;
+    mobileTab?: boolean;
   }> = [
     {
       id: 'matches',
       label: t(lang, 'navMatches'),
       icon: <LayoutList size={18} aria-hidden="true" />,
       tourAnchor: 'matches',
+      mobileTab: true,
     },
     {
       id: 'documents',
       label: t(lang, 'navDocuments'),
       icon: <FileCheck2 size={18} aria-hidden="true" />,
       tourAnchor: 'documents',
+      mobileTab: true,
     },
     {
       id: 'lookup',
       label: t(lang, 'navLookup'),
       icon: <SearchCheck size={18} aria-hidden="true" />,
+      mobileTab: true,
     },
     {
       id: 'profile',
       label: t(lang, 'navProfile'),
       icon: <UserCog size={18} aria-hidden="true" />,
+      mobileTab: true,
+    },
+    {
+      id: 'settings',
+      label: t(lang, 'navSettings'),
+      icon: <Settings size={18} aria-hidden="true" />,
+    },
+    {
+      id: 'design-lab',
+      label: t(lang, 'navDesignLab'),
+      icon: <Palette size={18} aria-hidden="true" />,
+    },
+    {
+      id: 'review',
+      label: t(lang, 'navReview'),
+      icon: <ClipboardCheck size={18} aria-hidden="true" />,
     },
   ];
 
@@ -91,7 +126,7 @@ export function AppShell({
       <aside className="nav-rail" aria-label={t(lang, 'brandName')}>
         <BrandMark lang={lang} />
 
-        <nav aria-label={lang === 'hi' ? 'मुख्य नेविगेशन' : 'Primary navigation'}>
+        <nav aria-label={lang === 'hi' ? 'मुख्य नेविगेशन' : lang === 'pa' ? 'ਮੁੱਖ ਨੇਵੀਗੇਸ਼ਨ' : 'Primary navigation'}>
           <ul className="rail-nav-list">
             {navItems.map((item) => (
               <li key={item.id}>
@@ -117,7 +152,7 @@ export function AppShell({
             borderTop: '1px solid var(--border-rule)',
             display: 'flex',
             flexDirection: 'column',
-            gap: '0.5rem',
+            gap: '0.45rem',
           }}
         >
           <button
@@ -137,13 +172,23 @@ export function AppShell({
           >
             <span>{t(lang, 'signOut')}</span>
           </button>
+          <div
+            style={{
+              fontSize: '0.75rem',
+              color: 'var(--ink-muted)',
+              padding: '0.35rem 0.4rem 0',
+              borderTop: '1px dashed var(--border-rule)',
+            }}
+          >
+            {meta.totalVerifiedSchemes} schemes verified · sync {meta.lastSyncIso.slice(0, 10)}
+          </div>
         </div>
       </aside>
 
       {/* Main Column */}
       <div className="main-column">
         <header className="top-utility-bar">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
             <div className="mobile-brand-inline">
               <BrandMark lang={lang} compact />
             </div>
@@ -202,12 +247,22 @@ export function AppShell({
             )}
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
-            {/* Explicit Demo / API Mode Badge & Toggle */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
             <button
               type="button"
               className="btn btn-ghost"
-              style={{ fontSize: '0.82rem', minHeight: '38px', padding: '0.3rem 0.7rem' }}
+              style={{ fontSize: '0.82rem', minHeight: '38px', padding: '0.3rem 0.65rem' }}
+              onClick={onOpenCommandPalette}
+              title={t(lang, 'quickJumpLabel')}
+            >
+              <Command size={15} aria-hidden="true" />
+              <span>K</span>
+            </button>
+
+            <button
+              type="button"
+              className="btn btn-ghost"
+              style={{ fontSize: '0.82rem', minHeight: '38px', padding: '0.3rem 0.65rem' }}
               onClick={() => onChangeMode(mode === 'demo' ? 'api' : 'demo')}
               title={mode === 'demo' ? t(lang, 'switchToApi') : t(lang, 'switchToDemo')}
             >
@@ -218,7 +273,6 @@ export function AppShell({
               </span>
             </button>
 
-            {/* Mobile Help/Tour Trigger */}
             <button
               type="button"
               className="btn btn-ghost mobile-brand-inline"
@@ -229,7 +283,7 @@ export function AppShell({
               <HelpCircle size={18} aria-hidden="true" />
             </button>
 
-            {/* Persistent Language Switcher */}
+            {/* Persistent Tri-Script Language Switcher */}
             <div
               className="lang-toggle"
               role="group"
@@ -249,6 +303,13 @@ export function AppShell({
               >
                 {t(lang, 'langHindi')}
               </button>
+              <button
+                type="button"
+                aria-pressed={lang === 'pa'}
+                onClick={() => onChangeLang('pa')}
+              >
+                {t(lang, 'langPunjabi')}
+              </button>
             </div>
           </div>
         </header>
@@ -261,19 +322,21 @@ export function AppShell({
       {/* Compact Mobile Bottom Navigation */}
       <nav
         className="mobile-bottom-nav"
-        aria-label={lang === 'hi' ? 'मोबाइल नेविगेशन' : 'Mobile navigation'}
+        aria-label={lang === 'hi' ? 'मोबाइल नेविगेशन' : lang === 'pa' ? 'ਮੋਬਾਈਲ ਨੇਵੀਗੇਸ਼ਨ' : 'Mobile navigation'}
       >
-        {navItems.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            aria-current={activeRoute === item.id ? 'page' : undefined}
-            onClick={() => onNavigate(item.id)}
-          >
-            {item.icon}
-            <span>{item.label}</span>
-          </button>
-        ))}
+        {navItems
+          .filter((item) => item.mobileTab)
+          .map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              aria-current={activeRoute === item.id ? 'page' : undefined}
+              onClick={() => onNavigate(item.id)}
+            >
+              {item.icon}
+              <span>{item.label}</span>
+            </button>
+          ))}
       </nav>
     </div>
   );

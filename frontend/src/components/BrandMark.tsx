@@ -1,16 +1,27 @@
+import { motion, useReducedMotion } from 'motion/react';
 import type { Language } from '../types/yojana';
 import { t } from '../i18n/translations';
 
 interface BrandMarkProps {
   lang: Language;
   compact?: boolean;
+  animated?: boolean;
 }
 
 /**
- * Original folded-page emblem and bilingual wordmark for Yojana Saathi.
- * Echoes the folded-corner motif used on scheme evidence sheets.
+ * Original FairShare path emblem: one continuous stroke splitting into
+ * two equal shares, rejoining into a verification tick, and ending at a gold dot.
+ * Wordmark remains "FairShare" in Latin script across every language with a
+ * localized tagline beneath.
  */
-export function BrandMark({ lang, compact = false }: BrandMarkProps) {
+export function BrandMark({
+  lang,
+  compact = false,
+  animated = false,
+}: BrandMarkProps) {
+  const shouldReduceMotion = useReducedMotion();
+  const animatePath = animated && !shouldReduceMotion;
+
   return (
     <div
       style={{
@@ -20,70 +31,59 @@ export function BrandMark({ lang, compact = false }: BrandMarkProps) {
       }}
     >
       <svg
-        width={compact ? 30 : 36}
-        height={compact ? 30 : 36}
+        width={compact ? 32 : 38}
+        height={compact ? 32 : 38}
         viewBox="0 0 64 64"
         fill="none"
         aria-hidden="true"
       >
-        <path
-          d="M14 8H40L52 20V54C52 55.6569 50.6569 57 49 57H14C12.3431 57 11 55.6569 11 54V11C11 9.34315 12.3431 8 14 8Z"
+        <rect
+          x="2"
+          y="2"
+          width="60"
+          height="60"
+          rx="13"
           fill="#FDFCF8"
-          stroke="#173C32"
-          strokeWidth="3"
-          strokeLinejoin="round"
+          stroke="#9FB3A5"
+          strokeWidth="2"
         />
-        <path
-          d="M40 8V18C40 19.1046 40.8954 20 42 20H52L40 8Z"
+        <motion.path
+          d="M11 32H21C24 22 30 22 33 32M21 32C24 42 30 42 33 32L39 38L49 23"
+          stroke="#173C32"
+          strokeWidth="3.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          initial={animatePath ? { pathLength: 0 } : false}
+          animate={{ pathLength: 1 }}
+          transition={{ duration: animatePath ? 0.55 : 0, ease: 'easeOut' }}
+        />
+        <motion.circle
+          cx="51"
+          cy="21"
+          r="4.2"
           fill="#C98923"
-          stroke="#173C32"
-          strokeWidth="3"
-          strokeLinejoin="round"
-        />
-        <line
-          x1="19"
-          y1="29"
-          x2="43"
-          y2="29"
-          stroke="#173C32"
-          strokeWidth="3"
-          strokeLinecap="round"
-        />
-        <line
-          x1="19"
-          y1="38"
-          x2="38"
-          y2="38"
-          stroke="#173C32"
-          strokeWidth="3"
-          strokeLinecap="round"
-        />
-        <line
-          x1="19"
-          y1="47"
-          x2="30"
-          y2="47"
-          stroke="#C98923"
-          strokeWidth="3.2"
-          strokeLinecap="round"
+          initial={animatePath ? { scale: 0, opacity: 0 } : false}
+          animate={{ scale: 1, opacity: 1 }}
+          transition={{ duration: animatePath ? 0.2 : 0, delay: animatePath ? 0.4 : 0 }}
         />
       </svg>
       <div>
         <div
           className="editorial-heading"
           style={{
-            fontSize: compact ? '1.05rem' : '1.22rem',
-            lineHeight: 1.2,
+            fontSize: compact ? '1.08rem' : '1.24rem',
+            lineHeight: 1.15,
+            fontFamily: 'var(--font-serif)',
           }}
         >
-          {t(lang, 'brandName')}
+          FairShare
         </div>
         {!compact && (
           <div
             style={{
               fontSize: '0.74rem',
               color: 'var(--ink-secondary)',
-              lineHeight: 1.3,
+              lineHeight: 1.35,
               marginTop: '0.1rem',
             }}
           >
