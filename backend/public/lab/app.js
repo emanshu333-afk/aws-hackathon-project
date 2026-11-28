@@ -276,7 +276,8 @@ function renderPlans() {
       p.id === "free" ? h("ul", {}, state.plans.alwaysFree.map((f) => h("li", {}, f)), features.map((f) => h("li", {}, f))) : h("ul", {}, h("li", {}, "Everything in Free"), features.map((f) => h("li", {}, f))),
       p.fairUse ? h("p", { class: "muted small" }, p.fairUse) : null,
       p.id !== "free" && current !== p.id ? h("button", { class: "primary", onclick: (e) => busy(e.target, () => startCheckout(p.id)) }, `Upgrade to ${p.name}`) : null);
-  }), h("p", { class: "muted small" }, state.plans.pricingNote));
+  }));
+  $("#pricing-note").textContent = state.plans.pricingNote;
 }
 async function startCheckout(planId) {
   const co = await citizen("POST", "/me/billing/checkout", { body: { planId, interval: state.interval, idempotencyKey: `ui-${key()}` } });

@@ -121,7 +121,12 @@ export function makeLab(services, { getApp }) {
 
   // ---------------------------------------------------------------- helpers for monetisation
   const plan = async (id) => (await billing.entitlements(id)).planId;
+  // Lab-only state reset for the SYNTHETIC account: also clears its sandbox orders so the payment
+  // history shown in the console always matches the current plan.
   async function ensureFree(id) {
+    const orders = await db.paymentOrder.findMany({ where: { userId: id }, select: { id: true } });
+    await db.paymentEvent.deleteMany({ where: { orderId: { in: orders.map((o) => o.id) } } });
+    await db.paymentOrder.deleteMany({ where: { userId: id } });
     await db.subscription.deleteMany({ where: { userId: id } });
     await db.usageCounter.deleteMany({ where: { userId: id } });
   }
