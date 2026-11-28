@@ -1,0 +1,16 @@
+{
+  "orders": [
+    {
+      "id": "abdb04b5-11f4-4791-bf7f-c97249cada2f",
+      "planId": "plus",
+      "interval": "yearly",
+      "amountInr": 499,
+      "currency": "INR",
+      "status": "SUCCEEDED",
+      "provider": "sandbox",
+      "createdAt": "2026-11-28T18:04:55.497Z",
+      "periodStart": "2026-11-28T18:04:55.523Z",
+      "periodEnd": "2027-11-28T18:04:55.523Z"
+    }
+  ]
+}

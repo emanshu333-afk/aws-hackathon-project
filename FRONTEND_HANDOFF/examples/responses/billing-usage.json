@@ -1,0 +1,14 @@
+{
+  "planId": "free",
+  "period": "2026-11-28",
+  "resetsAt": "2026-11-28T18:30:00.000Z",
+  "features": {
+    "aiAssistant": {
+      "used": 2,
+      "limit": 2,
+      "remaining": 0,
+      "unit": "AI explanations per day",
+      "note": "Verified answers do not count against this limit."
+    }
+  }
+}

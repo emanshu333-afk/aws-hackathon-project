@@ -1,0 +1,167 @@
+{
+  "languages": [
+    {
+      "code": "en",
+      "name": "English"
+    },
+    {
+      "code": "hi",
+      "name": "Hindi"
+    },
+    {
+      "code": "bn",
+      "name": "Bengali"
+    },
+    {
+      "code": "ta",
+      "name": "Tamil"
+    },
+    {
+      "code": "te",
+      "name": "Telugu"
+    },
+    {
+      "code": "mr",
+      "name": "Marathi"
+    },
+    {
+      "code": "gu",
+      "name": "Gujarati"
+    },
+    {
+      "code": "kn",
+      "name": "Kannada"
+    },
+    {
+      "code": "ml",
+      "name": "Malayalam"
+    },
+    {
+      "code": "pa",
+      "name": "Punjabi"
+    }
+  ],
+  "defaultLanguage": "en",
+  "features": {
+    "onboardingTour": true,
+    "eligibilityPopup": true,
+    "freshnessCheck": true,
+    "documentPathfinder": true
+  },
+  "integrations": {
+    "ai": true,
+    "governmentData": false,
+    "translation": [
+      {
+        "name": "bhashini",
+        "available": false
+      },
+      {
+        "name": "gemini",
+        "available": true
+      }
+    ]
+  },
+  "billing": {
+    "provider": "sandbox",
+    "sandbox": true,
+    "currency": "INR"
+  },
+  "uploadMaxMb": 5,
+  "states": {
+    "UP": "Uttar Pradesh",
+    "PB": "Punjab"
+  },
+  "fields": {
+    "dateOfBirth": {
+      "type": "date",
+      "label": "Date of birth",
+      "question": "What is your date of birth?",
+      "correctable": false
+    },
+    "gender": {
+      "type": "enum",
+      "label": "Gender",
+      "question": "What is your gender?",
+      "values": [
+        "female",
+        "male",
+        "transgender"
+      ],
+      "correctable": false
+    },
+    "maritalStatus": {
+      "type": "enum",
+      "label": "Marital status",
+      "question": "What is your marital status?",
+      "values": [
+        "never_married",
+        "married",
+        "widowed",
+        "divorced",
+        "separated"
+      ],
+      "correctable": false
+    },
+    "state": {
+      "type": "enum",
+      "label": "State/UT of residence",
+      "question": "Which State or Union Territory do you live in?",
+      "values": [
+        "AN",
+        "AP",
+        "AR",
+        "AS",
+        "BR",
+        "CH",
+        "CG",
+        "DH",
+        "DL",
+        "GA",
+        "GJ",
+        "HR",
+        "HP",
+        "JK",
+        "JH",
+        "KA",
+        "KL",
+        "LA",
+        "LD",
+        "MP",
+        "MH",
+        "MN",
+        "ML",
+        "MZ",
+        "NL",
+        "OD",
+        "PY",
+        "PB",
+        "RJ",
+        "SK",
+        "TN",
+        "TS",
+        "TR",
+        "UP",
+        "UK",
+        "WB"
+      ],
+      "correctable": false
+    },
+    "district": {
+      "type": "string",
+      "label": "District",
+      "question": "Which district do you live in?",
+      "correctable": false
+    },
+    "areaType": {
+      "type": "enum",
+      "label": "Rural or urban area",
+      "question": "Do you live in a rural (village) or urban (town/city) area?",
+      "values": [
+        "rural",
+        "urban"
+      ],
+      "correctable": false
+    }
+  }
+}

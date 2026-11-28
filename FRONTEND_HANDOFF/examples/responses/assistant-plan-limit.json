@@ -1,0 +1,47 @@
+{
+  "schemesDiscussed": [
+    {
+      "id": "apy",
+      "status": "ELIGIBLE"
+    }
+  ],
+  "intent": null,
+  "language": "en",
+  "translationReview": "ORIGINAL",
+  "answer": "All modelled rules for Atal Pension Yojana (APY) pass, but some official conditions are not modelled — confirm them with the office.\n- Age between 18 and 40 years at joining [1]\nFinal approval is decided by the government office.",
+  "citations": [
+    {
+      "n": 1,
+      "url": "https://financialservices.gov.in/atal-pension-yojana-apy",
+      "quote": "The minimum age of joining APY is 18 years and maximum age is 40 years."
+    }
+  ],
+  "grounded": true,
+  "groundingNote": null,
+  "navigateTo": {
+    "route": "dashboard",
+    "description": "Your personalised dashboard with eligible schemes"
+  },
+  "askField": null,
+  "mode": "verified_template_plan_limit",
+  "fallbackReason": "PLAN_AI_LIMIT_REACHED",
+  "note": "You have used today's AI explanations. Verified answers stay free and unlimited; the limit resets at midnight IST.",
+  "quota": {
+    "used": 2,
+    "limit": 2,
+    "remaining": 0,
+    "resetsAt": "2026-11-28T18:30:00.000Z",
+    "charged": false,
+    "planId": "free"
+  },
+  "timings": {
+    "schemesMs": 0,
+    "evaluationMs": 0,
+    "evidenceMs": 0,
+    "templateMs": 0,
+    "totalMs": 2
+  },
+  "subject": {
+    "type": "SELF"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "planId": "plus",
+  "planName": "FairShare Plus",
+  "entitlements": {
+    "aiAssistantDaily": 100,
+    "familyMembers": 6,
+    "advancedPortfolio": true,
+    "householdPlanning": true,
+    "reportExport": true
+  },
+  "subscription": {
+    "status": "CANCELED",
+    "planId": "plus",
+    "interval": "yearly",
+    "currentPeriodEnd": "2027-11-28T18:04:55.523Z",
+    "cancelAtPeriodEnd": true,
+    "provider": "sandbox"
+  }
+}

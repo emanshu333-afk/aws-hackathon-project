@@ -1,0 +1,235 @@
+{
+  "checklist": [
+    {
+      "docType": "bank_account_details",
+      "name": "Bank account (passbook / account number and IFSC)",
+      "status": "MISSING",
+      "alternatives": [],
+      "satisfiedBy": null,
+      "neededFor": [
+        {
+          "schemeId": "pmjjby",
+          "name": "Pradhan Mantri Jeevan Jyoti Bima Yojana (PMJJBY)",
+          "eligibility": "ELIGIBLE",
+          "purpose": "Enrolment and auto-debit of premium",
+          "citation": {
+            "url": "https://financialservices.gov.in/pradhan-mantri-jeevan-jyoti-bima-yojana-pmjjby",
+            "quote": "available to people in the age group of 18 to 50 years having a bank account"
+          }
+        },
+        {
+          "schemeId": "pmmvy",
+          "name": "Pradhan Mantri Matru Vandana Yojana (PMMVY)",
+          "eligibility": "NEEDS_MORE_INFORMATION",
+          "purpose": "Payment by DBT",
+          "citation": null
+        },
+        {
+          "schemeId": "pmsby",
+          "name": "Pradhan Mantri Suraksha Bima Yojana (PMSBY)",
+          "eligibility": "ELIGIBLE",
+          "purpose": "Enrolment and auto-debit of premium",
+          "citation": {
+            "url": "https://financialservices.gov.in/pradhan-mantri-suraksha-bima-yojana-pmsby",
+            "quote": "available to people in the age group of 18 to 70 years having a bank account"
+          }
+        },
+        {
+          "schemeId": "pmuy",
+          "name": "Pradhan Mantri Ujjwala Yojana (PMUY)",
+          "eligibility": "ELIGIBLE",
+          "purpose": "Bank account number and IFSC",
+          "citation": {
+            "url": "https://www.pmuy.gov.in/about.html",
+            "quote": "Bank Account Number and IFSC"
+          }
+        }
+      ],
+      "howToGet": [
+        "Open a zero-balance basic savings account under Pradhan Mantri Jan Dhan Yojana at any bank branch or Bank Mitra outlet.",
+        "Carry your Aadhaar or another officially valid identity document."
+      ],
+      "officialLinks": [
+        "https://pmjdy.gov.in/scheme"
+      ],
+      "guidanceType": "cited"
+    },
+    {
+      "docType": "disability_certificate",
+      "name": "Disability certificate / UDID card",
+      "status": "MISSING",
+      "alternatives": [],
+      "satisfiedBy": null,
+      "neededFor": [
+        {
+          "schemeId": "igndps",
+          "name": "Indira Gandhi National Disability Pension Scheme (IGNDPS)",
+          "eligibility": "NEEDS_MORE_INFORMATION",
+          "purpose": "Proof of 80% disability",
+          "citation": {
+            "url": "https://nsap.dord.gov.in/Guidelines/nsap_guidelines_oct2014.pdf",
+            "quote": "The eligible age for the pensioner is 18 years and above and the disability level has to be 80%."
+          }
+        }
+      ],
+      "howToGet": [
+        "Apply online for a UDID card on the Swavlamban Card portal.",
+        "Attend the medical assessment at the hospital assigned to you; the certificate states the disability percentage."
+      ],
+      "officialLinks": [
+        "https://swavlambancard.gov.in/"
+      ],
+      "guidanceType": "general"
+    },
+    {
+      "docType": "bpl_certificate",
+      "name": "BPL card / certificate",
+      "status": "MISSING",
+      "alternatives": [],
+      "satisfiedBy": null,
+      "neededFor": [
+        {
+          "schemeId": "igndps",
+          "name": "Indira Gandhi National Disability Pension Scheme (IGNDPS)",
+          "eligibility": "NEEDS_MORE_INFORMATION",
+          "purpose": "Proof of BPL household",
+          "citation": {
+            "url": "https://nsap.dord.gov.in/Guidelines/nsap_guidelines_oct2014.pdf",
+            "quote": "The assistance under the sub-schemes of NSAP are applicable for persons belonging to Below Poverty Line (BPL) category."
+          }
+        }
+      ],
+      "howToGet": [
+        "Ask your Gram Panchayat / Block office (rural) or municipal office (urban) whether your household is on the BPL list and how to get a certificate."
+      ],
+      "officialLinks": [],
+      "guidanceType": "general"
+    },
+    {
+      "docType": "vending_certificate",
+      "name": "Certificate of Vending / street vendor Identity Card",
+      "status": "MISSING",
+      "alternatives": [
+        "letter_of_recommendation"
+      ],
+      "satisfiedBy": null,
+      "neededFor": [
+        {
+          "schemeId": "pm_svanidhi",
+          "name": "PM Street Vendor's AtmaNirbhar Nidhi (PM SVANidhi)",
+          "eligibility": "NEEDS_MORE_INFORMATION",
+          "purpose": "Identification as a street vendor",
+          "citation": {
+            "url": "https://pmsvanidhi.mohua.gov.in/Default/ViewFile/?id=Scheme+Guidelines.pdf&path=MiscFiles",
+            "quote": "In statutory towns, the Certificate of Vending (CoV)/Identity Card/Letter of Recommendation (LoR) to the street vendors will be issued by TVC/ ULBs."
+          }
+        }
+      ],
+      "howToGet": [
+        "Ask your Urban Local Body (municipality) or Town Vending Committee whether you are in the vendor survey and how to get your Certificate of Vending / ID card."
+      ],
+      "officialLinks": [
+        "https://pmsvanidhi.mohua.gov.in/"
+      ],
+      "guidanceType": "cited"
+    },
+    {
+      "docType": "mcp_card",
+      "name": "Mother and Child Protection (MCP) card",
+      "status": "MISSING",
+      "alternatives": [],
+      "satisfiedBy": null,
+      "neededFor": [
+        {
+          "schemeId": "pmmvy",
+          "name": "Pradhan Mantri Matru Vandana Yojana (PMMVY)",
+          "eligibility": "NEEDS_MORE_INFORMATION",
+          "purpose": "Pregnancy registration record",
+          "citation": null
+        }
+      ],
+      "howToGet": [
+        "Register your pregnancy at the nearest Anganwadi Centre or government health facility to receive the MCP card."
+      ],
+      "officialLinks": [],
+      "guidanceType": "general"
+    },
+    {
+      "docType": "ration_card",
+      "name": "Ration card",
+      "status": "MISSING",
+      "alternatives": [
+        "family_composition_certificate",
+        "migrant_self_declaration"
+      ],
+      "satisfiedBy": null,
+      "neededFor": [
+        {
+          "schemeId": "pmuy",
+          "name": "Pradhan Mantri Ujjwala Yojana (PMUY)",
+          "eligibility": "ELIGIBLE",
+          "purpose": "Proof of family composition",
+          "citation": {
+            "url": "https://www.pmuy.gov.in/about.html",
+            "quote": "Ration Card issued by the State from which application is being made/ other State Govt. document certifying family composition/ Self-Declaration as per Annexure I (for migrant applicants)"
+          }
+        }
+      ],
+      "howToGet": [
+        "Apply to your State's Food & Civil Supplies department (online State portal, ration office or Common Service Centre).",
+        "Carry Aadhaar of family members, address proof and a family photograph as asked by your State."
+      ],
+      "officialLinks": [
+        "https://nfsa.gov.in/"
+      ],
+      "guidanceType": "general"
+    },
+    {
+      "docType": "aadhaar",
+      "name": "Aadhaar card",
+      "status": "AVAILABLE",
+      "alternatives": [],
+      "satisfiedBy": "aadhaar",
+      "neededFor": [
+        {
+          "schemeId": "pm_vishwakarma",
+          "name": "PM Vishwakarma",
+          "eligibility": "NEEDS_MORE_INFORMATION",
+          "purpose": "Aadhaar-based biometric registration",
+          "citation": {
+            "url": "https://pmvishwakarma.gov.in/cdn/MiscFiles/eng_v30.0_PM_Vishwakarma_Guidelines_final.pdf",
+            "quote": "through Aadhaar based biometric authenticated PM Vishwakarma portal"
+          }
+        },
+        {
+          "schemeId": "pmmvy",
+          "name": "Pradhan Mantri Matru Vandana Yojana (PMMVY)",
+          "eligibility": "NEEDS_MORE_INFORMATION",
+          "purpose": "Identity (Aadhaar FaceRD registration is used by the portal)",
+          "citation": null
+        },
+        {
+          "schemeId": "pmuy",
+          "name": "Pradhan Mantri Ujjwala Yojana (PMUY)",
+          "eligibility": "ELIGIBLE",
+          "purpose": "Aadhaar of applicant and adult family members",
+          "citation": {
+            "url": "https://www.pmuy.gov.in/about.html",
+            "quote": "Aadhaar of beneficiary and adult family members appearing in document at Sl. 2"
+          }
+        }
+      ],
+      "howToGet": [
+        "Visit an Aadhaar enrolment centre (many banks and post offices host one) with proof of identity and address.",
+        "Enrolment is free; keep the enrolment slip to track status.",
+        "Download e-Aadhaar from the myAadhaar portal once generated."
+      ],
+      "officialLinks": [
+        "https://uidai.gov.in/",
+        "https://myaadhaar.uidai.gov.in/"
+      ],
+      "guidanceType": "general"
+    }
+  ],
+  "missingCount": 6
+}

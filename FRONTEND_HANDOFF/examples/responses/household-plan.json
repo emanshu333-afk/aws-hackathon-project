@@ -1,0 +1,400 @@
+{
+  "people": [
+    {
+      "subject": {
+        "type": "SELF"
+      },
+      "recommended": [
+        "pmjjby",
+        "pmsby",
+        "apy"
+      ],
+      "excluded": [
+        {
+          "schemeId": "pmuy",
+          "reason": "CONFLICTS_WITH_EXISTING_ENROLMENT",
+          "details": [
+            {
+              "causedBy": "pmuy",
+              "restriction": {
+                "ruleId": "pmuy-no-lpg",
+                "label": "No other LPG connection in the same household",
+                "citation": {
+                  "url": "https://www.pmuy.gov.in/about.html",
+                  "quote": "There should not be any other LPG connections in the same household."
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "conflicts": {
+        "enrolmentConflicts": [
+          {
+            "schemeId": "pmuy",
+            "schemeName": "Pradhan Mantri Ujjwala Yojana (PMUY)",
+            "status": "CONFIRMED_CONFLICT",
+            "causedBy": {
+              "schemeId": "pmuy",
+              "holder": "HOUSEHOLD_MEMBER",
+              "memberRef": "ec4f5707-009d-46dc-a3bb-6249d6ab007c"
+            },
+            "restriction": {
+              "ruleId": "pmuy-no-lpg",
+              "label": "No other LPG connection in the same household",
+              "citation": {
+                "url": "https://www.pmuy.gov.in/about.html",
+                "quote": "There should not be any other LPG connections in the same household."
+              }
+            },
+            "explanation": "An Ujjwala (PMUY) enrolment is an LPG connection for the household. Pradhan Mantri Ujjwala Yojana (PMUY) requires: \"No other LPG connection in the same household\".",
+            "certainty": "CERTAIN",
+            "needsClarification": false,
+            "clarification": null,
+            "withdrawalAdvice": "Do not leave or cancel an existing scheme because of this result. Ask the implementing office first; withdrawing may not restore eligibility and can lose benefits you already have."
+          }
+        ],
+        "contradictions": [
+          {
+            "field": "householdHasLpgConnection",
+            "profileValue": false,
+            "impliedValue": true,
+            "causedBy": "pmuy",
+            "holder": "HOUSEHOLD_MEMBER",
+            "message": "Your profile says \"householdHasLpgConnection\" is false, but An Ujjwala (PMUY) enrolment is an LPG connection for the household. Please check and correct whichever is wrong."
+          }
+        ],
+        "summary": {
+          "confirmedConflicts": 1,
+          "potentialConflicts": 0,
+          "conditionalPairs": 2,
+          "documentedCompatiblePairs": 0,
+          "unknownPairs": 43
+        }
+      },
+      "totals": {
+        "userReported": {
+          "recurringCashPerYear": {
+            "minInr": 0,
+            "maxInr": 0,
+            "certain": true
+          },
+          "oneTimeCash": {
+            "minInr": 0,
+            "maxInr": 0,
+            "certain": true
+          },
+          "includedSchemes": [],
+          "overlapGroups": [],
+          "notAddedToTotals": []
+        },
+        "pendingApplications": {
+          "recurringCashPerYear": {
+            "minInr": 0,
+            "maxInr": 0,
+            "certain": true
+          },
+          "oneTimeCash": {
+            "minInr": 0,
+            "maxInr": 0,
+            "certain": true
+          },
+          "includedSchemes": [],
+          "overlapGroups": [],
+          "notAddedToTotals": []
+        },
+        "potentialConfirmed": {
+          "recurringCashPerYear": {
+            "minInr": 0,
+            "maxInr": 0,
+            "certain": true
+          },
+          "oneTimeCash": {
+            "minInr": 0,
+            "maxInr": 0,
+            "certain": true
+          },
+          "includedSchemes": [],
+          "overlapGroups": [],
+          "notAddedToTotals": [
+            {
+              "schemeId": "pmjjby",
+              "kind": "INSURANCE_COVER",
+              "reason": "Insurance cover is paid only if the insured event happens. It is not money you receive and is never added to totals."
+            },
+            {
+              "schemeId": "pmsby",
+              "kind": "INSURANCE_COVER",
+              "reason": "Insurance cover is paid only if the insured event happens. It is not money you receive and is never added to totals."
+            }
+          ]
+        },
+        "potentialToConfirm": {
+          "recurringCashPerYear": {
+            "minInr": 0,
+            "maxInr": 0,
+            "certain": true
+          },
+          "oneTimeCash": {
+            "minInr": 0,
+            "maxInr": 0,
+            "certain": true
+          },
+          "includedSchemes": [],
+          "overlapGroups": [],
+          "notAddedToTotals": [
+            {
+              "schemeId": "apy",
+              "kind": "FUTURE_PENSION",
+              "reason": "Pension payable from a future age and dependent on your contributions. Not added to current totals."
+            }
+          ]
+        },
+        "crossGroupOverlaps": [],
+        "note": "Groups are never added together. Amounts are official rates for planning only — not a promise of payment. Receipt of money cannot be verified by FairShare."
+      },
+      "nextActions": [
+        {
+          "schemeId": "pmjjby",
+          "type": "GET_DOCUMENT",
+          "docType": "bank_account_details",
+          "text": "Get your Bank account (passbook / account number and IFSC)"
+        },
+        {
+          "schemeId": "pmjjby",
+          "type": "CHECK_WINDOW",
+          "text": "FairShare has no verified statement that applications are open. Check with the office or official website before applying.",
+          "url": "https://jansuraksha.gov.in/"
+        },
+        {
+          "schemeId": "pmsby",
+          "type": "GET_DOCUMENT",
+          "docType": "bank_account_details",
+          "text": "Get your Bank account (passbook / account number and IFSC)"
+        },
+        {
+          "schemeId": "pmsby",
+          "type": "CHECK_WINDOW",
+          "text": "FairShare has no verified statement that applications are open. Check with the office or official website before applying.",
+          "url": "https://jansuraksha.gov.in/"
+        },
+        {
+          "schemeId": "pmuy",
+          "type": "CLARIFY",
+          "text": "An existing enrolment appears to block this scheme. See the conflict explanation before applying."
+        },
+        {
+          "schemeId": "apy",
+          "type": "CONFIRM_CONDITIONS",
+          "text": "Some official conditions are not modelled. Confirm them with the office before applying.",
+          "knownGaps": [
+            "Only the age limits are stated on the cited DFS page; any other exclusion (for example for income-tax payers) could not be confirmed from an allowlisted source."
+          ]
+        },
+        {
+          "schemeId": "apy",
+          "type": "CHECK_WINDOW",
+          "text": "FairShare has no verified statement that applications are open. Check with the office or official website before applying.",
+          "url": "https://financialservices.gov.in/atal-pension-yojana-apy"
+        },
+        {
+          "schemeId": "igndps",
+          "type": "ANSWER",
+          "field": "disabilityPercent",
+          "text": "What disability percentage is written on your disability certificate?"
+        },
+        {
+          "schemeId": "igndps",
+          "type": "ANSWER",
+          "field": "hasDwarfism",
+          "text": "Do you have dwarfism?"
+        },
+        {
+          "schemeId": "igndps",
+          "type": "GET_DOCUMENT",
+          "docType": "disability_certificate",
+          "text": "Get your Disability certificate / UDID card"
+        }
+      ]
+    },
+    {
+      "subject": {
+        "type": "MEMBER",
+        "memberId": "ec4f5707-009d-46dc-a3bb-6249d6ab007c",
+        "relationship": "SIBLING",
+        "isMinor": false,
+        "displayName": "Sister",
+        "inheritedFields": [
+          "state",
+          "areaType",
+          "isBpl",
+          "householdHasLpgConnection"
+        ]
+      },
+      "recommended": [
+        "apy"
+      ],
+      "excluded": [],
+      "conflicts": {
+        "enrolmentConflicts": [],
+        "contradictions": [
+          {
+            "field": "householdHasLpgConnection",
+            "profileValue": false,
+            "impliedValue": true,
+            "causedBy": "pmuy",
+            "holder": "SELF",
+            "message": "Your profile says \"householdHasLpgConnection\" is false, but An Ujjwala (PMUY) enrolment is an LPG connection for the household. Please check and correct whichever is wrong."
+          }
+        ],
+        "summary": {
+          "confirmedConflicts": 0,
+          "potentialConflicts": 0,
+          "conditionalPairs": 2,
+          "documentedCompatiblePairs": 4,
+          "unknownPairs": 49
+        }
+      },
+      "totals": {
+        "userReported": {
+          "recurringCashPerYear": {
+            "minInr": 0,
+            "maxInr": 0,
+            "certain": true
+          },
+          "oneTimeCash": {
+            "minInr": 0,
+            "maxInr": 0,
+            "certain": true
+          },
+          "includedSchemes": [],
+          "overlapGroups": [],
+          "notAddedToTotals": [
+            {
+              "schemeId": "pmuy",
+              "kind": "IN_KIND",
+              "reason": "Goods, services or vouchers rather than cash. Not added to cash totals."
+            }
+          ]
+        },
+        "pendingApplications": {
+          "recurringCashPerYear": {
+            "minInr": 0,
+            "maxInr": 0,
+            "certain": true
+          },
+          "oneTimeCash": {
+            "minInr": 0,
+            "maxInr": 0,
+            "certain": true
+          },
+          "includedSchemes": [],
+          "overlapGroups": [],
+          "notAddedToTotals": []
+        },
+        "potentialConfirmed": {
+          "recurringCashPerYear": {
+            "minInr": 0,
+            "maxInr": 0,
+            "certain": true
+          },
+          "oneTimeCash": {
+            "minInr": 0,
+            "maxInr": 0,
+            "certain": true
+          },
+          "includedSchemes": [],
+          "overlapGroups": [],
+          "notAddedToTotals": []
+        },
+        "potentialToConfirm": {
+          "recurringCashPerYear": {
+            "minInr": 0,
+            "maxInr": 0,
+            "certain": true
+          },
+          "oneTimeCash": {
+            "minInr": 0,
+            "maxInr": 0,
+            "certain": true
+          },
+          "includedSchemes": [],
+          "overlapGroups": [],
+          "notAddedToTotals": [
+            {
+              "schemeId": "apy",
+              "kind": "FUTURE_PENSION",
+              "reason": "Pension payable from a future age and dependent on your contributions. Not added to current totals."
+            }
+          ]
+        },
+        "crossGroupOverlaps": [],
+        "note": "Groups are never added together. Amounts are official rates for planning only — not a promise of payment. Receipt of money cannot be verified by FairShare."
+      },
+      "nextActions": [
+        {
+          "schemeId": "pmuy",
+          "type": "KEEP_RECORDS",
+          "text": "Keep your enrolment documents safe. Renewal or life-certificate rules are not stated in the official sources FairShare holds — confirm them with the office."
+        },
+        {
+          "schemeId": "apy",
+          "type": "CONFIRM_CONDITIONS",
+          "text": "Some official conditions are not modelled. Confirm them with the office before applying.",
+          "knownGaps": [
+            "Only the age limits are stated on the cited DFS page; any other exclusion (for example for income-tax payers) could not be confirmed from an allowlisted source."
+          ]
+        },
+        {
+          "schemeId": "apy",
+          "type": "CHECK_WINDOW",
+          "text": "FairShare has no verified statement that applications are open. Check with the office or official website before applying.",
+          "url": "https://financialservices.gov.in/atal-pension-yojana-apy"
+        },
+        {
+          "schemeId": "igndps",
+          "type": "ANSWER",
+          "field": "disabilityPercent",
+          "text": "What disability percentage is written on your disability certificate?"
+        },
+        {
+          "schemeId": "igndps",
+          "type": "ANSWER",
+          "field": "hasDwarfism",
+          "text": "Do you have dwarfism?"
+        },
+        {
+          "schemeId": "igndps",
+          "type": "GET_DOCUMENT",
+          "docType": "disability_certificate",
+          "text": "Get your Disability certificate / UDID card"
+        },
+        {
+          "schemeId": "igndps",
+          "type": "GET_DOCUMENT",
+          "docType": "bpl_certificate",
+          "text": "Get your BPL card / certificate"
+        },
+        {
+          "schemeId": "igndps",
+          "type": "CHECK_WINDOW",
+          "text": "FairShare has no verified statement that applications are open. Check with the office or official website before applying.",
+          "url": "https://nsap.dord.gov.in/"
+        },
+        {
+          "schemeId": "pm_svanidhi",
+          "type": "ANSWER",
+          "field": "occupation",
+          "text": "What kind of work do you do?"
+        },
+        {
+          "schemeId": "pm_svanidhi",
+          "type": "GET_DOCUMENT",
+          "docType": "vending_certificate",
+          "text": "Get your Certificate of Vending / street vendor Identity Card (or Letter of Recommendation (LoR) for street vendors)"
+        }
+      ]
+    }
+  ],
+  "note": "Each person's amounts are shown separately and are never added into one household figure, because combinability across members is not stated in the official sources."
+}

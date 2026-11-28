@@ -1,0 +1,143 @@
+{
+  "questions": [
+    {
+      "field": "disabilityPercent",
+      "question": "What disability percentage is written on your disability certificate?",
+      "schemes": [
+        "igndps"
+      ],
+      "type": "number"
+    },
+    {
+      "field": "hasDwarfism",
+      "question": "Do you have dwarfism?",
+      "schemes": [
+        "igndps"
+      ],
+      "type": "boolean"
+    },
+    {
+      "field": "occupation",
+      "question": "What kind of work do you do?",
+      "schemes": [
+        "pm_svanidhi"
+      ],
+      "type": "enum",
+      "values": [
+        "farmer",
+        "agricultural_labourer",
+        "street_vendor",
+        "artisan_craftsperson",
+        "construction_worker",
+        "domestic_worker",
+        "small_business",
+        "other",
+        "none"
+      ]
+    },
+    {
+      "field": "engagedInTraditionalTrade",
+      "question": "Do you work in a traditional trade with your hands and tools, such as carpentry, pottery, smithy, tailoring or masonry?",
+      "schemes": [
+        "pm_vishwakarma"
+      ],
+      "type": "boolean"
+    },
+    {
+      "field": "hadPmegpLoanLast5Years",
+      "question": "In the last 5 years, did you take a loan under PMEGP (Prime Minister's Employment Generation Programme)?",
+      "schemes": [
+        "pm_vishwakarma"
+      ],
+      "type": "boolean"
+    },
+    {
+      "field": "hadMudraOrSvanidhiLoanLast5Years",
+      "question": "In the last 5 years, did you take a MUDRA or PM SVANidhi loan?",
+      "schemes": [
+        "pm_vishwakarma"
+      ],
+      "type": "boolean"
+    },
+    {
+      "field": "mudraOrSvanidhiLoanFullyRepaid",
+      "question": "Have you fully repaid that MUDRA or PM SVANidhi loan?",
+      "schemes": [
+        "pm_vishwakarma"
+      ],
+      "type": "boolean"
+    },
+    {
+      "field": "familyMemberRegisteredVishwakarma",
+      "question": "Is anyone else in your family already registered under PM Vishwakarma?",
+      "schemes": [
+        "pm_vishwakarma"
+      ],
+      "type": "boolean"
+    },
+    {
+      "field": "isGovtEmployeeFamily",
+      "question": "Are you or anyone in your family (spouse, unmarried children) in government service?",
+      "schemes": [
+        "pm_vishwakarma"
+      ],
+      "type": "boolean"
+    },
+    {
+      "field": "isPregnantOrLactating",
+      "question": "Are you currently pregnant or breastfeeding?",
+      "schemes": [
+        "pmmvy"
+      ],
+      "type": "boolean"
+    },
+    {
+      "field": "isRegularGovtOrPsuEmployee",
+      "question": "Are you in regular employment with the Central or State Government or a Public Sector Undertaking?",
+      "schemes": [
+        "pmmvy"
+      ],
+      "type": "boolean"
+    },
+    {
+      "field": "receivesSimilarMaternityBenefit",
+      "question": "Do you already receive maternity benefits (such as paid maternity leave) under any law or employer scheme?",
+      "schemes": [
+        "pmmvy"
+      ],
+      "type": "boolean"
+    },
+    {
+      "field": "childOrder",
+      "question": "Is this (or your newborn) your first child, second child, or later?",
+      "schemes": [
+        "pmmvy"
+      ],
+      "type": "number"
+    },
+    {
+      "field": "childIsGirl",
+      "question": "Is the second child a girl?",
+      "schemes": [
+        "pmmvy"
+      ],
+      "type": "boolean"
+    },
+    {
+      "field": "plansMicroEnterprise",
+      "question": "Do you run or plan to start a small non-farm business (shop, service, dairy, poultry, etc.)?",
+      "schemes": [
+        "pmmy"
+      ],
+      "type": "boolean"
+    },
+    {
+      "field": "plansGreenfieldEnterprise",
+      "question": "Are you planning to start a new business (manufacturing, services, trading or agri-allied)?",
+      "schemes": [
+        "stand_up_india"
+      ],
+      "type": "boolean"
+    }
+  ]
+}

@@ -1,0 +1,889 @@
+{
+  "entries": [
+    {
+      "schemeId": "pmjjby",
+      "name": "Pradhan Mantri Jeevan Jyoti Bima Yojana (PMJJBY)",
+      "categories": [
+        "insurance"
+      ],
+      "participation": "NOT_TRACKED",
+      "eligibility": "ELIGIBLE_CONFIRMED",
+      "benefitStatus": "POTENTIAL",
+      "benefit": {
+        "kind": "INSURANCE_COVER",
+        "monetary": false,
+        "summable": false,
+        "note": "Insurance cover is paid only if the insured event happens. It is not money you receive and is never added to totals.",
+        "text": "₹2 lakh life cover for death due to any reason.",
+        "citation": {
+          "url": "https://financialservices.gov.in/pradhan-mantri-jeevan-jyoti-bima-yojana-pmjjby",
+          "quote": "It offers coverage of Rs. Two lacs for death due to any reason"
+        },
+        "annualCostInr": 436,
+        "costCitation": {
+          "url": "https://financialservices.gov.in/pradhan-mantri-jeevan-jyoti-bima-yojana-pmjjby",
+          "quote": "Annual premium is Rs.436 per year"
+        },
+        "costNote": "This is what you pay (premium), not a benefit."
+      },
+      "blockedBy": [],
+      "missingRequirements": {
+        "questions": [],
+        "documents": [
+          {
+            "docType": "bank_account_details",
+            "alternatives": []
+          }
+        ]
+      },
+      "application": {
+        "windowOpen": null,
+        "deadline": null,
+        "windowStatus": "UNKNOWN"
+      },
+      "evidence": {
+        "sourceUrl": "https://financialservices.gov.in/pradhan-mantri-jeevan-jyoti-bima-yojana-pmjjby",
+        "lastVerifiedAt": "2026-11-28T00:00:00.000Z",
+        "ruleVersion": 3
+      },
+      "nextActions": [
+        {
+          "type": "GET_DOCUMENT",
+          "docType": "bank_account_details",
+          "text": "Get your Bank account (passbook / account number and IFSC)"
+        },
+        {
+          "type": "CHECK_WINDOW",
+          "text": "FairShare has no verified statement that applications are open. Check with the office or official website before applying.",
+          "url": "https://jansuraksha.gov.in/"
+        }
+      ]
+    },
+    {
+      "schemeId": "pmsby",
+      "name": "Pradhan Mantri Suraksha Bima Yojana (PMSBY)",
+      "categories": [
+        "insurance"
+      ],
+      "participation": "NOT_TRACKED",
+      "eligibility": "ELIGIBLE_CONFIRMED",
+      "benefitStatus": "POTENTIAL",
+      "benefit": {
+        "kind": "INSURANCE_COVER",
+        "monetary": false,
+        "summable": false,
+        "note": "Insurance cover is paid only if the insured event happens. It is not money you receive and is never added to totals.",
+        "text": "₹2 lakh on accidental death or permanent total disability; ₹1 lakh on partial disability.",
+        "citation": {
+          "url": "https://financialservices.gov.in/pradhan-mantri-suraksha-bima-yojana-pmsby",
+          "quote": "Benefit of Rs. 2 Lakh payable on death or permanent total disability and Rs. 1 Lakh on partial disability."
+        },
+        "annualCostInr": 20,
+        "costCitation": {
+          "url": "https://financialservices.gov.in/pradhan-mantri-suraksha-bima-yojana-pmsby",
+          "quote": "Annual premium is Rs 20 per year"
+        },
+        "costNote": "This is what you pay (premium), not a benefit."
+      },
+      "blockedBy": [],
+      "missingRequirements": {
+        "questions": [],
+        "documents": [
+          {
+            "docType": "bank_account_details",
+            "alternatives": []
+          }
+        ]
+      },
+      "application": {
+        "windowOpen": null,
+        "deadline": null,
+        "windowStatus": "UNKNOWN"
+      },
+      "evidence": {
+        "sourceUrl": "https://financialservices.gov.in/pradhan-mantri-suraksha-bima-yojana-pmsby",
+        "lastVerifiedAt": "2026-11-28T18:02:24.542Z",
+        "ruleVersion": 3
+      },
+      "nextActions": [
+        {
+          "type": "GET_DOCUMENT",
+          "docType": "bank_account_details",
+          "text": "Get your Bank account (passbook / account number and IFSC)"
+        },
+        {
+          "type": "CHECK_WINDOW",
+          "text": "FairShare has no verified statement that applications are open. Check with the office or official website before applying.",
+          "url": "https://jansuraksha.gov.in/"
+        }
+      ]
+    },
+    {
+      "schemeId": "pmuy",
+      "name": "Pradhan Mantri Ujjwala Yojana (PMUY)",
+      "categories": [
+        "women",
+        "household"
+      ],
+      "participation": "NOT_TRACKED",
+      "eligibility": "ELIGIBLE_CONFIRMED",
+      "benefitStatus": "BLOCKED_BY_EXISTING_ENROLMENT",
+      "benefit": {
+        "kind": "IN_KIND",
+        "monetary": false,
+        "summable": false,
+        "note": "Goods, services or vouchers rather than cash. Not added to cash totals.",
+        "text": "Security-deposit-free LPG connection with no installation charges.",
+        "citation": {
+          "url": "https://www.pmuy.gov.in/faq.html",
+          "quote": "A PMUY beneficiary receives Security deposit free LPG Connection with no installation charges"
+        }
+      },
+      "blockedBy": [
+        {
+          "status": "CONFIRMED_CONFLICT",
+          "causedBy": {
+            "schemeId": "pmuy",
+            "holder": "HOUSEHOLD_MEMBER",
+            "memberRef": "ec4f5707-009d-46dc-a3bb-6249d6ab007c"
+          },
+          "restriction": {
+            "ruleId": "pmuy-no-lpg",
+            "label": "No other LPG connection in the same household",
+            "citation": {
+              "url": "https://www.pmuy.gov.in/about.html",
+              "quote": "There should not be any other LPG connections in the same household."
+            }
+          },
+          "explanation": "An Ujjwala (PMUY) enrolment is an LPG connection for the household. Pradhan Mantri Ujjwala Yojana (PMUY) requires: \"No other LPG connection in the same household\"."
+        }
+      ],
+      "missingRequirements": {
+        "questions": [],
+        "documents": [
+          {
+            "docType": "bank_account_details",
+            "alternatives": []
+          }
+        ]
+      },
+      "application": {
+        "windowOpen": null,
+        "deadline": null,
+        "windowStatus": "UNKNOWN"
+      },
+      "evidence": {
+        "sourceUrl": "https://www.pmuy.gov.in/about.html",
+        "lastVerifiedAt": "2026-11-28T00:00:00.000Z",
+        "ruleVersion": 3
+      },
+      "nextActions": [
+        {
+          "type": "CLARIFY",
+          "text": "An existing enrolment appears to block this scheme. See the conflict explanation before applying."
+        }
+      ]
+    },
+    {
+      "schemeId": "apy",
+      "name": "Atal Pension Yojana (APY)",
+      "categories": [
+        "pension"
+      ],
+      "participation": "NOT_TRACKED",
+      "eligibility": "ELIGIBLE_TO_CONFIRM",
+      "benefitStatus": "POTENTIAL_TO_CONFIRM",
+      "benefit": {
+        "kind": "FUTURE_PENSION",
+        "monetary": false,
+        "summable": false,
+        "note": "Pension payable from a future age and dependent on your contributions. Not added to current totals.",
+        "text": "Fixed minimum pension of ₹1,000 to ₹5,000 per month from age 60, depending on contributions.",
+        "citation": {
+          "url": "https://financialservices.gov.in/atal-pension-yojana-apy",
+          "quote": "the subscribers would receive the fixed minimum pension of Rs. 1000 per month, Rs. 2000 per month, Rs. 3000 per month, Rs. 4000 per month and Rs. 5000 per month at the age of 60 years depending on their contributions"
+        }
+      },
+      "blockedBy": [],
+      "missingRequirements": {
+        "questions": [],
+        "documents": []
+      },
+      "application": {
+        "windowOpen": null,
+        "deadline": null,
+        "windowStatus": "UNKNOWN"
+      },
+      "evidence": {
+        "sourceUrl": "https://financialservices.gov.in/atal-pension-yojana-apy",
+        "lastVerifiedAt": "2026-11-28T00:00:00.000Z",
+        "ruleVersion": 3
+      },
+      "nextActions": [
+        {
+          "type": "CONFIRM_CONDITIONS",
+          "text": "Some official conditions are not modelled. Confirm them with the office before applying.",
+          "knownGaps": [
+            "Only the age limits are stated on the cited DFS page; any other exclusion (for example for income-tax payers) could not be confirmed from an allowlisted source."
+          ]
+        },
+        {
+          "type": "CHECK_WINDOW",
+          "text": "FairShare has no verified statement that applications are open. Check with the office or official website before applying.",
+          "url": "https://financialservices.gov.in/atal-pension-yojana-apy"
+        }
+      ]
+    },
+    {
+      "schemeId": "igndps",
+      "name": "Indira Gandhi National Disability Pension Scheme (IGNDPS)",
+      "categories": [
+        "pension",
+        "disability"
+      ],
+      "participation": "NOT_TRACKED",
+      "eligibility": "NEEDS_INFO",
+      "benefitStatus": "NOT_YET_DETERMINED",
+      "benefit": {
+        "kind": "RECURRING_CASH",
+        "monetary": true,
+        "summable": true,
+        "note": "Regular cash assistance. Annual figure = monthly amount × 12, for comparison only.",
+        "text": "₹300/month; ₹500/month after reaching 80 years (central assistance; States may add more).",
+        "citation": {
+          "url": "https://nsap.dord.gov.in/Guidelines/nsap_guidelines_oct2014.pdf",
+          "quote": "The amount is Rs.300 per month and after attaining the age of 80 years, the beneficiary will get Rs.500/- per month."
+        },
+        "cadence": "MONTHLY",
+        "monthlyInr": 300,
+        "annualInr": 3600,
+        "basis": "OFFICIAL_RATE_FOR_AGE",
+        "scope": "CENTRAL_ASSISTANCE_STATES_MAY_ADD",
+        "scopeNote": "Central assistance only; your State may add more. FairShare does not model State top-ups."
+      },
+      "blockedBy": [],
+      "missingRequirements": {
+        "questions": [
+          {
+            "field": "disabilityPercent",
+            "question": "What disability percentage is written on your disability certificate?",
+            "neededFor": "Disability level of 80% or more"
+          },
+          {
+            "field": "hasDwarfism",
+            "question": "Do you have dwarfism?",
+            "neededFor": "Person with dwarfism"
+          }
+        ],
+        "documents": [
+          {
+            "docType": "disability_certificate",
+            "alternatives": []
+          },
+          {
+            "docType": "bpl_certificate",
+            "alternatives": []
+          }
+        ]
+      },
+      "application": {
+        "windowOpen": null,
+        "deadline": null,
+        "windowStatus": "UNKNOWN"
+      },
+      "evidence": {
+        "sourceUrl": "https://nsap.dord.gov.in/Guidelines/nsap_guidelines_oct2014.pdf",
+        "lastVerifiedAt": "2026-11-28T00:00:00.000Z",
+        "ruleVersion": 3
+      },
+      "nextActions": [
+        {
+          "type": "ANSWER",
+          "field": "disabilityPercent",
+          "text": "What disability percentage is written on your disability certificate?"
+        },
+        {
+          "type": "ANSWER",
+          "field": "hasDwarfism",
+          "text": "Do you have dwarfism?"
+        },
+        {
+          "type": "GET_DOCUMENT",
+          "docType": "disability_certificate",
+          "text": "Get your Disability certificate / UDID card"
+        },
+        {
+          "type": "GET_DOCUMENT",
+          "docType": "bpl_certificate",
+          "text": "Get your BPL card / certificate"
+        },
+        {
+          "type": "CHECK_WINDOW",
+          "text": "FairShare has no verified statement that applications are open. Check with the office or official website before applying.",
+          "url": "https://nsap.dord.gov.in/"
+        }
+      ]
+    },
+    {
+      "schemeId": "pm_svanidhi",
+      "name": "PM Street Vendor's AtmaNirbhar Nidhi (PM SVANidhi)",
+      "categories": [
+        "credit",
+        "employment"
+      ],
+      "participation": "NOT_TRACKED",
+      "eligibility": "NEEDS_INFO",
+      "benefitStatus": "NOT_YET_DETERMINED",
+      "benefit": {
+        "kind": "LOAN",
+        "monetary": false,
+        "summable": false,
+        "note": "A loan must be repaid. Loan limits are never added to benefit totals.",
+        "text": "Working capital loans in three tranches: up to ₹15,000, then ₹25,000, then ₹50,000 on timely repayment.",
+        "citation": {
+          "url": "https://pmsvanidhi.mohua.gov.in/Default/ViewFile/?id=Scheme+Guidelines.pdf&path=MiscFiles",
+          "quote": "1st tranche loan of up to ₹15,000 to be repaid in 12 months, 2. 2nd tranche loan of up to ₹25,000 to be repaid in 18 months and 3. 3rd tranche loan of up to ₹50,000 to be repaid in 36 months"
+        }
+      },
+      "blockedBy": [],
+      "missingRequirements": {
+        "questions": [
+          {
+            "field": "occupation",
+            "question": "What kind of work do you do?",
+            "neededFor": "Street vendor vending in a city-region (statutory town, census town or peri-urban area)"
+          }
+        ],
+        "documents": [
+          {
+            "docType": "vending_certificate",
+            "alternatives": [
+              "letter_of_recommendation"
+            ]
+          }
+        ]
+      },
+      "application": {
+        "windowOpen": null,
+        "deadline": null,
+        "windowStatus": "UNKNOWN"
+      },
+      "evidence": {
+        "sourceUrl": "https://pmsvanidhi.mohua.gov.in/Default/ViewFile/?id=Scheme+Guidelines.pdf&path=MiscFiles",
+        "lastVerifiedAt": "2026-11-28T00:00:00.000Z",
+        "ruleVersion": 3
+      },
+      "nextActions": [
+        {
+          "type": "ANSWER",
+          "field": "occupation",
+          "text": "What kind of work do you do?"
+        },
+        {
+          "type": "GET_DOCUMENT",
+          "docType": "vending_certificate",
+          "text": "Get your Certificate of Vending / street vendor Identity Card (or Letter of Recommendation (LoR) for street vendors)"
+        },
+        {
+          "type": "CHECK_WINDOW",
+          "text": "FairShare has no verified statement that applications are open. Check with the office or official website before applying.",
+          "url": "https://pmsvanidhi.mohua.gov.in/"
+        }
+      ]
+    },
+    {
+      "schemeId": "pm_vishwakarma",
+      "name": "PM Vishwakarma",
+      "categories": [
+        "employment",
+        "skills",
+        "entrepreneurship"
+      ],
+      "participation": "NOT_TRACKED",
+      "eligibility": "NEEDS_INFO",
+      "benefitStatus": "NOT_YET_DETERMINED",
+      "benefit": {
+        "kind": "IN_KIND",
+        "monetary": false,
+        "summable": false,
+        "note": "Goods, services or vouchers rather than cash. Not added to cash totals.",
+        "text": "Toolkit incentive of up to ₹15,000 (e-voucher).",
+        "citation": {
+          "url": "https://pmvishwakarma.gov.in/cdn/MiscFiles/eng_v30.0_PM_Vishwakarma_Guidelines_final.pdf",
+          "quote": "A toolkit incentive of upto Rs. 15,000 will be provided to the beneficiary after Skill Assessment at the start of Basic Training."
+        },
+        "upToInr": 15000
+      },
+      "blockedBy": [],
+      "missingRequirements": {
+        "questions": [
+          {
+            "field": "engagedInTraditionalTrade",
+            "question": "Do you work in a traditional trade with your hands and tools, such as carpentry, pottery, smithy, tailoring or masonry?",
+            "neededFor": "Engaged in that trade on the date of registration"
+          },
+          {
+            "field": "hadPmegpLoanLast5Years",
+            "question": "In the last 5 years, did you take a loan under PMEGP (Prime Minister's Employment Generation Programme)?",
+            "neededFor": "No PMEGP loan in the past 5 years"
+          },
+          {
+            "field": "hadMudraOrSvanidhiLoanLast5Years",
+            "question": "In the last 5 years, did you take a MUDRA or PM SVANidhi loan?",
+            "neededFor": "No MUDRA / PM SVANidhi loan in the past 5 years"
+          },
+          {
+            "field": "mudraOrSvanidhiLoanFullyRepaid",
+            "question": "Have you fully repaid that MUDRA or PM SVANidhi loan?",
+            "neededFor": "Any MUDRA / PM SVANidhi loan has been fully repaid"
+          },
+          {
+            "field": "familyMemberRegisteredVishwakarma",
+            "question": "Is anyone else in your family already registered under PM Vishwakarma?",
+            "neededFor": "No other family member already registered (one member per family)"
+          },
+          {
+            "field": "isGovtEmployeeFamily",
+            "question": "Are you or anyone in your family (spouse, unmarried children) in government service?",
+            "neededFor": "Neither you nor your family members are in government service"
+          }
+        ],
+        "documents": []
+      },
+      "application": {
+        "windowOpen": null,
+        "deadline": null,
+        "windowStatus": "UNKNOWN"
+      },
+      "evidence": {
+        "sourceUrl": "https://pmvishwakarma.gov.in/cdn/MiscFiles/eng_v30.0_PM_Vishwakarma_Guidelines_final.pdf",
+        "lastVerifiedAt": "2026-11-28T00:00:00.000Z",
+        "ruleVersion": 3
+      },
+      "nextActions": [
+        {
+          "type": "ANSWER",
+          "field": "engagedInTraditionalTrade",
+          "text": "Do you work in a traditional trade with your hands and tools, such as carpentry, pottery, smithy, tailoring or masonry?"
+        },
+        {
+          "type": "ANSWER",
+          "field": "hadPmegpLoanLast5Years",
+          "text": "In the last 5 years, did you take a loan under PMEGP (Prime Minister's Employment Generation Programme)?"
+        },
+        {
+          "type": "ANSWER",
+          "field": "hadMudraOrSvanidhiLoanLast5Years",
+          "text": "In the last 5 years, did you take a MUDRA or PM SVANidhi loan?"
+        },
+        {
+          "type": "ANSWER",
+          "field": "mudraOrSvanidhiLoanFullyRepaid",
+          "text": "Have you fully repaid that MUDRA or PM SVANidhi loan?"
+        },
+        {
+          "type": "ANSWER",
+          "field": "familyMemberRegisteredVishwakarma",
+          "text": "Is anyone else in your family already registered under PM Vishwakarma?"
+        },
+        {
+          "type": "ANSWER",
+          "field": "isGovtEmployeeFamily",
+          "text": "Are you or anyone in your family (spouse, unmarried children) in government service?"
+        },
+        {
+          "type": "CHECK_WINDOW",
+          "text": "FairShare has no verified statement that applications are open. Check with the office or official website before applying.",
+          "url": "https://pmvishwakarma.gov.in/"
+        }
+      ]
+    },
+    {
+      "schemeId": "pmmvy",
+      "name": "Pradhan Mantri Matru Vandana Yojana (PMMVY)",
+      "categories": [
+        "women",
+        "health",
+        "maternity"
+      ],
+      "participation": "NOT_TRACKED",
+      "eligibility": "NEEDS_INFO",
+      "benefitStatus": "NOT_YET_DETERMINED",
+      "benefit": {
+        "kind": "ONE_TIME_CASH",
+        "monetary": true,
+        "summable": true,
+        "note": "One-time (or instalment) cash amount.",
+        "text": "₹5,000 in two instalments for the first child; ₹6,000 in one instalment after birth if the second child is a girl.",
+        "citation": {
+          "url": "https://pmmvy.wcd.gov.in/Content/assets/PDF/MissionShaktiGuidelines.pdf",
+          "quote": "In case of the first child the amount of ₹5000 in two instalments and for the second child, the benefit of ₹6000 will be provided subject to second child is a girl child in one instalment after the birth."
+        },
+        "cadence": "ONE_TIME",
+        "amountInr": 5000,
+        "condition": "First child (₹6000 applies only if the second child is a girl)"
+      },
+      "blockedBy": [],
+      "missingRequirements": {
+        "questions": [
+          {
+            "field": "isPregnantOrLactating",
+            "question": "Are you currently pregnant or breastfeeding?",
+            "neededFor": "Pregnant woman or lactating mother"
+          },
+          {
+            "field": "isRegularGovtOrPsuEmployee",
+            "question": "Are you in regular employment with the Central or State Government or a Public Sector Undertaking?",
+            "neededFor": "Not in regular Central/State Government or PSU employment"
+          },
+          {
+            "field": "receivesSimilarMaternityBenefit",
+            "question": "Do you already receive maternity benefits (such as paid maternity leave) under any law or employer scheme?",
+            "neededFor": "Not already receiving similar benefits under any law"
+          },
+          {
+            "field": "childOrder",
+            "question": "Is this (or your newborn) your first child, second child, or later?",
+            "neededFor": "Second child"
+          },
+          {
+            "field": "childIsGirl",
+            "question": "Is the second child a girl?",
+            "neededFor": "The second child is a girl"
+          }
+        ],
+        "documents": [
+          {
+            "docType": "mcp_card",
+            "alternatives": []
+          },
+          {
+            "docType": "bank_account_details",
+            "alternatives": []
+          }
+        ]
+      },
+      "application": {
+        "windowOpen": null,
+        "deadline": null,
+        "windowStatus": "UNKNOWN"
+      },
+      "evidence": {
+        "sourceUrl": "https://pmmvy.wcd.gov.in/Content/assets/PDF/MissionShaktiGuidelines.pdf",
+        "lastVerifiedAt": "2026-11-28T00:00:00.000Z",
+        "ruleVersion": 3
+      },
+      "nextActions": [
+        {
+          "type": "ANSWER",
+          "field": "isPregnantOrLactating",
+          "text": "Are you currently pregnant or breastfeeding?"
+        },
+        {
+          "type": "ANSWER",
+          "field": "isRegularGovtOrPsuEmployee",
+          "text": "Are you in regular employment with the Central or State Government or a Public Sector Undertaking?"
+        },
+        {
+          "type": "ANSWER",
+          "field": "receivesSimilarMaternityBenefit",
+          "text": "Do you already receive maternity benefits (such as paid maternity leave) under any law or employer scheme?"
+        },
+        {
+          "type": "ANSWER",
+          "field": "childOrder",
+          "text": "Is this (or your newborn) your first child, second child, or later?"
+        },
+        {
+          "type": "ANSWER",
+          "field": "childIsGirl",
+          "text": "Is the second child a girl?"
+        },
+        {
+          "type": "GET_DOCUMENT",
+          "docType": "mcp_card",
+          "text": "Get your Mother and Child Protection (MCP) card"
+        },
+        {
+          "type": "GET_DOCUMENT",
+          "docType": "bank_account_details",
+          "text": "Get your Bank account (passbook / account number and IFSC)"
+        },
+        {
+          "type": "CHECK_WINDOW",
+          "text": "FairShare has no verified statement that applications are open. Check with the office or official website before applying.",
+          "url": "https://pmmvy.wcd.gov.in/"
+        }
+      ]
+    },
+    {
+      "schemeId": "pmmy",
+      "name": "Pradhan Mantri MUDRA Yojana (PMMY)",
+      "categories": [
+        "entrepreneurship",
+        "credit"
+      ],
+      "participation": "NOT_TRACKED",
+      "eligibility": "NEEDS_INFO",
+      "benefitStatus": "NOT_YET_DETERMINED",
+      "benefit": {
+        "kind": "LOAN",
+        "monetary": false,
+        "summable": false,
+        "note": "A loan must be repaid. Loan limits are never added to benefit totals.",
+        "text": "Shishu up to ₹50,000; Kishore up to ₹5 lakh; Tarun up to ₹10 lakh; Tarun Plus up to ₹20 lakh (after repaying a Tarun loan).",
+        "citation": {
+          "url": "https://financialservices.gov.in/pradhan-mantri-mudra-yojana-pmmy",
+          "quote": "Shishu – upto Rs.50,000; Kishore– Above Rs.50,000 and upto Rs.5 lakh; Tarun- Above Rs.5 lakh and upto Rs.10 lakh"
+        }
+      },
+      "blockedBy": [],
+      "missingRequirements": {
+        "questions": [
+          {
+            "field": "plansMicroEnterprise",
+            "question": "Do you run or plan to start a small non-farm business (shop, service, dairy, poultry, etc.)?",
+            "neededFor": "Runs or plans a non-agricultural micro enterprise (incl. allied activities like poultry, dairy, beekeeping)"
+          }
+        ],
+        "documents": []
+      },
+      "application": {
+        "windowOpen": null,
+        "deadline": null,
+        "windowStatus": "UNKNOWN"
+      },
+      "evidence": {
+        "sourceUrl": "https://financialservices.gov.in/pradhan-mantri-mudra-yojana-pmmy",
+        "lastVerifiedAt": "2026-11-28T00:00:00.000Z",
+        "ruleVersion": 3
+      },
+      "nextActions": [
+        {
+          "type": "ANSWER",
+          "field": "plansMicroEnterprise",
+          "text": "Do you run or plan to start a small non-farm business (shop, service, dairy, poultry, etc.)?"
+        },
+        {
+          "type": "CHECK_WINDOW",
+          "text": "FairShare has no verified statement that applications are open. Check with the office or official website before applying.",
+          "url": "https://financialservices.gov.in/pradhan-mantri-mudra-yojana-pmmy"
+        }
+      ]
+    },
+    {
+      "schemeId": "stand_up_india",
+      "name": "Stand-Up India",
+      "categories": [
+        "entrepreneurship",
+        "women"
+      ],
+      "participation": "NOT_TRACKED",
+      "eligibility": "NEEDS_INFO",
+      "benefitStatus": "NOT_YET_DETERMINED",
+      "benefit": {
+        "kind": "LOAN",
+        "monetary": false,
+        "summable": false,
+        "note": "A loan must be repaid. Loan limits are never added to benefit totals.",
+        "text": "Composite loan between ₹10 lakh and ₹1 crore from Scheduled Commercial Banks.",
+        "citation": {
+          "url": "https://financialservices.gov.in/stand-india-scheme-supi",
+          "quote": "Composite Loan between Rs.10 lakh and Rs.1 crore to entrepreneurs above 18 years of age, through Scheduled Commercial Banks (SCBs)"
+        }
+      },
+      "blockedBy": [],
+      "missingRequirements": {
+        "questions": [
+          {
+            "field": "plansGreenfieldEnterprise",
+            "question": "Are you planning to start a new business (manufacturing, services, trading or agri-allied)?",
+            "neededFor": "Setting up a new (greenfield) enterprise in manufacturing, services, trading or agri-allied activities"
+          }
+        ],
+        "documents": []
+      },
+      "application": {
+        "windowOpen": null,
+        "deadline": null,
+        "windowStatus": "UNKNOWN"
+      },
+      "evidence": {
+        "sourceUrl": "https://financialservices.gov.in/stand-india-scheme-supi",
+        "lastVerifiedAt": "2026-11-28T00:00:00.000Z",
+        "ruleVersion": 3
+      },
+      "nextActions": [
+        {
+          "type": "ANSWER",
+          "field": "plansGreenfieldEnterprise",
+          "text": "Are you planning to start a new business (manufacturing, services, trading or agri-allied)?"
+        },
+        {
+          "type": "CHECK_WINDOW",
+          "text": "FairShare has no verified statement that applications are open. Check with the office or official website before applying.",
+          "url": "https://financialservices.gov.in/stand-india-scheme-supi"
+        }
+      ]
+    }
+  ],
+  "recommendation": {
+    "selected": [
+      "pmjjby",
+      "pmsby",
+      "apy"
+    ],
+    "excluded": [
+      {
+        "schemeId": "pmuy",
+        "reason": "CONFLICTS_WITH_EXISTING_ENROLMENT",
+        "details": [
+          {
+            "causedBy": "pmuy",
+            "restriction": {
+              "ruleId": "pmuy-no-lpg",
+              "label": "No other LPG connection in the same household",
+              "citation": {
+                "url": "https://www.pmuy.gov.in/about.html",
+                "quote": "There should not be any other LPG connections in the same household."
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "method": "EXACT_BRANCH_AND_BOUND",
+    "nodesExplored": 7,
+    "objective": "Maximise confirmed-eligible schemes, then schemes needing confirmation, then annual cash value — subject to documented conflicts and existing enrolments.",
+    "conditionalPairs": [],
+    "unknownPairs": 3
+  },
+  "totals": {
+    "userReported": {
+      "recurringCashPerYear": {
+        "minInr": 0,
+        "maxInr": 0,
+        "certain": true
+      },
+      "oneTimeCash": {
+        "minInr": 0,
+        "maxInr": 0,
+        "certain": true
+      },
+      "includedSchemes": [],
+      "overlapGroups": [],
+      "notAddedToTotals": []
+    },
+    "pendingApplications": {
+      "recurringCashPerYear": {
+        "minInr": 0,
+        "maxInr": 0,
+        "certain": true
+      },
+      "oneTimeCash": {
+        "minInr": 0,
+        "maxInr": 0,
+        "certain": true
+      },
+      "includedSchemes": [],
+      "overlapGroups": [],
+      "notAddedToTotals": []
+    },
+    "potentialConfirmed": {
+      "recurringCashPerYear": {
+        "minInr": 0,
+        "maxInr": 0,
+        "certain": true
+      },
+      "oneTimeCash": {
+        "minInr": 0,
+        "maxInr": 0,
+        "certain": true
+      },
+      "includedSchemes": [],
+      "overlapGroups": [],
+      "notAddedToTotals": [
+        {
+          "schemeId": "pmjjby",
+          "kind": "INSURANCE_COVER",
+          "reason": "Insurance cover is paid only if the insured event happens. It is not money you receive and is never added to totals."
+        },
+        {
+          "schemeId": "pmsby",
+          "kind": "INSURANCE_COVER",
+          "reason": "Insurance cover is paid only if the insured event happens. It is not money you receive and is never added to totals."
+        }
+      ]
+    },
+    "potentialToConfirm": {
+      "recurringCashPerYear": {
+        "minInr": 0,
+        "maxInr": 0,
+        "certain": true
+      },
+      "oneTimeCash": {
+        "minInr": 0,
+        "maxInr": 0,
+        "certain": true
+      },
+      "includedSchemes": [],
+      "overlapGroups": [],
+      "notAddedToTotals": [
+        {
+          "schemeId": "apy",
+          "kind": "FUTURE_PENSION",
+          "reason": "Pension payable from a future age and dependent on your contributions. Not added to current totals."
+        }
+      ]
+    },
+    "crossGroupOverlaps": [],
+    "note": "Groups are never added together. Amounts are official rates for planning only — not a promise of payment. Receipt of money cannot be verified by FairShare."
+  },
+  "conflicts": {
+    "enrolmentConflicts": [
+      {
+        "schemeId": "pmuy",
+        "schemeName": "Pradhan Mantri Ujjwala Yojana (PMUY)",
+        "status": "CONFIRMED_CONFLICT",
+        "causedBy": {
+          "schemeId": "pmuy",
+          "holder": "HOUSEHOLD_MEMBER",
+          "memberRef": "ec4f5707-009d-46dc-a3bb-6249d6ab007c"
+        },
+        "restriction": {
+          "ruleId": "pmuy-no-lpg",
+          "label": "No other LPG connection in the same household",
+          "citation": {
+            "url": "https://www.pmuy.gov.in/about.html",
+            "quote": "There should not be any other LPG connections in the same household."
+          }
+        },
+        "explanation": "An Ujjwala (PMUY) enrolment is an LPG connection for the household. Pradhan Mantri Ujjwala Yojana (PMUY) requires: \"No other LPG connection in the same household\".",
+        "certainty": "CERTAIN",
+        "needsClarification": false,
+        "clarification": null,
+        "withdrawalAdvice": "Do not leave or cancel an existing scheme because of this result. Ask the implementing office first; withdrawing may not restore eligibility and can lose benefits you already have."
+      }
+    ],
+    "contradictions": [
+      {
+        "field": "householdHasLpgConnection",
+        "profileValue": false,
+        "impliedValue": true,
+        "causedBy": "pmuy",
+        "holder": "HOUSEHOLD_MEMBER",
+        "message": "Your profile says \"householdHasLpgConnection\" is false, but An Ujjwala (PMUY) enrolment is an LPG connection for the household. Please check and correct whichever is wrong."
+      }
+    ],
+    "summary": {
+      "confirmedConflicts": 1,
+      "potentialConflicts": 0,
+      "conditionalPairs": 2,
+      "documentedCompatiblePairs": 0,
+      "unknownPairs": 43
+    }
+  },
+  "prerequisites": [],
+  "disclaimer": "Estimated from official rules. Final approval and amounts are decided by the implementing government office.",
+  "plan": "plus"
+}

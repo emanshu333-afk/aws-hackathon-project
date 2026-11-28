@@ -1,0 +1,45 @@
+name: Backend release checks
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: fairshare
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: tech4society_test
+        ports:
+          - 127.0.0.1:5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: |
+          node --input-type=module <<'JS'
+          import {writeFileSync} from 'node:fs';
+          import {randomBytes} from 'node:crypto';
+          const secret=()=>randomBytes(32).toString('base64');
+          writeFileSync('.env.test', [
+            'NODE_ENV=test', 'DATABASE_URL=postgresql://fairshare@127.0.0.1:5432/tech4society_test',
+            'CORS_ORIGINS=http://localhost:5173','JWT_SECRET='+secret(),'HASH_PEPPER='+secret(),
+            'FIELD_ENCRYPTION_KEY='+secret(), 'AI_ENABLED=false', 'GOVERNMENT_API_ENABLED=false', 'INGEST_ENABLED=false'
+          ].join('\n'));
+          JS
+      - run: npm ci
+      - run: node --env-file=.env.test node_modules/prisma/build/index.js generate
+      - run: npm run db:test:migrate
+      - run: npm run lint
+      - run: npm test
+      - run: npx playwright-core install --with-deps chromium
+      - run: npm run release:check

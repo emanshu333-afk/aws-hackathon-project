@@ -1,0 +1,17 @@
+{
+  "profile": {
+    "dateOfBirth": "1995-03-10",
+    "gender": "female",
+    "state": "UP",
+    "areaType": "rural",
+    "socialCategory": "sc",
+    "isBpl": true,
+    "hasBankAccount": false,
+    "householdHasLpgConnection": false,
+    "documents": [
+      "aadhaar"
+    ]
+  },
+  "newlyEligible": [],
+  "popup": false
+}

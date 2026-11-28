@@ -1,0 +1,112 @@
+{
+  "id": "pmsby",
+  "name": "Pradhan Mantri Suraksha Bima Yojana (PMSBY)",
+  "description": "One-year accident insurance, renewable every year, for death or disability due to an accident.",
+  "ministry": "Department of Financial Services, Ministry of Finance",
+  "level": "CENTRAL",
+  "state": null,
+  "categories": [
+    "insurance"
+  ],
+  "sourceUrl": "https://financialservices.gov.in/pradhan-mantri-suraksha-bima-yojana-pmsby",
+  "applicationUrl": "https://jansuraksha.gov.in/",
+  "status": "ACTIVE",
+  "deadline": null,
+  "verification": {
+    "reviewStatus": "APPROVED",
+    "humanVerified": false,
+    "humanVerifiedAt": null,
+    "completeness": "COMPLETE",
+    "knownGaps": [],
+    "verificationMethod": "AI_ASSISTED_CURATION_WITH_VERBATIM_QUOTE_CHECK",
+    "ruleVersion": 3,
+    "origin": "CURATED",
+    "reviewedAt": "2026-11-28T00:00:00.000Z",
+    "lastVerifiedAt": "2026-11-28T18:02:24.542Z",
+    "sourceStatus": "UNCHECKED",
+    "sourceCheckedAt": null,
+    "sourceChangedAt": null,
+    "reviewRequired": false
+  },
+  "applicationWindow": {
+    "note": "Application availability has not been established.",
+    "status": "UNKNOWN"
+  },
+  "benefits": [
+    {
+      "text": "₹2 lakh on accidental death or permanent total disability; ₹1 lakh on partial disability.",
+      "citation": {
+        "url": "https://financialservices.gov.in/pradhan-mantri-suraksha-bima-yojana-pmsby",
+        "quote": "Benefit of Rs. 2 Lakh payable on death or permanent total disability and Rs. 1 Lakh on partial disability."
+      }
+    },
+    {
+      "text": "Premium ₹20 per year.",
+      "citation": {
+        "url": "https://financialservices.gov.in/pradhan-mantri-suraksha-bima-yojana-pmsby",
+        "quote": "Annual premium is Rs 20 per year"
+      }
+    }
+  ],
+  "eligibilityRules": {
+    "all": [
+      {
+        "id": "pmsby-age",
+        "op": "between",
+        "field": "age",
+        "label": "Age between 18 and 70 years",
+        "value": [
+          18,
+          70
+        ],
+        "citation": {
+          "url": "https://financialservices.gov.in/pradhan-mantri-suraksha-bima-yojana-pmsby",
+          "quote": "available to people in the age group of 18 to 70 years having a bank account and who give their consent to join and enable auto-debit"
+        }
+      },
+      {
+        "id": "pmsby-bank",
+        "op": "isTrue",
+        "field": "hasBankAccount",
+        "label": "Has a bank account",
+        "citation": {
+          "url": "https://financialservices.gov.in/pradhan-mantri-suraksha-bima-yojana-pmsby",
+          "quote": "available to people in the age group of 18 to 70 years having a bank account"
+        }
+      }
+    ]
+  },
+  "documents": [
+    {
+      "docType": "bank_account_details",
+      "purpose": "Enrolment and auto-debit of premium",
+      "citation": {
+        "url": "https://financialservices.gov.in/pradhan-mantri-suraksha-bima-yojana-pmsby",
+        "quote": "available to people in the age group of 18 to 70 years having a bank account"
+      },
+      "required": true,
+      "name": "Bank account (passbook / account number and IFSC)",
+      "alternatives": [],
+      "howToGet": [
+        "Open a zero-balance basic savings account under Pradhan Mantri Jan Dhan Yojana at any bank branch or Bank Mitra outlet.",
+        "Carry your Aadhaar or another officially valid identity document."
+      ],
+      "officialLinks": [
+        "https://pmjdy.gov.in/scheme"
+      ],
+      "citationStatus": "OFFICIAL_SOURCE"
+    }
+  ],
+  "procedure": [
+    {
+      "step": "Enrol through the bank where you hold your savings account; the premium is auto-debited every year.",
+      "citation": {
+        "url": "https://financialservices.gov.in/pradhan-mantri-suraksha-bima-yojana-pmsby",
+        "quote": "It involves convenient bank account linked enrolment with implementation in IT mode and premium payment through auto-debit from the bank account of the subscriber"
+      }
+    }
+  ],
+  "compatibility": [],
+  "caveats": [],
+  "disclaimer": "Rules are encoded from the official source shown. Final eligibility and approval are decided by the implementing authority."
+}
