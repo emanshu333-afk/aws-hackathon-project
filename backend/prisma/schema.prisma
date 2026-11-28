@@ -309,6 +309,7 @@ model HouseholdMember {
   dataEnc           String
   consentMethod     String    @db.VarChar(40)
   consentRecordedAt DateTime  @db.Timestamptz(3)
+  snapshots         MemberEligibilitySnapshot[]
   createdAt         DateTime  @default(now()) @db.Timestamptz(3)
   updatedAt         DateTime  @updatedAt @db.Timestamptz(3)
 
@@ -337,6 +338,8 @@ model Subscription {
   currentPeriodStart DateTime @db.Timestamptz(3)
   currentPeriodEnd   DateTime @db.Timestamptz(3)
   cancelAtPeriodEnd  Boolean  @default(false)
+  // monthly | yearly
+  interval           String   @default("monthly") @db.VarChar(10)
   provider           String   @db.VarChar(20)
   createdAt          DateTime @default(now()) @db.Timestamptz(3)
   updatedAt          DateTime @updatedAt @db.Timestamptz(3)
@@ -356,6 +359,7 @@ model PaymentOrder {
   provider       String    @db.VarChar(20)
   providerRef    String?   @unique @db.VarChar(100)
   idempotencyKey String    @db.VarChar(80)
+  interval       String    @default("monthly") @db.VarChar(10)
   periodStart    DateTime? @db.Timestamptz(3)
   periodEnd      DateTime? @db.Timestamptz(3)
   createdAt      DateTime  @default(now()) @db.Timestamptz(3)
@@ -409,4 +413,22 @@ model AiUsageEvent {
 
   @@index([createdAt])
   @@index([userId, createdAt])
+}
+
+// Provider-side AI budget shared by every server instance (key = provider:IST date).
+model ProviderBudget {
+  key  String @id @db.VarChar(40)
+  used Int    @default(0)
+}
+
+// Last evaluated status per household member and scheme (for member notifications).
+model MemberEligibilitySnapshot {
+  memberId      String          @db.Uuid
+  member        HouseholdMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  schemeId      String          @db.VarChar(60)
+  status        String          @db.VarChar(30)
+  ruleVersionId String?         @db.Uuid
+  evaluatedAt   DateTime        @default(now()) @db.Timestamptz(3)
+
+  @@id([memberId, schemeId])
 }

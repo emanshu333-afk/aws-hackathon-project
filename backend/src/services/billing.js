@@ -41,11 +41,15 @@ export function planCatalog(config) {
   return {
     free: {
       id: "free", name: "FairShare Free", priceInr: 0, periodDays: null,
-      entitlements: { aiAssistantDaily: config.PLAN_FREE_AI_DAILY, familyMembers: config.PLAN_FREE_FAMILY_MEMBERS, advancedPortfolio: false, householdPlanning: false },
+      entitlements: { aiAssistantDaily: config.PLAN_FREE_AI_DAILY, familyMembers: config.PLAN_FREE_FAMILY_MEMBERS, advancedPortfolio: false, householdPlanning: false, reportExport: false },
     },
     plus: {
       id: "plus", name: "FairShare Plus", priceInr: config.PLAN_PLUS_PRICE_INR, periodDays: config.PLAN_PLUS_PERIOD_DAYS,
-      entitlements: { aiAssistantDaily: config.PLAN_PLUS_AI_DAILY, familyMembers: config.PLAN_PLUS_FAMILY_MEMBERS, advancedPortfolio: true, householdPlanning: true },
+      prices: [
+        { interval: "monthly", priceInr: config.PLAN_PLUS_PRICE_INR, periodDays: config.PLAN_PLUS_PERIOD_DAYS },
+        { interval: "yearly", priceInr: config.PLAN_PLUS_YEARLY_PRICE_INR, periodDays: config.PLAN_PLUS_YEARLY_DAYS },
+      ],
+      entitlements: { aiAssistantDaily: config.PLAN_PLUS_AI_DAILY, familyMembers: config.PLAN_PLUS_FAMILY_MEMBERS, advancedPortfolio: true, householdPlanning: true, reportExport: true },
       fairUse: `Up to ${config.PLAN_PLUS_AI_DAILY} AI explanations per day (fair use). Verified answers stay unlimited.`,
     },
   };
@@ -83,7 +87,7 @@ export function makeBillingService(db, config, { notifications = null, now: cloc
     const plan = sub && LIVE.has(sub.status) ? plans[sub.planId] ?? plans.free : plans.free;
     return {
       planId: plan.id, planName: plan.name, entitlements: plan.entitlements,
-      subscription: sub ? { status: sub.status, planId: sub.planId, currentPeriodEnd: sub.currentPeriodEnd, cancelAtPeriodEnd: sub.cancelAtPeriodEnd, provider: sub.provider } : null,
+      subscription: sub ? { status: sub.status, planId: sub.planId, interval: sub.interval, currentPeriodEnd: sub.currentPeriodEnd, cancelAtPeriodEnd: sub.cancelAtPeriodEnd, provider: sub.provider } : null,
     };
   }
 
@@ -142,20 +146,23 @@ export function makeBillingService(db, config, { notifications = null, now: cloc
     if (!sandboxAllowed) throw new BillingError(503, "BILLING_PROVIDER_NOT_CONFIGURED", "No live payment provider is configured; the sandbox is disabled in production");
   }
 
-  async function checkout(userId, planId, idempotencyKey, now = clock()) {
+  async function checkout(userId, planId, idempotencyKey, now = clock(), interval = "monthly") {
     requireBilling();
     const plan = plans[planId];
     if (!plan || !plan.priceInr) throw new BillingError(400, "INVALID_PLAN", "Choose a paid plan");
+    // Price and period always come from server configuration, never from the client.
+    const price = plan.prices?.find((p) => p.interval === interval);
+    if (!price) throw new BillingError(400, "INVALID_INTERVAL", "Unsupported billing interval");
     const existing = await db.paymentOrder.findUnique({ where: { userId_idempotencyKey: { userId, idempotencyKey } } });
     if (existing) {
-      if (existing.planId !== planId) throw new BillingError(409, "IDEMPOTENCY_CONFLICT", "This idempotency key was used for a different plan");
+      if (existing.planId !== planId || existing.interval !== interval) throw new BillingError(409, "IDEMPOTENCY_CONFLICT", "This idempotency key was used for a different plan");
       return { order: showOrder(existing), replayed: true, ...sandboxInfo(existing) };
     }
     try {
-      const order = await db.paymentOrder.create({ data: { userId, planId, amountPaise: plan.priceInr * 100, currency: "INR", status: "PENDING", provider: "sandbox", providerRef: `sbx_ord_${randomUUID()}`, idempotencyKey } });
+      const order = await db.paymentOrder.create({ data: { userId, planId, amountPaise: price.priceInr * 100, currency: "INR", status: "PENDING", provider: "sandbox", providerRef: `sbx_ord_${randomUUID()}`, idempotencyKey, interval } });
       return { order: showOrder(order), replayed: false, ...sandboxInfo(order, now) };
     } catch (e) {
-      if (e.code === "P2002") return checkout(userId, planId, idempotencyKey, now); // concurrent duplicate: return the winner
+      if (e.code === "P2002") return checkout(userId, planId, idempotencyKey, now, interval); // concurrent duplicate: return the winner
       throw e;
     }
   }
@@ -168,7 +175,7 @@ export function makeBillingService(db, config, { notifications = null, now: cloc
     },
     governmentFeesNote: "This is a FairShare subscription fee. It is separate from, and never includes, any government application fee.",
   });
-  const showOrder = (o) => ({ id: o.id, planId: o.planId, amountInr: o.amountPaise / 100, currency: o.currency, status: o.status, provider: o.provider, createdAt: o.createdAt, periodStart: o.periodStart, periodEnd: o.periodEnd });
+  const showOrder = (o) => ({ id: o.id, planId: o.planId, interval: o.interval, amountInr: o.amountPaise / 100, currency: o.currency, status: o.status, provider: o.provider, createdAt: o.createdAt, periodStart: o.periodStart, periodEnd: o.periodEnd });
 
   const sign = (raw) => createHmac("sha256", webhookSecret).update(raw).digest("hex");
   function verifySignature(raw, signature) {
@@ -218,9 +225,10 @@ export function makeBillingService(db, config, { notifications = null, now: cloc
       const sub = await tx.subscription.findUnique({ where: { userId: order.userId } });
       // Renewal while active extends from the current end; otherwise a new period starts now.
       const start = sub && LIVE.has(sub.status) && sub.currentPeriodEnd > now && sub.planId === order.planId ? sub.currentPeriodEnd : now;
-      const end = new Date(start.getTime() + plan.periodDays * DAY);
+      const periodDays = plan.prices?.find((p) => p.interval === order.interval)?.periodDays ?? plan.periodDays;
+      const end = new Date(start.getTime() + periodDays * DAY);
       await tx.paymentOrder.update({ where: { id: order.id }, data: { status: "SUCCEEDED", periodStart: start, periodEnd: end } });
-      const data = { planId: order.planId, status: "ACTIVE", currentPeriodEnd: end, cancelAtPeriodEnd: false, provider: order.provider };
+      const data = { planId: order.planId, interval: order.interval, status: "ACTIVE", currentPeriodEnd: end, cancelAtPeriodEnd: false, provider: order.provider };
       await tx.subscription.upsert({ where: { userId: order.userId }, create: { userId: order.userId, currentPeriodStart: start, ...data }, update: { ...data, ...(start === now ? { currentPeriodStart: start } : {}) } });
       await tx.auditLog.create({ data: { actorId: order.userId, action: "SUBSCRIPTION_ACTIVATED", target: `order:${order.id}`, meta: { planId: order.planId, periodEnd: end.toISOString(), provider: order.provider } } });
       return { result: "SUBSCRIPTION_ACTIVE", userId: order.userId, periodEnd: end };

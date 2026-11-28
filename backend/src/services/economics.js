@@ -107,5 +107,16 @@ export function makeEconomicsService(db, config) {
     };
   }
 
-  return { record, report };
+  /** Shared provider budget: one conditional upsert, so concurrent instances cannot overshoot. */
+  async function takeProviderBudget(key, limit) {
+    if (limit <= 0) return false;
+    const rows = await db.$queryRaw`
+      INSERT INTO "ProviderBudget" ("key", "used") VALUES (${key}, 1)
+      ON CONFLICT ("key") DO UPDATE SET "used" = "ProviderBudget"."used" + 1
+      WHERE "ProviderBudget"."used" < ${limit}
+      RETURNING "used"`;
+    return rows.length > 0;
+  }
+
+  return { record, report, takeProviderBudget };
 }

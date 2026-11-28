@@ -14,6 +14,8 @@ import { hashPassword } from "../src/modules/auth/credentials.js";
 import { makeNotificationService, verifiedDeadline, reminderThreshold } from "../src/services/notifications.js";
 import { makeBillingService } from "../src/services/billing.js";
 import { unitEconomics } from "../src/services/economics.js";
+import { makeVault } from "../src/lib/crypto.js";
+import { reencryptAll } from "../src/services/key-rotation.js";
 
 const configured = Boolean(process.env.DATABASE_URL);
 const DAY = 864e5;
@@ -316,6 +318,93 @@ describe.skipIf(!configured)("FairShare platform features with PostgreSQL", () =
       const prod = makeBillingService(db, { ...config, NODE_ENV: "production", PAYMENT_WEBHOOK_SECRET: undefined });
       await expect(prod.checkout(id, "plus", `p-${randomUUID()}`)).rejects.toMatchObject({ code: "BILLING_PROVIDER_NOT_CONFIGURED" });
       await expect(prod.handleWebhook("sandbox", Buffer.from("{}"), "x")).rejects.toMatchObject({ status: 404 });
+    });
+  });
+
+  // ---------------------------------------------------------------- Continuation gaps
+  describe("continuation: yearly plans, shared budget, member alerts, key rotation, idempotency, reports", () => {
+    it("yearly checkout uses the server price and period; client prices are rejected", async () => {
+      const { token, id } = await register();
+      await as(token).post("/me/billing/checkout").send({ planId: "plus", idempotencyKey: `k-${randomUUID()}`, amountInr: 1 }).expect(400);
+      const o = (await as(token).post("/me/billing/checkout").send({ planId: "plus", interval: "yearly", idempotencyKey: `y-${randomUUID()}` }).expect(201)).body.data.order;
+      expect(o).toMatchObject({ interval: "yearly", amountInr: config.PLAN_PLUS_YEARLY_PRICE_INR });
+      await as(token).post(`/me/billing/sandbox/orders/${o.id}/complete`).send({ outcome: "success" }).expect(200);
+      const sub = await db.subscription.findUnique({ where: { userId: id } });
+      expect(sub.interval).toBe("yearly");
+      expect(sub.currentPeriodEnd.getTime() - sub.currentPeriodStart.getTime()).toBe(config.PLAN_PLUS_YEARLY_DAYS * DAY);
+      const plus = (await request(app).get("/api/v1/billing/plans").expect(200)).body.data.plans.find((p) => p.id === "plus");
+      expect(plus.prices.map((p) => p.interval)).toEqual(["monthly", "yearly"]);
+    });
+
+    it("the shared provider budget cannot be exceeded by parallel callers", async () => {
+      const key = `test:${tag}:${randomUUID().slice(0, 8)}`;
+      const results = await Promise.all(Array.from({ length: 12 }, () => services.economics.takeProviderBudget(key, 4)));
+      expect(results.filter(Boolean)).toHaveLength(4);
+      await db.providerBudget.delete({ where: { key } });
+    });
+
+    it("notifies the account holder when a household member newly qualifies, without the member's name", async () => {
+      const { token, id } = await register();
+      await as(token).patch("/me/profile").send({ facts: { state: "UP" } }).expect(200);
+      const m = (await as(token).post("/me/family").send({ relationship: "PARENT", displayName: "Amma", inheritHousehold: false, facts: { dateOfBirth: "1950-05-05", gender: "female" }, consent: { memberConsented: true } }).expect(201)).body.data;
+      expect(await db.notification.count({ where: { userId: id } })).toBe(0); // first evaluation never notifies
+      const upd = (await as(token).patch(`/me/family/${m.id}`).send({ facts: { isBpl: true } }).expect(200)).body.data;
+      expect(upd.newlyEligible.map((x) => x.schemeId)).toContain("ignoaps");
+      const notes = await db.notification.findMany({ where: { userId: id, dedupeKey: { startsWith: `member-eligible:${m.id}` } } });
+      expect(notes.length).toBeGreaterThan(0);
+      expect(notes[0].title).toMatch(/^Your parent may now qualify/);
+      expect(JSON.stringify(notes)).not.toContain("Amma");
+      // The nightly job re-evaluates members idempotently (no duplicate alerts).
+      await services.citizen.reevaluateAll();
+      expect(await db.notification.count({ where: { userId: id, dedupeKey: { startsWith: `member-eligible:${m.id}` } } })).toBe(notes.length);
+    });
+
+    it("re-encrypts profile and member data under a new key without changing plaintext", async () => {
+      const { token, id } = await register();
+      await as(token).patch("/me/profile").send({ facts: { dateOfBirth: "1980-01-01", state: "PB" } }).expect(200);
+      const m = (await as(token).post("/me/family").send({ relationship: "SPOUSE", facts: { dateOfBirth: "1982-02-02" }, consent: { memberConsented: true } }).expect(201)).body.data;
+      const fresh = Buffer.alloc(32, 77).toString("base64");
+      const rotated = makeVault({ ...config, FIELD_ENCRYPTION_KEY: fresh, FIELD_ENCRYPTION_KEYS_PREVIOUS: [config.FIELD_ENCRYPTION_KEY] });
+      const dry = await reencryptAll(db, rotated, { dryRun: true, userIds: [id] });
+      expect(dry.report.citizenProfile.resealed).toBe(1);
+      expect(dry.report.householdMember.resealed).toBe(1);
+      const before = (await db.citizenProfile.findUnique({ where: { userId: id } })).dataEnc;
+      const real = await reencryptAll(db, rotated, { userIds: [id] });
+      expect(real.remainingOnPreviousKeys).toBe(0);
+      const after = (await db.citizenProfile.findUnique({ where: { userId: id } })).dataEnc;
+      expect(after).not.toBe(before);
+      const newOnly = makeVault({ ...config, FIELD_ENCRYPTION_KEY: fresh, FIELD_ENCRYPTION_KEYS_PREVIOUS: [] });
+      expect(newOnly.open(after, `profile:${id}`)).toMatchObject({ dateOfBirth: "1980-01-01", state: "PB" });
+      const row = await db.householdMember.findUnique({ where: { id: m.id } });
+      expect(newOnly.open(row.dataEnc, `member:${id}:${m.id}`).facts.dateOfBirth).toBe("1982-02-02");
+      expect((await reencryptAll(db, rotated, { userIds: [id] })).report.citizenProfile.alreadyCurrent).toBe(1);
+      // Restore the original key so these rows stay readable for cleanup.
+      await reencryptAll(db, makeVault({ ...config, FIELD_ENCRYPTION_KEYS_PREVIOUS: [fresh] }), { userIds: [id] });
+    });
+
+    it("chat with an Idempotency-Key is charged once; member questions are owner-scoped", async () => {
+      const { token } = await register();
+      const other = await register();
+      const key = `chat-${randomUUID()}`;
+      const first = (await as(token).post("/me/assistant/chat").set("Idempotency-Key", key).send({ message: "Tell me about Mudra", language: "en" }).expect(200)).body.data;
+      const again = (await as(token).post("/me/assistant/chat").set("Idempotency-Key", key).send({ message: "Tell me about Mudra", language: "en" }).expect(200)).body.data;
+      expect(first.quota).toMatchObject({ used: 1 });
+      expect(again).toMatchObject({ replayed: true, quota: { used: 1 } });
+      expect((await as(token).get("/me/billing/usage").expect(200)).body.data.features.aiAssistant.used).toBe(1);
+      const m = (await as(other.token).post("/me/family").send({ relationship: "PARENT", facts: { dateOfBirth: "1950-01-01" }, consent: { memberConsented: true } }).expect(201)).body.data;
+      await as(token).post("/me/assistant/chat").send({ message: "Am I eligible for old age pension?", memberId: m.id }).expect(404);
+      const own = (await as(other.token).post("/me/assistant/chat").send({ message: "Am I eligible for old age pension?", memberId: m.id }).expect(200)).body.data;
+      expect(own.subject).toMatchObject({ type: "MEMBER", memberId: m.id });
+    });
+
+    it("benefit report download is a Plus entitlement", async () => {
+      const { token } = await register();
+      expect((await as(token).get("/me/portfolio/report").expect(402)).body.code).toBe("PLUS_REQUIRED");
+      await upgrade(token);
+      const r = await as(token).get("/me/portfolio/report").expect(200);
+      expect(r.headers["content-disposition"]).toMatch(/attachment/);
+      expect(r.text).toMatch(/^# FairShare benefit report/);
+      expect(r.text).toMatch(/never added together/);
     });
   });
 });

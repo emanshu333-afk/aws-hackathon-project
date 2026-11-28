@@ -4,10 +4,12 @@
 //   node --env-file=.env scripts/ops.js verify                  live re-check of every cited quote
 //   node --env-file=.env scripts/ops.js ingest [url ...]        run the AI ingestion pipeline
 //   node --env-file=.env scripts/ops.js reevaluate [YYYY-MM-DD] daily re-evaluation (optional as-of date)
+//   node --env-file=.env scripts/ops.js reencrypt [--dry-run]   re-encrypt all fields under the current key
 import { settings } from "../src/config.js";
 import { connect } from "../src/database.js";
 import { buildServices } from "../src/app.js";
 import { hashPassword } from "../src/modules/auth/credentials.js";
+import { reencryptAll } from "../src/services/key-rotation.js";
 
 const [cmd, ...args] = process.argv.slice(2);
 const config = settings();
@@ -21,6 +23,8 @@ try {
     const passwordHash = await hashPassword(password);
     const u = await db.user.upsert({ where: { email }, create: { email, name: "Administrator", role: "ADMIN", passwordHash }, update: { role: "ADMIN" } });
     console.log(`Admin ready: ${u.email} (existing passwords are not changed)`);
+  } else if (cmd === "reencrypt") {
+    console.log(JSON.stringify(await reencryptAll(db, svc.vault, { dryRun: args.includes("--dry-run") }), null, 2));
   } else if (cmd === "seed") {
     console.log(await svc.store.seedCurated());
   } else if (cmd === "verify") {

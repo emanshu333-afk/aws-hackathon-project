@@ -57,6 +57,7 @@ export function buildServices(db, config, overrides = {}) {
   const economics = overrides.economics ?? makeEconomicsService(db, config);
   // Persist provider usage (tokens, cost estimate, outcome — never text). Best-effort.
   ai.setUsageSink?.((event) => economics.record(event));
+  ai.setBudgetStore?.({ take: economics.takeProviderBudget });
   const notifications = overrides.notifications ?? makeNotificationService(db, config, { store });
   const family = overrides.family ?? makeFamilyService(db, vault);
   const citizen = overrides.citizen ?? makeCitizenService(db, vault, store, { family, notifications });

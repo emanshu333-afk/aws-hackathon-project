@@ -114,6 +114,8 @@ export function settings(input = process.env) {
       PLAN_FREE_FAMILY_MEMBERS: z.coerce.number().int().min(0).max(20).default(1),
       PLAN_PLUS_FAMILY_MEMBERS: z.coerce.number().int().min(0).max(20).default(6),
       PLAN_PLUS_PRICE_INR: z.coerce.number().int().min(1).max(100_000).default(49),
+      PLAN_PLUS_YEARLY_PRICE_INR: z.coerce.number().int().min(1).max(1_000_000).default(499),
+      PLAN_PLUS_YEARLY_DAYS: z.coerce.number().int().min(1).max(400).default(365),
       PLAN_PLUS_PERIOD_DAYS: z.coerce.number().int().min(1).max(366).default(30),
       // "sandbox" = clearly labelled simulated payments (refused in production); "none" = billing off.
       PAYMENTS_PROVIDER: z.enum(["sandbox", "none"]).default("sandbox"),

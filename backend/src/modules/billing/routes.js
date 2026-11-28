@@ -34,8 +34,8 @@ export function citizenBillingRoutes({ billing }) {
   }));
   r.get("/usage", wrap(async (req, res) => ok(res, await billing.usage(req.user.id))));
   r.get("/history", wrap(async (req, res) => ok(res, await billing.history(req.user.id))));
-  const checkoutBody = z.strictObject({ planId: z.enum(["plus"]), idempotencyKey: z.string().regex(/^[A-Za-z0-9_-]{8,80}$/) });
-  r.post("/checkout", limiter(60_000, 10), validate(checkoutBody), wrap(async (req, res) => ok(res, await billing.checkout(req.user.id, req.body.planId, req.body.idempotencyKey), "Payment order created", 201)));
+  const checkoutBody = z.strictObject({ planId: z.enum(["plus"]), interval: z.enum(["monthly", "yearly"]).default("monthly"), idempotencyKey: z.string().regex(/^[A-Za-z0-9_-]{8,80}$/) });
+  r.post("/checkout", limiter(60_000, 10), validate(checkoutBody), wrap(async (req, res) => ok(res, await billing.checkout(req.user.id, req.body.planId, req.body.idempotencyKey, undefined, req.body.interval), "Payment order created", 201)));
   r.post("/cancel", wrap(async (req, res) => ok(res, await billing.cancel(req.user.id), "Subscription will not renew; Plus stays active until the end of the paid period")));
   r.post("/resume", wrap(async (req, res) => ok(res, await billing.resume(req.user.id), "Subscription resumed")));
   const sandboxBody = z.strictObject({ outcome: z.enum(["success", "failure", "refund"]) });

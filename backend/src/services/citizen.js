@@ -107,16 +107,65 @@ export function makeCitizenService(db, vault, store, { family = null, notificati
     return { evaluations, newlyEligible };
   }
 
+  const RELATION_TEXT = { SPOUSE: "your spouse", CHILD: "your child", PARENT: "your parent", GRANDPARENT: "your grandparent", SIBLING: "your sibling", GRANDCHILD: "your grandchild", OTHER_RELATIVE: "a family member" };
+
+  /**
+   * Re-evaluate one household member on their own (effective) facts and notify the account holder
+   * of genuine transitions into eligibility. The first evaluation only records snapshots. The
+   * notification names the relationship, never the member's (encrypted) name.
+   */
+  async function reevaluateMember(ownerId, member, ownerProfile, { now = new Date(), schemes = null } = {}) {
+    const list = schemes ?? (await store.activeSchemes());
+    const { profile } = effectiveProfile(member, ownerProfile);
+    const evaluations = evaluateAll(list, profile, { now });
+    const previous = Object.fromEntries((await db.memberEligibilitySnapshot.findMany({ where: { memberId: member.id } })).map((s) => [s.schemeId, s]));
+    const hadAny = Object.keys(previous).length > 0;
+    const newlyEligible = [];
+    for (const { scheme, result } of evaluations) {
+      const state = stateOf(result);
+      const prev = previous[scheme.id];
+      const category = classify(scheme, result);
+      const became = ["ELIGIBLE_CONFIRMED", "ELIGIBLE_TO_CONFIRM"].includes(category) && state === ELIGIBLE && (prev ? prev.status !== ELIGIBLE : hadAny);
+      await db.memberEligibilitySnapshot.upsert({
+        where: { memberId_schemeId: { memberId: member.id, schemeId: scheme.id } },
+        create: { memberId: member.id, schemeId: scheme.id, status: state, ruleVersionId: scheme.version.id, evaluatedAt: now },
+        update: { status: state, ruleVersionId: scheme.version.id, evaluatedAt: now },
+      });
+      if (!became) continue;
+      const who = RELATION_TEXT[member.relationship] ?? "a family member";
+      const created = await notifyOnce({
+        userId: ownerId, type: "NEWLY_ELIGIBLE", schemeId: scheme.id, dedupeKey: `member-eligible:${member.id}:${scheme.id}:${scheme.version.id}`,
+        title: `${who[0].toUpperCase()}${who.slice(1)} may now qualify for ${scheme.name}`,
+        body: `Based on the official rules, ${who} now meets the eligibility conditions for ${scheme.name}.${category === "ELIGIBLE_TO_CONFIRM" ? " Some conditions are not modelled — confirm them before applying." : ""} Open Family to see the details. Final approval is decided by the government office.`,
+      });
+      if (created) newlyEligible.push({ memberId: member.id, schemeId: scheme.id, name: scheme.name });
+    }
+    return { newlyEligible };
+  }
+
   /** Daily job: ages change with time, so re-evaluate everyone (e.g. someone just turned 18). */
   async function reevaluateAll({ now = new Date() } = {}) {
-    let users = 0, notified = 0;
+    let users = 0, notified = 0, members = 0;
+    const schemes = await store.activeSchemes();
     const rows = await db.citizenProfile.findMany({ select: { userId: true, dataEnc: true } });
+    const profiles = new Map();
     for (const r of rows) {
-      const { newlyEligible } = await reevaluate(r.userId, vault.open(r.dataEnc, aad(r.userId)), { now });
+      const profile = vault.open(r.dataEnc, aad(r.userId));
+      profiles.set(r.userId, profile);
+      const { newlyEligible } = await reevaluate(r.userId, profile, { now });
       users++;
       notified += newlyEligible.length;
     }
-    return { users, notified };
+    if (family) {
+      const owners = await db.householdMember.findMany({ distinct: ["ownerId"], select: { ownerId: true } });
+      for (const { ownerId } of owners)
+        for (const m of await family.listFull(ownerId)) {
+          const { newlyEligible } = await reevaluateMember(ownerId, m, profiles.get(ownerId) ?? {}, { now, schemes });
+          members++;
+          notified += newlyEligible.length;
+        }
+    }
+    return { users, members, notified };
   }
 
   async function dashboard(userId, { now = new Date() } = {}) {
@@ -224,5 +273,5 @@ export function makeCitizenService(db, vault, store, { family = null, notificati
     ]);
   }
 
-  return { getProfile, saveProfile, reevaluate, reevaluateAll, dashboard, deleteCitizenData, planningContext, notifyOnce };
+  return { getProfile, saveProfile, reevaluate, reevaluateAll, reevaluateMember, dashboard, deleteCitizenData, planningContext, notifyOnce };
 }

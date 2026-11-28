@@ -34,7 +34,10 @@ export function familyRoutes({ family, citizen, billing }) {
   r.post("/", limiter(60_000, 20), validate(memberCreateSchema), async (req, res) => {
     const ent = await billing.entitlements(req.user.id);
     try {
-      ok(res, show(await family.create(req.user.id, req.body, { limit: ent.entitlements.familyMembers })), "Family member added", 201);
+      const m = await family.create(req.user.id, req.body, { limit: ent.entitlements.familyMembers });
+      // First evaluation records snapshots only (no notification), like a new account holder profile.
+      await citizen.reevaluateMember(req.user.id, m, (await citizen.getProfile(req.user.id)).profile);
+      ok(res, show(m), "Family member added", 201);
     } catch (e) {
       fail(e);
     }
@@ -50,7 +53,8 @@ export function familyRoutes({ family, citizen, billing }) {
     try {
       const m = await family.update(req.user.id, req.params.id, req.body);
       if (!m) throw new ApiError(404, "NOT_FOUND", "Family member not found");
-      ok(res, show(m), "Family member updated");
+      const { newlyEligible } = await citizen.reevaluateMember(req.user.id, m, (await citizen.getProfile(req.user.id)).profile);
+      ok(res, { ...show(m), newlyEligible }, "Family member updated");
     } catch (e) {
       fail(e);
     }

@@ -54,6 +54,8 @@ export function makeAi(config, { db = null, fetchImpl = fetch, now = () => Date.
   const stats = { calls: 0, failures: 0, cacheHits: 0, retries: 0, rateLimited: 0, inputTokens: 0, outputTokens: 0, estimatedCostUsd: 0, lastError: null, lastModel: null };
   const budget = { day: null, used: 0 };
   let usageSink = onUsage;
+  // Optional shared store { take(key, limit): Promise<boolean> } so all instances share one budget.
+  let budgetStore = null;
 
   function acquire(ms) {
     if (active < MAX_CONCURRENT) {
@@ -84,10 +86,19 @@ export function makeAi(config, { db = null, fetchImpl = fetch, now = () => Date.
   const enabled = () => config.AI_ENABLED && Boolean(config.GEMINI_API_KEY);
 
   /** Reserve one provider call against the daily budget (IST calendar day). */
-  function takeBudget() {
+  async function takeBudget() {
     const day = istDate(new Date(now())).iso;
     if (budget.day !== day) Object.assign(budget, { day, used: 0 });
     const limit = config.AI_DAILY_REQUEST_BUDGET ?? Infinity;
+    if (budgetStore && Number.isFinite(limit)) {
+      try {
+        const ok = await budgetStore.take(`gemini:${day}`, limit);
+        if (ok) budget.used++;
+        return ok;
+      } catch {
+        /* shared store unavailable: fall back to the per-process counter below */
+      }
+    }
     if (budget.used >= limit) return false;
     budget.used++;
     return true;
@@ -228,7 +239,7 @@ export function makeAi(config, { db = null, fetchImpl = fetch, now = () => Date.
         for (let attempt = 0; attempt <= (config.AI_MAX_RETRIES ?? 1) && !nextModel; attempt++) {
           const remaining = Math.ceil(deadline - performance.now());
           if (remaining <= 0) throw new AiUnavailable("TIMEOUT", "AI request deadline exceeded");
-          if (!takeBudget()) throw new AiUnavailable("BUDGET_EXHAUSTED", "Daily AI budget reached");
+          if (!(await takeBudget())) throw new AiUnavailable("BUDGET_EXHAUSTED", "Daily AI budget reached");
           stats.calls++;
           if (attempt > 0) stats.retries++;
           const started = performance.now();
@@ -310,6 +321,9 @@ export function makeAi(config, { db = null, fetchImpl = fetch, now = () => Date.
     enabled,
     models,
     /** Attach the persistent usage recorder after construction (service container wiring). */
+    setBudgetStore: (store) => {
+      budgetStore = store;
+    },
     setUsageSink: (fn) => {
       usageSink = fn;
     },
@@ -319,7 +333,7 @@ export function makeAi(config, { db = null, fetchImpl = fetch, now = () => Date.
       models,
       coolingDown: models.filter((m) => (cooldownUntil.get(m) ?? 0) > now()),
       accountCooldownUntil: accountCooldown > now() ? new Date(accountCooldown).toISOString() : null,
-      dailyBudget: { limit: config.AI_DAILY_REQUEST_BUDGET ?? null, usedToday: budget.day === istDate(new Date(now())).iso ? budget.used : 0, scope: "per-process" },
+      dailyBudget: { limit: config.AI_DAILY_REQUEST_BUDGET ?? null, usedToday: budget.day === istDate(new Date(now())).iso ? budget.used : 0, scope: budgetStore ? "shared-database" : "per-process" },
       pricingConfigured: models.filter((m) => config.AI_MODEL_PRICING?.[m]),
     }),
   };

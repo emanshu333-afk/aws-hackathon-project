@@ -21,6 +21,7 @@
     "schemes:seed": "node --env-file=.env scripts/ops.js seed",
     "ingest": "node --env-file=.env scripts/ops.js ingest",
     "admin:create": "node --env-file=.env scripts/ops.js create-admin",
+    "keys:reencrypt": "node --env-file=.env scripts/ops.js reencrypt",
     "reevaluate": "node --env-file=.env scripts/ops.js reevaluate",
     "demo": "node scripts/demo.js",
     "demo:fairshare": "node --env-file=.env scripts/demo-fairshare.js",

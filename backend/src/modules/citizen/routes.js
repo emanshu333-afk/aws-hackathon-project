@@ -140,6 +140,26 @@ export function citizenRoutes({ db, config, vault, store, citizen, documents, as
     ok(res, await gatePortfolio(req.user.id, buildPortfolio(evaluateAll(ctx.schemes, ctx.profile), ctx)));
   });
 
+  // Plus: downloadable portfolio report (Markdown). Contains scheme names, statuses and official
+  // links — no profile facts, names or identifiers.
+  r.get("/portfolio/report", limiter(60_000, 10), async (req, res) => {
+    const ent = billing ? await billing.entitlements(req.user.id) : { entitlements: { reportExport: true } };
+    if (!ent.entitlements.reportExport) throw new ApiError(402, "PLUS_REQUIRED", "Downloadable reports are part of FairShare Plus. Your portfolio stays free to view.");
+    const ctx = await citizen.planningContext(req.user.id);
+    const p = buildPortfolio(evaluateAll(ctx.schemes, ctx.profile), ctx);
+    const money = (t) => (t.minInr === t.maxInr ? `₹${t.minInr.toLocaleString("en-IN")}` : `₹${t.minInr.toLocaleString("en-IN")}–₹${t.maxInr.toLocaleString("en-IN")}`);
+    const lines = [
+      `# FairShare benefit report`, ``, `Generated ${new Date().toISOString().slice(0, 10)}. Estimated from official rules — not a guarantee of approval or payment.`, ``,
+      `## Recommended combination`, ...p.recommendation.selected.map((id) => `- ${p.entries.find((e) => e.schemeId === id)?.name ?? id}`),
+      ...(p.recommendation.excluded.length ? [``, `## Not recommended`, ...p.recommendation.excluded.map((e) => `- ${e.schemeId}: ${e.reason}`)] : []),
+      ``, `## Cash totals per year (separate groups, never added together)`,
+      `- Reported by you: ${money(p.totals.userReported.recurringCashPerYear)}`, `- Potential (confirmed): ${money(p.totals.potentialConfirmed.recurringCashPerYear)}`, `- Potential (to confirm): ${money(p.totals.potentialToConfirm.recurringCashPerYear)}`,
+      ``, `## Schemes`, ...p.entries.map((e) => `- **${e.name}** — ${e.benefitStatus}, ${e.benefit.kind}. Next: ${e.nextActions[0]?.text ?? "—"} Source: ${e.evidence.sourceUrl}`),
+      ...(p.conflicts.enrolmentConflicts.length ? [``, `## Conflicts`, ...p.conflicts.enrolmentConflicts.map((c) => `- ${c.schemeName}: ${c.status}. Official rule: “${c.restriction.citation.quote}”`)] : []),
+    ];
+    res.set("Content-Type", "text/markdown; charset=utf-8").set("Content-Disposition", 'attachment; filename="fairshare-benefit-report.md"').send(lines.join("\n"));
+  });
+
   // ---------------- Saved schemes ----------------
   r.get("/saved", async (req, res) => ok(res, await db.savedScheme.findMany({ where: { userId: req.user.id }, select: { schemeId: true, createdAt: true } })));
   r.put("/saved/:schemeId", async (req, res) => {
@@ -275,13 +295,39 @@ export function citizenRoutes({ db, config, vault, store, citizen, documents, as
     message: z.string().trim().min(1).max(1000),
     language: z.string().optional(),
     history: z.array(z.strictObject({ role: z.enum(["user", "assistant"]), text: z.string().max(1000) })).max(6).default([]),
+    memberId: z.uuid().optional(),
   });
+  // Idempotency: a retried/double-submitted request (same Idempotency-Key) replays the first
+  // response and is never charged twice. In-flight duplicates share one promise. Per process.
+  const replays = new Map();
+  const IDEMPOTENCY_TTL = 10 * 60_000;
+  const remember = (key, promise) => {
+    replays.set(key, { at: Date.now(), promise });
+    if (replays.size > 5000) for (const [k, v] of replays) if (Date.now() - v.at > IDEMPOTENCY_TTL || replays.size > 5000) replays.delete(k);
+  };
   r.post("/assistant/chat", limiter(60_000, 15), validate(chatBody), async (req, res) => {
+    const idem = req.get("Idempotency-Key");
+    if (idem !== undefined && !/^[A-Za-z0-9_-]{8,80}$/.test(idem)) throw new ApiError(400, "VALIDATION_ERROR", "Invalid Idempotency-Key");
+    const replayKey = idem ? `${req.user.id}:${idem}` : null;
+    const cached = replayKey && replays.get(replayKey);
+    if (cached && Date.now() - cached.at < IDEMPOTENCY_TTL) return ok(res, { ...(await cached.promise), replayed: true });
     const p = await citizen.getProfile(req.user.id);
     const language = req.body.language ?? p.language ?? config.DEFAULT_LANGUAGE;
     if (!lang(config).safeParse(language).success) throw new ApiError(400, "VALIDATION_ERROR", "Unsupported language");
+    // Questions about an authorised household member use that member's own facts.
+    let profile = p.profile, subject = { type: "SELF" };
+    if (req.body.memberId) {
+      const ctx = await citizen.planningContext(req.user.id, { memberId: req.body.memberId });
+      if (!ctx) throw new ApiError(404, "NOT_FOUND", "Family member not found");
+      ({ profile, subject } = ctx);
+    }
     const meter = billing ? { reserve: () => billing.reserve(req.user.id, "aiAssistant") } : null;
-    const out = await assistant.chat({ message: req.body.message, language, profile: p.profile, history: req.body.history, meter, actorId: req.user.id });
+    const work = assistant.chat({ message: req.body.message, language, profile, history: req.body.history, meter, actorId: req.user.id }).then((o) => ({ ...o, subject }));
+    if (replayKey) {
+      remember(replayKey, work);
+      work.catch(() => replays.delete(replayKey));
+    }
+    const out = await work;
     // Answer-mode analytics (no message text): deterministic answers cost nothing upstream.
     if (economics && out.mode !== "ai") economics.record({ actorId: req.user.id, feature: "assistant", provider: "local", model: "deterministic", outcome: out.mode === "verified_template_plan_limit" ? "PLAN_LIMIT_FALLBACK" : out.mode.toUpperCase().slice(0, 40), planId: out.quota?.planId ?? null }).catch(() => {});
     ok(res, out);
