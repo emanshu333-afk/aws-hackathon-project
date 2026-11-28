@@ -13,6 +13,9 @@ import { pathfinder } from "../../engine/pathfinder.js";
 import { onboardingSteps, ONBOARDING_VERSION } from "../../services/onboarding.js";
 import { findDiscrepancies } from "../../engine/discrepancy.js";
 import { ACTIONS } from "../../data/actions.js";
+import { conflictReport } from "../../engine/conflicts.js";
+import { buildPortfolio } from "../../engine/portfolio.js";
+import { NOTIFICATION_TYPES } from "../../services/notifications.js";
 
 export const limiter = (windowMs, limit, keyByUser = true) =>
   rateLimit({
@@ -28,12 +31,14 @@ export const limiter = (windowMs, limit, keyByUser = true) =>
 const schemeId = z.string().regex(/^[a-z0-9_]{2,60}$/);
 const lang = (config) => z.enum(config.SUPPORTED_LANGUAGES);
 
-export function citizenRoutes({ db, config, vault, store, citizen, documents, assistant, translator, receipts }) {
+export function citizenRoutes({ db, config, vault, store, citizen, documents, assistant, translator, receipts, billing = null, economics = null, notifications }) {
   const r = Router();
   const upload = multer({
     storage: multer.memoryStorage(),
     limits: { fileSize: config.UPLOAD_MAX_MB * 1024 * 1024, files: 1, fields: 4 },
   });
+  // Replaced with entitlement gating when billing is wired (see services/billing.js).
+  const gatePortfolio = async (userId, portfolio) => (billing ? billing.gatePortfolio(userId, portfolio) : portfolio);
   const getSchemeOr404 = async (id) => {
     if (!schemeId.safeParse(id).success) throw new ApiError(404, "NOT_FOUND", "Scheme not found");
     const s = await store.getScheme(id);
@@ -125,6 +130,16 @@ export function citizenRoutes({ db, config, vault, store, citizen, documents, as
     ok(res, compatibilityReport(evaluations, ids));
   });
 
+  // ---------------- Conflict engine & benefit portfolio ----------------
+  r.get("/conflicts", async (req, res) => {
+    const ctx = await citizen.planningContext(req.user.id);
+    ok(res, conflictReport(evaluateAll(ctx.schemes, ctx.profile), ctx));
+  });
+  r.get("/portfolio", async (req, res) => {
+    const ctx = await citizen.planningContext(req.user.id);
+    ok(res, await gatePortfolio(req.user.id, buildPortfolio(evaluateAll(ctx.schemes, ctx.profile), ctx)));
+  });
+
   // ---------------- Saved schemes ----------------
   r.get("/saved", async (req, res) => ok(res, await db.savedScheme.findMany({ where: { userId: req.user.id }, select: { schemeId: true, createdAt: true } })));
   r.put("/saved/:schemeId", async (req, res) => {
@@ -164,7 +179,16 @@ export function citizenRoutes({ db, config, vault, store, citizen, documents, as
   });
 
   // ---------------- Notifications (incl. newly-eligible popup) ----------------
-  r.get("/notifications", async (req, res) => ok(res, await db.notification.findMany({ where: { userId: req.user.id }, orderBy: { createdAt: "desc" }, take: 50 })));
+  const notifQuery = z.object({ unread: z.enum(["true", "false"]).optional(), type: z.string().regex(/^[A-Z_]{3,40}$/).optional(), limit: z.coerce.number().int().min(1).max(100).default(50) });
+  r.get("/notifications", async (req, res) => {
+    const q = notifQuery.safeParse(req.query);
+    if (!q.success) throw new ApiError(400, "VALIDATION_ERROR", "Invalid query");
+    ok(res, await db.notification.findMany({ where: { userId: req.user.id, ...(q.data.unread === "true" ? { readAt: null } : {}), ...(q.data.type ? { type: q.data.type } : {}) }, orderBy: { createdAt: "desc" }, take: q.data.limit }));
+  });
+  r.get("/notifications/unread-count", async (req, res) => ok(res, { unread: await db.notification.count({ where: { userId: req.user.id, readAt: null } }) }));
+  r.get("/notification-preferences", async (req, res) => ok(res, await notifications.getPreferences(req.user.id)));
+  const prefBody = z.strictObject({ disabledTypes: z.array(z.enum(Object.keys(NOTIFICATION_TYPES))).max(20) });
+  r.put("/notification-preferences", limiter(60_000, 20), validate(prefBody), async (req, res) => ok(res, await notifications.setPreferences(req.user.id, req.body.disabledTypes), "Preferences saved"));
   r.get("/notifications/popup", async (req, res) => {
     if (!config.FEATURE_ELIGIBILITY_POPUP) return ok(res, { show: false, items: [] });
     const items = await db.notification.findMany({ where: { userId: req.user.id, type: "NEWLY_ELIGIBLE", readAt: null }, orderBy: { createdAt: "desc" }, take: 5 });
@@ -256,7 +280,11 @@ export function citizenRoutes({ db, config, vault, store, citizen, documents, as
     const p = await citizen.getProfile(req.user.id);
     const language = req.body.language ?? p.language ?? config.DEFAULT_LANGUAGE;
     if (!lang(config).safeParse(language).success) throw new ApiError(400, "VALIDATION_ERROR", "Unsupported language");
-    ok(res, await assistant.chat({ message: req.body.message, language, profile: p.profile, history: req.body.history }));
+    const meter = billing ? { reserve: () => billing.reserve(req.user.id, "aiAssistant") } : null;
+    const out = await assistant.chat({ message: req.body.message, language, profile: p.profile, history: req.body.history, meter, actorId: req.user.id });
+    // Answer-mode analytics (no message text): deterministic answers cost nothing upstream.
+    if (economics && out.mode !== "ai") economics.record({ actorId: req.user.id, feature: "assistant", provider: "local", model: "deterministic", outcome: out.mode === "verified_template_plan_limit" ? "PLAN_LIMIT_FALLBACK" : out.mode.toUpperCase().slice(0, 40), planId: out.quota?.planId ?? null }).catch(() => {});
+    ok(res, out);
   });
   r.get("/assistant/tour", limiter(60_000, 20), async (req, res) => {
     const p = await citizen.getProfile(req.user.id);

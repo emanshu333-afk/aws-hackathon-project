@@ -234,7 +234,11 @@ export function makeAssistant({ ai, translator, store }) {
     return { answer: lines.join("\n"), citations: cites.map((c, i) => ({ n: i + 1, ...c })), schemeTextTranslated: language === "en" };
   }
 
-  async function chat({ message, language = "en", profile, history = [], now = new Date() }) {
+  /**
+   * @param meter optional { reserve(): Promise<reservation> } — plan quota for generative calls only.
+   * @param actorId optional user id for cost accounting (never sent to the provider).
+   */
+  async function chat({ message, language = "en", profile, history = [], now = new Date(), meter = null, actorId = null }) {
     const t0 = performance.now();
     const timings = {};
     const mark = (k, since) => (timings[k] = Math.round(performance.now() - since));
@@ -266,19 +270,31 @@ export function makeAssistant({ ai, translator, store }) {
     let out;
     let mode = "ai";
     let rejected = null;
+    let reservation = null;
+    let wasCached = false;
     try {
       t = performance.now();
       if (!sources.length) throw Object.assign(Error(), {code:"NO_EVIDENCE"});
+      // Plan quota is reserved only now, immediately before a real provider call.
+      if (meter) {
+        reservation = await meter.reserve();
+        if (!reservation.ok) throw Object.assign(Error(), { code: "PLAN_AI_LIMIT_REACHED" });
+      }
       const prompt = untrusted(JSON.stringify(sources), "public-evidence");
       let timer;
       const timeout = new Promise((_, reject)=>{ timer=setTimeout(()=>reject(Object.assign(Error(),{code:"TIMEOUT"})),3500); });
-      const {output, model} = await Promise.race([timeout, ai.generate({
+      const {output, model, cached} = await Promise.race([timeout, ai.generate({
         system: SYSTEM, prompt, cache: cacheKey("public-overview-v2",sources,language),
         responseSchema:{type:"OBJECT",properties:{answer:{type:"STRING"},citations:{type:"ARRAY",items:{type:"INTEGER"}}},required:["answer","citations"]},
-        validate:answerValidator, timeoutMs:3000,
+        validate:answerValidator, timeoutMs:3000, feature: "assistant", actorId,
       })]).finally(()=>clearTimeout(timer));
       mark("modelMs", t);
       timings.model = model;
+      // A cache hit has no upstream cost, so it is not charged to the citizen's quota.
+      if (cached) {
+        wasCached = true;
+        await reservation?.release();
+      }
       t = performance.now();
       const parsed=answerValidator.parse(output);
       const selected=sources.filter(c=>parsed.citations.includes(c.n));
@@ -291,7 +307,9 @@ export function makeAssistant({ ai, translator, store }) {
       out={answer:cited.quote+" ["+cited.n+"]",citations:[cited.n],navigateTo:"dashboard"};
       mark("validationMs",t);
     } catch (e) {
-      mode = e.code === "UNSUPPORTED_CLAIMS" ? "verified_template_after_rejection" : "fallback";
+      // Failed, timed-out or rejected AI answers are never charged to the citizen.
+      await reservation?.release();
+      mode = e.code === "UNSUPPORTED_CLAIMS" ? "verified_template_after_rejection" : e.code === "PLAN_AI_LIMIT_REACHED" ? "verified_template_plan_limit" : "fallback";
       t = performance.now();
       const tpl = await templateAnswer({ intent: "ELIGIBILITY", focus, evaluations, language, schemes });
       mark("templateMs", t);
@@ -315,7 +333,8 @@ export function makeAssistant({ ai, translator, store }) {
       navigateTo: out.navigateTo && out.navigateTo !== "none" ? { route: out.navigateTo, description: ROUTES[out.navigateTo] } : null,
       askField: out.askField && FIELDS[out.askField] ? { field: out.askField, question: FIELDS[out.askField].question } : null,
       mode,
-      ...(mode !== "ai" ? { fallbackReason: out.fallbackReason, note: mode === "fallback" ? "AI assistant unavailable — showing verified results directly." : "The AI reply contained claims not found in official sources, so a verified answer is shown instead.", ...(rejected ? { rejected } : {}) } : {}),
+      ...(mode !== "ai" ? { fallbackReason: out.fallbackReason, note: mode === "fallback" ? "AI assistant unavailable — showing verified results directly." : mode === "verified_template_plan_limit" ? "You have used today's AI explanations. Verified answers stay free and unlimited; the limit resets at midnight IST." : "The AI reply contained claims not found in official sources, so a verified answer is shown instead.", ...(rejected ? { rejected } : {}) } : {}),
+      ...(reservation ? { quota: quotaView(reservation, mode === "ai" && !wasCached) } : {}),
       timings,
     };
   }
@@ -328,5 +347,11 @@ export function makeAssistant({ ai, translator, store }) {
 
   return { chat, tour };
 }
+
+/** Quota as the citizen should see it after any release (uncharged requests do not count). */
+const quotaView = (r, charged) => {
+  const used = !r.ok ? r.limit : charged ? r.used : r.used - 1;
+  return { used, limit: r.limit, remaining: Math.max(0, r.limit - used), resetsAt: r.resetsAt, charged, planId: r.planId };
+};
 
 const navFor = (intent) => ({ DOCUMENTS: { route: "documents", description: ROUTES.documents }, COMPATIBILITY: { route: "compatibility", description: ROUTES.compatibility }, ELIGIBILITY: { route: "dashboard", description: ROUTES.dashboard }, HOW_TO_APPLY: { route: "applications", description: ROUTES.applications } })[intent] ?? null;

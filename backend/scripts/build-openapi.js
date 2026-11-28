@@ -7,6 +7,36 @@ const spec = JSON.parse(fs.readFileSync(file, "utf8"));
 const B = "bearer", A = "admin", P = "public";
 // [method, path, auth, tag, summary, example request body?]
 const E = [
+  // Conflict engine, portfolio, family and notifications
+  ["get","/api/v1/me/conflicts",B,"Conflicts","Documented pairwise compatibility, enrolment-derived conflicts (confirmed/potential, cited), prerequisites and profile contradictions"],
+  ["get","/api/v1/me/portfolio",B,"Portfolio","Benefit portfolio: held/applied/potential schemes, benefit types, next actions, totals by status (ranges where combinability is unknown). Optimizer recommendation requires Plus"],
+  ["get","/api/v1/me/family",B,"Family","Household members (summaries) and the plan's member limit"],
+  ["post","/api/v1/me/family",B,"Family","Add a member with consent (guardianConfirmed for minors, memberConsented for adults). 402 PLAN_LIMIT when over the plan limit",{relationship:"PARENT",displayName:"Mother",facts:{dateOfBirth:"1956-04-02",gender:"female",isBpl:true},enrolments:[{schemeId:"pmsby",status:"ENROLLED"}],inheritHousehold:true,consent:{memberConsented:true}}],
+  ["get","/api/v1/me/family/{id}",B,"Family","One member's decrypted details"],
+  ["patch","/api/v1/me/family/{id}",B,"Family","Update a member (null clears a fact). Minors accept only child-relevant fields",{facts:{isBpl:true}}],
+  ["delete","/api/v1/me/family/{id}",B,"Family","Delete a member and all their data"],
+  ["get","/api/v1/me/family/{id}/eligibility",B,"Family","Eligibility for this member using only their facts (+ listed inherited household facts)"],
+  ["get","/api/v1/me/family/{id}/conflicts",B,"Family","Conflicts for this member including other household members' enrolments"],
+  ["get","/api/v1/me/family/{id}/portfolio",B,"Family","Portfolio for this member"],
+  ["get","/api/v1/me/household/plan",B,"Family","Plus: per-person portfolios for the whole household (never merged into one total). 402 PLUS_REQUIRED on Free"],
+  ["get","/api/v1/me/notifications/unread-count",B,"Notifications","Unread notification count for badges"],
+  ["get","/api/v1/me/notification-preferences",B,"Notifications","Notification types, enabled state and daily cap"],
+  ["put","/api/v1/me/notification-preferences",B,"Notifications","Disable notification types (transactional types cannot be disabled)",{disabledTypes:["APPLICATION_REMINDER"]}],
+  // Freemium billing (sandbox provider)
+  ["get","/api/v1/billing/plans",P,"Billing","Plans, entitlements, always-free features and pricing note"],
+  ["post","/api/v1/billing/webhooks/{provider}",P,"Billing","Payment provider webhook. Requires X-FairShare-Signature = hex HMAC-SHA256 of the raw body; idempotent by event id",{id:"sbx_evt_0001abcd",type:"payment.succeeded",data:{orderId:"00000000-0000-0000-0000-000000000000"}}],
+  ["get","/api/v1/me/billing",B,"Billing","Current plan, entitlements, subscription state, today's usage and plans"],
+  ["get","/api/v1/me/billing/usage",B,"Billing","Remaining AI explanations today (verified answers are unlimited)"],
+  ["get","/api/v1/me/billing/history",B,"Billing","Payment orders (latest 50)"],
+  ["post","/api/v1/me/billing/checkout",B,"Billing","Create a PENDING payment order (idempotent per idempotencyKey). Does not activate anything",{planId:"plus",idempotencyKey:"checkout-2026-11-28-a1"}],
+  ["post","/api/v1/me/billing/cancel",B,"Billing","Stop renewal; Plus stays active until the paid period ends"],
+  ["post","/api/v1/me/billing/resume",B,"Billing","Undo a cancellation before the period ends"],
+  ["post","/api/v1/me/billing/sandbox/orders/{id}/complete",B,"Billing","SANDBOX ONLY (refused in production): simulate the provider webhook for your order",{outcome:"success"}],
+  // Admin economics & operations
+  ["get","/api/v1/admin/economics",A,"Admin","AI requests by feature/outcome/plan, tokens, estimated cost (configured prices only), cache hits, deterministic answers, rate limits, retries (query: days)"],
+  ["post","/api/v1/admin/economics/unit",A,"Admin","Unit economics from explicit, labelled assumptions; INCOMPLETE when AI cost is unknown",{conversionRatePct:3,aiCostPerRequestInr:0.05}],
+  ["post","/api/v1/admin/users/{id}/subscription",A,"Admin","Grant a plan for testing without payment (audit-logged)",{planId:"plus",days:7,reason:"Judge demo account"}],
+  ["post","/api/v1/admin/notifications/run-reminders",A,"Admin","Run deadline/document/application reminders and subscription expiry now (asOf outside production)",{asOf:"2026-12-01"}],
   ["post","/api/v1/tools/scam-check",P,"Tools","Local claim and URL analysis. No raw message retention or external lookup.",{message:"PMSBY: annual premium ₹20",language:"en"}],
   ["get","/api/v1/me/pathfinder",B,"Documents","Hypothetical plan with default constraints"],
   ["post","/api/v1/me/pathfinder",B,"Documents","Compare feasible document acquisition plans",{budgetInr:100,allowUnknownCostWithBudget:false}],

@@ -6,7 +6,7 @@ import { log } from "./http.js";
 const config = settings(),
   db = connect(config.DATABASE_URL);
 const app = createApp(db, config);
-const { store, ingestion, citizen } = app.locals.services;
+const { store, ingestion, citizen, notifications, billing } = app.locals.services;
 
 // Idempotent: creates curated schemes/versions only when missing or changed.
 try {
@@ -28,6 +28,13 @@ if (config.INGEST_ENABLED && cron.validate(config.INGEST_CRON)) {
           log.info(await citizen.reevaluateAll(), "Daily re-evaluation finished");
         } catch (e) {
           log.error({ errorType: e.name }, "Nightly job failed");
+        }
+        // Independent of ingestion so a source outage never blocks reminders or expiry.
+        try {
+          log.info(await notifications.runReminders(), "Reminders generated");
+          log.info(await billing.expireDue(), "Subscription expiry processed");
+        } catch (e) {
+          log.error({ errorType: e.name }, "Reminder/expiry job failed");
         }
       },
       { timezone: "Asia/Kolkata", noOverlap: true },

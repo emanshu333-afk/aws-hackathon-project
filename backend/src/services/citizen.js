@@ -3,10 +3,12 @@ import { evaluateAll, rankEligible, barrierReport, classify } from "../engine/in
 import { ELIGIBLE, NEEDS_INFO, NOT_ELIGIBLE } from "../engine/eligibility.js";
 import { FIELDS } from "../engine/fields.js";
 import { DOCUMENT_TYPES } from "../data/documents.js";
+import { enrolmentsOf } from "../engine/conflicts.js";
+import { effectiveProfile } from "./family.js";
 
 const aad = (userId) => `profile:${userId}`;
 
-export function makeCitizenService(db, vault, store) {
+export function makeCitizenService(db, vault, store, { family = null, notifications = null } = {}) {
   async function getProfile(userId) {
     const row = await db.citizenProfile.findUnique({ where: { userId } });
     if (!row) return { profile: {}, language: null, onboardingCompletedAt: null, exists: false };
@@ -52,6 +54,7 @@ export function makeCitizenService(db, vault, store) {
    */
   /** Create a notification at most once per dedupe key (unique index makes this race-safe). */
   async function notifyOnce(data) {
+    if (notifications) return (await notifications.send(data)).created;
     try {
       await db.notification.create({ data });
       return true;
@@ -170,6 +173,36 @@ export function makeCitizenService(db, vault, store) {
     };
   }
 
+  /**
+   * Inputs for conflict and portfolio planning for the account holder (memberId = null) or one of
+   * their household members. Each person is evaluated on THEIR OWN facts (plus inherited household
+   * facts); other people's holdings only enter through household-scoped enrolment implications.
+   * Returns null when memberId does not belong to this account.
+   */
+  async function planningContext(userId, { memberId = null, now = new Date() } = {}) {
+    const [owner, schemes, apps, members] = await Promise.all([
+      getProfile(userId),
+      store.activeSchemes(),
+      db.application.findMany({ where: { userId }, select: { schemeId: true, status: true, submittedAt: true } }),
+      family ? family.listFull(userId) : [],
+    ]);
+    const ownerEnrolments = enrolmentsOf(owner.profile, apps);
+    const memberEnrolments = (m) => enrolmentsOf(m.facts, m.enrolments).map((e) => ({ ...e, memberRef: m.id }));
+    if (!memberId) {
+      return { schemes, now, subject: { type: "SELF" }, profile: owner.profile, enrolments: ownerEnrolments, householdEnrolments: members.flatMap(memberEnrolments) };
+    }
+    const member = members.find((m) => m.id === memberId);
+    if (!member) return null;
+    const { profile, inheritedFields } = effectiveProfile(member, owner.profile);
+    return {
+      schemes, now,
+      subject: { type: "MEMBER", memberId: member.id, relationship: member.relationship, isMinor: member.isMinor, displayName: member.displayName, inheritedFields },
+      profile,
+      enrolments: enrolmentsOf(member.facts, member.enrolments),
+      householdEnrolments: [...ownerEnrolments.map((e) => ({ ...e, memberRef: "account-holder" })), ...members.filter((m) => m.id !== member.id).flatMap(memberEnrolments)],
+    };
+  }
+
   /** Right to erasure: remove all citizen data except the login account. */
   async function deleteCitizenData(userId) {
     await db.$transaction([
@@ -181,9 +214,11 @@ export function makeCitizenService(db, vault, store) {
       db.userDocument.deleteMany({ where: { userId } }),
       db.documentExtraction.deleteMany({ where: { userId } }),
       db.eligibilityReceipt.deleteMany({ where: { userId } }),
+      db.householdMember.deleteMany({ where: { ownerId: userId } }),
+      db.notificationPreference.deleteMany({ where: { userId } }),
       db.user.update({ where: { id: userId }, data: { phoneHash: null } }),
     ]);
   }
 
-  return { getProfile, saveProfile, reevaluate, reevaluateAll, dashboard, deleteCitizenData };
+  return { getProfile, saveProfile, reevaluate, reevaluateAll, dashboard, deleteCitizenData, planningContext, notifyOnce };
 }

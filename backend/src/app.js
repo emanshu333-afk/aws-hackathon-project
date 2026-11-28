@@ -33,6 +33,12 @@ import { makeAssistant } from "./services/assistant.js";
 import { makeIngestion } from "./services/ingestion.js";
 import { makeReceiptService } from "./services/receipts.js";
 import { FIELDS, STATES } from "./engine/fields.js";
+import { makeEconomicsService } from "./services/economics.js";
+import { makeNotificationService } from "./services/notifications.js";
+import { makeFamilyService } from "./services/family.js";
+import { makeBillingService } from "./services/billing.js";
+import { familyRoutes, householdRoutes } from "./modules/family/routes.js";
+import { publicBillingRoutes, citizenBillingRoutes } from "./modules/billing/routes.js";
 
 /** Build the service container. Every dependency can be overridden (tests inject fakes). */
 export function buildServices(db, config, overrides = {}) {
@@ -48,13 +54,19 @@ export function buildServices(db, config, overrides = {}) {
   };
   const store = overrides.store ?? makeSchemeStore(db, { requireHumanVerification: config.REQUIRE_HUMAN_VERIFICATION, onChange });
   const sources = overrides.sources ?? makeSourceService(db, config, { fetcher: overrides.fetcher });
-  const citizen = overrides.citizen ?? makeCitizenService(db, vault, store);
+  const economics = overrides.economics ?? makeEconomicsService(db, config);
+  // Persist provider usage (tokens, cost estimate, outcome — never text). Best-effort.
+  ai.setUsageSink?.((event) => economics.record(event));
+  const notifications = overrides.notifications ?? makeNotificationService(db, config, { store });
+  const family = overrides.family ?? makeFamilyService(db, vault);
+  const citizen = overrides.citizen ?? makeCitizenService(db, vault, store, { family, notifications });
   citizenRef = citizen;
+  const billing = overrides.billing ?? makeBillingService(db, config, { notifications });
   const documents = overrides.documents ?? makeDocumentService(db, vault, { ai, citizen });
   const assistant = overrides.assistant ?? makeAssistant({ ai, translator, store });
   const ingestion = overrides.ingestion ?? makeIngestion(db, config, { ai, sources, store, log });
   const receipts = overrides.receipts ?? makeReceiptService(db, { store, citizen, config });
-  return { db, config, vault, ai, translator, dataGov, store, sources, citizen, documents, assistant, ingestion, receipts };
+  return { db, config, vault, ai, translator, dataGov, store, sources, citizen, documents, assistant, ingestion, receipts, economics, notifications, family, billing };
 }
 
 export function createApp(db, config, overrides = {}) {
@@ -76,7 +88,8 @@ export function createApp(db, config, overrides = {}) {
       methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     }),
   );
-  app.use(express.json({ limit: "16kb" }));
+  // Payment webhooks are verified against the exact bytes received, so keep them for that path only.
+  app.use(express.json({ limit: "16kb", verify: (req, res, buf) => { if (req.originalUrl.startsWith("/api/v1/billing/webhooks/")) req.rawBody = Buffer.from(buf); } }));
   const live = (req, res) => ok(res, { status: "up" });
   app.get("/health", live);
   app.get("/ready", async (req, res) => {
@@ -118,6 +131,7 @@ export function createApp(db, config, overrides = {}) {
         governmentData: services.dataGov.enabled(),
         translation: services.translator.providers(),
       },
+      billing: { provider: config.PAYMENTS_PROVIDER, sandbox: services.billing.sandboxAllowed(), currency: "INR" },
       uploadMaxMb: config.UPLOAD_MAX_MB,
       states: STATES,
       fields: Object.fromEntries(Object.entries(FIELDS).map(([k, d]) => [k, { type: d.type, label: d.label, question: d.question, values: d.values, correctable: Boolean(d.correctable) }])),
@@ -132,6 +146,10 @@ export function createApp(db, config, overrides = {}) {
   api.use("/users", userRoutes(db, auth));
   api.use("/schemes", schemeRoutes(services));
   api.use("/eligibility", checkRoutes(services));
+  api.use("/billing", publicBillingRoutes(services));
+  api.use("/me/billing", auth, citizenBillingRoutes(services));
+  api.use("/me/family", auth, familyRoutes(services));
+  api.use("/me/household", auth, householdRoutes(services));
   api.use("/me", auth, citizenRoutes(services));
   api.use("/admin", auth, roles("ADMIN"), adminRoutes(services));
   app.use("/api/v1", api);

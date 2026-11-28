@@ -6,8 +6,9 @@ import { hostAllowed } from "../../lib/fetcher.js";
 import { normalizeText } from "../../lib/fetcher.js";
 import { citationsOf } from "../../services/sources.js";
 import { humanReviewItems } from "../../services/review-queue.js";
+import { unitEconomics } from "../../services/economics.js";
 
-export function adminRoutes({ db, config, store, ingestion, citizen, ai, dataGov, translator }) {
+export function adminRoutes({ db, config, store, ingestion, citizen, ai, dataGov, translator, economics, billing, notifications }) {
   const r = Router();
   const uuid = z.uuid();
 
@@ -98,5 +99,31 @@ export function adminRoutes({ db, config, store, ingestion, citizen, ai, dataGov
   });
 
   r.get("/audit-log", async (req, res) => ok(res, await db.auditLog.findMany({ orderBy: { createdAt: "desc" }, take: 100 })));
+
+  // ---------------- AI economics & monetisation ----------------
+  r.get("/economics", async (req, res) => {
+    const days = z.coerce.number().int().min(1).max(365).default(30).safeParse(req.query.days);
+    if (!days.success) throw new ApiError(400, "VALIDATION_ERROR", "days must be 1-365");
+    ok(res, await economics.report({ days: days.data }));
+  });
+  const ueBody = z.strictObject(Object.fromEntries(["priceInr", "paymentFeePct", "taxPct", "conversionRatePct", "aiRequestsPerFreeUserMonth", "aiRequestsPerPlusUserMonth", "infraCostPerUserMonthInr", "fixedMonthlyCostInr", "aiCostPerRequestInr"].map((k) => [k, z.number().min(0).max(1e7).optional()])));
+  r.post("/economics/unit", validate(ueBody), async (req, res) => {
+    const measured = (await economics.report({ days: 30 })).measuredAiCostPerRequestInr;
+    const aiCostPerRequestInr = req.body.aiCostPerRequestInr ?? measured;
+    ok(res, unitEconomics({ priceInr: config.PLAN_PLUS_PRICE_INR, ...req.body, aiCostPerRequestInr, aiCostSource: req.body.aiCostPerRequestInr != null ? "PROVIDED" : measured != null ? "MEASURED_LAST_30_DAYS" : undefined }));
+  });
+  const grantBody = z.strictObject({ planId: z.enum(["plus"]), days: z.number().int().min(1).max(366), reason: z.string().trim().min(3).max(200) });
+  r.post("/users/:id/subscription", validate(grantBody), async (req, res) => {
+    if (!uuid.safeParse(req.params.id).success || !(await db.user.findUnique({ where: { id: req.params.id }, select: { id: true } }))) throw new ApiError(404, "NOT_FOUND", "User not found");
+    const out = await billing.grant(req.params.id, req.body.planId, req.body.days);
+    await db.auditLog.create({ data: { actorId: req.user.id, action: "SUBSCRIPTION_GRANTED", target: `user:${req.params.id}`, meta: { planId: req.body.planId, days: req.body.days, reason: req.body.reason } } });
+    ok(res, out, "Plan granted for testing (no payment)");
+  });
+  const jobBody = z.strictObject({ asOf: z.iso.date().optional() });
+  r.post("/notifications/run-reminders", validate(jobBody), async (req, res) => {
+    if (req.body.asOf && config.NODE_ENV === "production") throw new ApiError(400, "VALIDATION_ERROR", "asOf is only available outside production");
+    const now = req.body.asOf ? new Date(`${req.body.asOf}T06:00:00Z`) : new Date();
+    ok(res, { reminders: await notifications.runReminders({ now }), subscriptions: await billing.expireDue(now) });
+  });
   return r;
 }
