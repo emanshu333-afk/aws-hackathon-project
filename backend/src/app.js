@@ -39,6 +39,9 @@ import { makeFamilyService } from "./services/family.js";
 import { makeBillingService } from "./services/billing.js";
 import { familyRoutes, householdRoutes } from "./modules/family/routes.js";
 import { publicBillingRoutes, citizenBillingRoutes } from "./modules/billing/routes.js";
+import { labRoutes } from "./modules/lab/routes.js";
+import { makeLab } from "./services/lab.js";
+import { fileURLToPath } from "node:url";
 
 /** Build the service container. Every dependency can be overridden (tests inject fakes). */
 export function buildServices(db, config, overrides = {}) {
@@ -76,17 +79,21 @@ export function createApp(db, config, overrides = {}) {
   app.disable("x-powered-by");
   app.set("trust proxy", config.NODE_ENV === "production" ? 1 : false);
   app.use(requestContext, helmet());
+  // System Lab: explicit opt-in, never in production (settings() also refuses the flag there).
+  const labEnabled = config.DEMO_LAB_ENABLED === true && config.NODE_ENV !== "production";
+  // The lab page is served by this server, so its requests are same-origin. Only in lab mode is the
+  // server's own origin accepted in addition to CORS_ORIGINS; production behaviour is unchanged.
+  const originAllowed = (req, origin) => config.CORS_ORIGINS.includes(origin) || (labEnabled && origin === `${req.protocol}://${req.get("host")}`);
   app.use(
-    cors({
-      origin: (origin, callback) =>
-        callback(
-          origin && !config.CORS_ORIGINS.includes(origin) ? forbidden() : null,
-          Boolean(origin),
-        ),
-      credentials: true,
-      allowedHeaders: ["Authorization", "Content-Type", "X-Requested-With"],
-      exposedHeaders: ["X-Request-Id"],
-      methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    cors((req, callback) => {
+      const origin = req.get("Origin");
+      callback(origin && !originAllowed(req, origin) ? forbidden() : null, {
+        origin: Boolean(origin),
+        credentials: true,
+        allowedHeaders: ["Authorization", "Content-Type", "X-Requested-With", "Idempotency-Key"],
+        exposedHeaders: ["X-Request-Id"],
+        methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+      });
     }),
   );
   // Payment webhooks are verified against the exact bytes received, so keep them for that path only.
@@ -142,7 +149,7 @@ export function createApp(db, config, overrides = {}) {
     message:z.string().trim().min(1).max(4000), language:z.enum(["en","hi","pa"]).default("en"),
     schemeId:z.string().regex(/^[a-z0-9_]{2,60}$/).optional(),
   })), async(req,res)=>ok(res,analyzeMessage(req.body,await services.store.activeSchemes())));
-  api.use("/auth", authRoutes(db, config));
+  api.use("/auth", authRoutes(db, config, { originAllowed }));
   const auth = authenticated(db, config);
   api.use("/users", userRoutes(db, auth));
   api.use("/schemes", schemeRoutes(services));
@@ -153,7 +160,9 @@ export function createApp(db, config, overrides = {}) {
   api.use("/me/household", auth, householdRoutes(services));
   api.use("/me", auth, citizenRoutes(services));
   api.use("/admin", auth, roles("ADMIN"), adminRoutes(services));
+  if (labEnabled) api.use("/lab", auth, roles("ADMIN"), labRoutes(makeLab(services, { getApp: () => app })));
   app.use("/api/v1", api);
+  if (labEnabled) app.use("/lab", express.static(fileURLToPath(new URL("../public/lab/", import.meta.url)), { index: "index.html" }));
   if (config.NODE_ENV === "development") {
     app.get("/openapi.json", (req, res) => res.json(spec));
     app.use("/docs", swagger.serve, swagger.setup(spec));

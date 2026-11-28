@@ -254,6 +254,14 @@ export function buildPortfolio(evaluations, ctx = {}) {
       pendingApplications: totalsFor(applied, pairsAmong(applied)),
       potentialConfirmed: totalsFor(confirmedRec, pairsAmong(confirmedRec)),
       potentialToConfirm: totalsFor(toConfirmRec, pairsAmong(toConfirmRec)),
+      // Same-kind cash benefits in DIFFERENT groups whose combinability is unknown/conditional:
+      // each group's figure is honest alone, but readers must not add the groups together.
+      crossGroupOverlaps: report.pairwise
+        .filter((p) => [CONDITIONAL_STATUS, UNKNOWN_STATUS].includes(p.status))
+        .map((p) => p.schemes.map((id) => entries.find((e) => e.schemeId === id)))
+        .filter(([a, b]) => a && b && a.benefit.summable && b.benefit.summable && a.categories.some((c) => b.categories.includes(c)))
+        .filter(([a, b]) => { const g = (e) => (held.includes(e) ? "reported" : applied.includes(e) ? "pending" : confirmedRec.includes(e) ? "confirmed" : toConfirmRec.includes(e) ? "toConfirm" : null); return g(a) && g(b) && g(a) !== g(b); })
+        .map(([a, b]) => ({ schemes: [a.schemeId, b.schemeId], reason: "Same kind of benefit in different groups; no official rule says whether both can be received." })),
       note: "Groups are never added together. Amounts are official rates for planning only — not a promise of payment. Receipt of money cannot be verified by FairShare.",
     },
     conflicts: { enrolmentConflicts: report.enrolmentConflicts, contradictions: report.contradictions, summary: report.summary },

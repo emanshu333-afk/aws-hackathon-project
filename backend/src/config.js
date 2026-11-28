@@ -120,6 +120,8 @@ export function settings(input = process.env) {
       // "sandbox" = clearly labelled simulated payments (refused in production); "none" = billing off.
       PAYMENTS_PROVIDER: z.enum(["sandbox", "none"]).default("sandbox"),
       PAYMENT_WEBHOOK_SECRET: optionalSecret,
+      // System Lab / Judge Demo Mode: admin-only fault injection on synthetic fixtures. Never in production.
+      DEMO_LAB_ENABLED: flag("false"),
       NOTIFICATION_DAILY_CAP: z.coerce.number().int().min(1).max(100).default(10),
       DEADLINE_REMINDER_DAYS: days("14,3"),
       FEATURE_ONBOARDING_TOUR: flag("true"),
@@ -138,6 +140,8 @@ export function settings(input = process.env) {
     parsed.data.CORS_ORIGINS.some((s) => !s.startsWith("https://"))
   )
     throw Error("Production requires HTTPS frontend origins");
+  if (parsed.data.NODE_ENV === "production" && parsed.data.DEMO_LAB_ENABLED)
+    throw Error("DEMO_LAB_ENABLED must not be set in production");
   if (!parsed.data.SUPPORTED_LANGUAGES.includes(parsed.data.DEFAULT_LANGUAGE))
     throw Error("DEFAULT_LANGUAGE must be one of SUPPORTED_LANGUAGES");
   return parsed.data;

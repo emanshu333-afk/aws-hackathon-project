@@ -70,7 +70,9 @@ export function makeNotificationService(db, config, { store } = {}) {
   }
 
   /** Nightly: deadline, document-expiry and stale-application reminders. Idempotent. */
-  async function runReminders({ now = new Date() } = {}) {
+  async function runReminders({ now = new Date(), userIds = null } = {}) {
+    // Optional scope (System Lab / staged runs): never touch users outside userIds.
+    const scope = userIds ? { userId: { in: userIds } } : {};
     const today = istDate(now).iso;
     const stats = { deadline: 0, documentExpiry: 0, application: 0, skipped: 0 };
     const tally = (r, key) => (r.created ? stats[key]++ : stats.skipped++);
@@ -82,21 +84,21 @@ export function makeNotificationService(db, config, { store } = {}) {
       const t = reminderThreshold(left, config.DEADLINE_REMINDER_DAYS);
       if (t === null) continue;
       const [eligible, planning] = await Promise.all([
-        db.eligibilitySnapshot.findMany({ where: { schemeId: scheme.id, status: "ELIGIBLE" }, select: { userId: true } }),
-        db.application.findMany({ where: { schemeId: scheme.id, status: { in: ["PLANNING", "DOCUMENTS_READY"] } }, select: { userId: true } }),
+        db.eligibilitySnapshot.findMany({ where: { schemeId: scheme.id, status: "ELIGIBLE", ...scope }, select: { userId: true } }),
+        db.application.findMany({ where: { schemeId: scheme.id, status: { in: ["PLANNING", "DOCUMENTS_READY"] }, ...scope }, select: { userId: true } }),
       ]);
-      const submitted = new Set((await db.application.findMany({ where: { schemeId: scheme.id, status: { in: ["SUBMITTED", "APPROVED"] } }, select: { userId: true } })).map((a) => a.userId));
+      const submitted = new Set((await db.application.findMany({ where: { schemeId: scheme.id, status: { in: ["SUBMITTED", "APPROVED"] }, ...scope }, select: { userId: true } })).map((a) => a.userId));
       for (const userId of new Set([...eligible, ...planning].map((r) => r.userId))) {
         if (submitted.has(userId)) continue;
         tally(await send({ userId, type: "DEADLINE_APPROACHING", schemeId: scheme.id, dedupeKey: `deadline:${scheme.id}:${dl.date}:${t}`, title: `${left === 0 ? "Last day" : `${left} day(s) left`} to apply: ${scheme.name}`, body: `The application deadline for ${scheme.name} is ${dl.date} according to ${dl.source === "CITED_WINDOW" ? "the official source" : "the reviewed scheme record"}. Check the official website before applying.` }, { now }), "deadline");
       }
     }
-    const docs = await db.userDocument.findMany({ where: { expiresOn: { gte: new Date(`${today}T00:00:00Z`), lte: new Date(Date.parse(`${today}T00:00:00Z`) + 30 * DAY) } }, select: { userId: true, docType: true, expiresOn: true } });
+    const docs = await db.userDocument.findMany({ where: { ...scope, expiresOn: { gte: new Date(`${today}T00:00:00Z`), lte: new Date(Date.parse(`${today}T00:00:00Z`) + 30 * DAY) } }, select: { userId: true, docType: true, expiresOn: true } });
     for (const d of docs) {
       const on = d.expiresOn.toISOString().slice(0, 10);
       tally(await send({ userId: d.userId, type: "DOCUMENT_EXPIRING", dedupeKey: `doc-expiry:${d.docType}:${on}`, title: "A saved document expires soon", body: `Your saved ${d.docType.replaceAll("_", " ")} expires on ${on}. Renew it before applying for schemes that need it.` }, { now }), "documentExpiry");
     }
-    const stale = await db.application.findMany({ where: { status: { in: ["PLANNING", "DOCUMENTS_READY"] }, updatedAt: { lt: new Date(now.getTime() - 14 * DAY) } }, select: { id: true, userId: true, schemeId: true, updatedAt: true } });
+    const stale = await db.application.findMany({ where: { ...scope, status: { in: ["PLANNING", "DOCUMENTS_READY"] }, updatedAt: { lt: new Date(now.getTime() - 14 * DAY) } }, select: { id: true, userId: true, schemeId: true, updatedAt: true } });
     for (const a of stale)
       tally(await send({ userId: a.userId, type: "APPLICATION_REMINDER", schemeId: a.schemeId, dedupeKey: `app-reminder:${a.id}:${a.updatedAt.toISOString().slice(0, 10)}`, title: "Continue your application", body: "You started planning an application more than two weeks ago. Update its status or continue where you left off." }, { now }), "application");
     return stats;

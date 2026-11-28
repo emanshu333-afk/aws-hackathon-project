@@ -166,6 +166,15 @@ describe("benefit portfolio", () => {
     expect(e.eligibility).toBe("COMING_SOON");
     expect(e.nextActions).toEqual([expect.objectContaining({ type: "WAIT" })]);
   });
+  it("flags same-kind cash benefits split across status groups instead of letting them look additive", () => {
+    const p = buildPortfolio(evals(widow), { profile: widow, now: NOW });
+    const t = p.totals;
+    // Whatever the grouping, any unknown-combinability pension pair across groups must be listed.
+    const groupOf = (id) => (t.potentialConfirmed.includedSchemes.includes(id) ? "c" : t.potentialToConfirm.includedSchemes.includes(id) ? "t" : null);
+    const split = [["ignoaps", "ignwps"], ["ignoaps", "pb_old_age_pension"], ["ignwps", "pb_old_age_pension"]].filter(([a, b]) => groupOf(a) && groupOf(b) && groupOf(a) !== groupOf(b));
+    for (const [a, b] of split) expect(t.crossGroupOverlaps.some((o) => o.schemes.includes(a) && o.schemes.includes(b))).toBe(true);
+    expect(Array.isArray(t.crossGroupOverlaps)).toBe(true);
+  });
   it("totalsFor treats CONDITIONAL pairs as a range", () => {
     const mk = (id, annualInr) => ({ schemeId: id, categories: ["x"], benefit: { kind: "RECURRING_CASH", summable: true, annualInr } });
     const t = totalsFor([mk("a", 1000), mk("b", 500)], [{ schemes: ["a", "b"], status: "CONDITIONAL" }]);

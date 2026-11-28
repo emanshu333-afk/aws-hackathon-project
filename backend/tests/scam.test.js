@@ -48,6 +48,11 @@ describe("offline scam check", () => {
     ["PMSBY annual premium is Rs 50 per year", "CONTRADICTED"],
     ["PMSBY annual premium is ₹20 per month", "UNVERIFIED"],
     ["PMSBY annual premium is ₹20 per year. Send OTP to claim", "SUSPICIOUS"],
+    // Fee demands attached to genuine scheme names, in common wordings.
+    ["PM Ujjwala: pay ₹500 processing fee to get your free gas connection", "SUSPICIOUS"],
+    ["PMAY: transfer Rs 2,000 activation charge to release your subsidy", "SUSPICIOUS"],
+    ["Jan Dhan: pay Rs. 99 to the agent for account approval", "SUSPICIOUS"],
+    ["उज्ज्वला: प्रोसेसिंग शुल्क जमा करें", "SUSPICIOUS"],
   ])("%s", (message, result) => {
     expect(analyze(message).result).toBe(result);
   });

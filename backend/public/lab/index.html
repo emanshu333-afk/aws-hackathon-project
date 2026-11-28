@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FairShare System Lab — Judge Demo Mode</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">₹</span>
+      <div>
+        <h1>FairShare System Lab</h1>
+        <p class="sub">Judge Demo Mode — real backend logic, synthetic data</p>
+      </div>
+    </div>
+    <div class="banner" role="note">SYNTHETIC CITIZENS · SANDBOX PAYMENTS (NO REAL MONEY) · SIMULATED AI PROVIDER FAULTS</div>
+  </header>
+
+  <main>
+    <section id="login" class="card narrow" aria-labelledby="login-title">
+      <h2 id="login-title">Administrator sign-in</h2>
+      <p class="muted">The lab is available only to administrators, only when <code>DEMO_LAB_ENABLED=true</code>, and never in production.</p>
+      <form id="login-form">
+        <label>Email <input name="email" type="email" autocomplete="username" required></label>
+        <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+        <button type="submit" class="primary">Sign in</button>
+        <p id="login-error" class="error" role="alert"></p>
+      </form>
+    </section>
+
+    <section id="app" hidden>
+      <nav class="tabs" role="tablist" aria-label="Views">
+        <button role="tab" aria-selected="true" data-tab="lab" id="tab-lab">System Lab</button>
+        <button role="tab" aria-selected="false" data-tab="citizen" id="tab-citizen">Citizen experience</button>
+        <button role="tab" aria-selected="false" data-tab="pricing" id="tab-pricing">Pricing &amp; subscription</button>
+      </nav>
+
+      <div data-panel="lab" role="tabpanel" aria-labelledby="tab-lab">
+        <div class="toolbar card">
+          <div>
+            <button id="run-all" class="primary">Run all demo tests</button>
+            <button id="reset">Reset demo environment</button>
+          </div>
+          <div id="summary" class="summary" aria-live="polite">Not run yet.</div>
+        </div>
+        <div id="categories"></div>
+      </div>
+
+      <div data-panel="citizen" role="tabpanel" aria-labelledby="tab-citizen" hidden>
+        <div class="card plan-bar" id="plan-bar" aria-live="polite">Loading plan…</div>
+        <div class="grid">
+          <section class="card" aria-labelledby="chat-title">
+            <h2 id="chat-title">Assistant</h2>
+            <p class="muted">Eligibility, documents and how-to-apply are answered by FairShare's own engine (unlimited). Open explanations use AI and count against the daily allowance.</p>
+            <form id="chat-form" class="row">
+              <input name="message" aria-label="Question" value="Tell me about PMSBY" required>
+              <button class="primary">Ask</button>
+            </form>
+            <div class="chips" id="chat-chips"></div>
+            <div id="chat-out"></div>
+          </section>
+          <section class="card" aria-labelledby="scam-title">
+            <h2 id="scam-title">Fake scheme checker <span class="free">Always free</span></h2>
+            <form id="scam-form">
+              <textarea name="message" rows="3" aria-label="Suspicious message">PM Ujjwala: pay ₹500 processing fee and share the OTP to get free gas at http://pmuy-gov.in.claim.xyz</textarea>
+              <button class="primary">Check message</button>
+            </form>
+            <div id="scam-out"></div>
+          </section>
+          <section class="card wide" aria-labelledby="pf-title">
+            <h2 id="pf-title">Benefit portfolio &amp; premium dashboard</h2>
+            <div class="row"><button id="pf-load">Refresh</button><button id="pf-report">Download report (Plus)</button></div>
+            <div id="pf-out"></div>
+          </section>
+          <section class="card" aria-labelledby="fam-title">
+            <h2 id="fam-title">Family</h2>
+            <form id="fam-form" class="stack">
+              <div class="row">
+                <label>Relationship <select name="relationship"><option>PARENT</option><option>SPOUSE</option><option>CHILD</option><option>SIBLING</option><option>GRANDPARENT</option></select></label>
+                <label>Date of birth <input name="dob" type="date" value="1951-02-02" required></label>
+              </div>
+              <label class="check"><input type="checkbox" name="consent" required> They agreed (or I am the child's guardian)</label>
+              <button class="primary">Add synthetic member</button>
+            </form>
+            <div id="fam-out"></div>
+          </section>
+          <section class="card" aria-labelledby="notif-title">
+            <h2 id="notif-title">Notifications <span id="unread" class="badge"></span></h2>
+            <div class="row"><button id="notif-load">Refresh</button><button id="notif-read">Mark all read</button></div>
+            <ul id="notif-out" class="list"></ul>
+          </section>
+          <section class="card" aria-labelledby="doc-title">
+            <h2 id="doc-title">Document plan</h2>
+            <button id="doc-load">Build plan</button>
+            <div id="doc-out"></div>
+          </section>
+        </div>
+      </div>
+
+      <div data-panel="pricing" role="tabpanel" aria-labelledby="tab-pricing" hidden>
+        <div class="card notice">Government scheme information, eligibility checks, official application links, conflict warnings and fraud protection are <strong>free for everyone</strong>. FairShare charges only for extra AI assistance and convenience. Prices are experimental and configurable.</div>
+        <div class="row center"><span class="muted">Billing period:</span>
+          <div role="radiogroup" aria-label="Billing period" class="seg"><button data-interval="monthly" aria-pressed="true">Monthly</button><button data-interval="yearly" aria-pressed="false">Yearly</button></div>
+        </div>
+        <div id="plans" class="plans"></div>
+        <section class="card" aria-labelledby="checkout-title">
+          <h2 id="checkout-title">Checkout <span class="sandbox">SANDBOX</span></h2>
+          <div id="checkout-out" aria-live="polite"><p class="muted">Choose FairShare Plus above to start a sandbox checkout. No card details are collected and no money moves.</p></div>
+        </section>
+        <section class="card" aria-labelledby="sub-title">
+          <h2 id="sub-title">Subscription settings</h2>
+          <div id="sub-out"></div>
+        </section>
+      </div>
+    </section>
+  </main>
+  <footer class="muted small">All people, payments and fixture schemes shown here are synthetic. Fixture schemes are labelled "LAB FIXTURE" and are never published to citizens.</footer>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

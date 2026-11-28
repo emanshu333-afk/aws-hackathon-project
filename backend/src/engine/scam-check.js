@@ -50,7 +50,9 @@ const signals = [
   ],
   [
     "ADVANCE_PAYMENT",
-    /(?:registration fee|advance payment|pay first|pay now|send money|पहले भुगतान|पंजीकरण शुल्क|ਪਹਿਲਾਂ ਭੁਗਤਾਨ|ਰਜਿਸਟ੍ਰੇਸ਼ਨ ਫੀਸ)/iu,
+    // Fee demands in their many wordings ("processing fee", "activation charge", "pay ₹500"),
+    // excluding a stated insurance premium, which is a genuine scheme cost.
+    /(?:registration fee|advance payment|pay first|pay now|send money|पहले भुगतान|पंजीकरण शुल्क|ਪਹਿਲਾਂ ਭੁਗਤਾਨ|ਰਜਿਸਟ੍ਰੇਸ਼ਨ ਫੀਸ)|(?:processing|service|activation|verification|application|kyc|clearance|release|approval|delivery|file|form)\s+(?:fee|fees|charge|charges)\b|\b(?:pay|deposit|transfer|send)\s+(?:₹|rs\.?|inr|rupees)\s*\d[\d,]*(?!.{0,20}premium)|(?:प्रोसेसिंग|सेवा|आवेदन)\s*(?:शुल्क|फीस|चार्ज)|ਫੀਸ\s*ਭਰੋ/iu,
   ],
   [
     "SENSITIVE_ID_REQUEST",

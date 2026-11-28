@@ -54,7 +54,7 @@ export function authenticated(db, config) {
     next();
   };
 }
-export function authRoutes(db, config) {
+export function authRoutes(db, config, { originAllowed = (req, origin) => config.CORS_ORIGINS.includes(origin) } = {}) {
   const router = Router();
   const options = {
     httpOnly: true,
@@ -74,7 +74,7 @@ export function authRoutes(db, config) {
     if (
       req.method === "POST" &&
       (req.get("X-Requested-With") !== "tech4society" ||
-        (req.get("Origin") && !config.CORS_ORIGINS.includes(req.get("Origin"))))
+        (req.get("Origin") && !originAllowed(req, req.get("Origin"))))
     )
       throw forbidden();
     next();

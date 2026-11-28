@@ -24,6 +24,7 @@
     "keys:reencrypt": "node --env-file=.env scripts/ops.js reencrypt",
     "reevaluate": "node --env-file=.env scripts/ops.js reevaluate",
     "demo": "node scripts/demo.js",
+    "lab": "node --env-file=.env scripts/lab-server.js",
     "demo:fairshare": "node --env-file=.env scripts/demo-fairshare.js",
     "benchmark": "node scripts/benchmark.js && node scripts/benchmark-portfolio.js",
     "docs:openapi": "node scripts/build-openapi.js"
