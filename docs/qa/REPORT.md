@@ -18,15 +18,16 @@
 - **API Mode (`Live Backend API`):** Expects backend endpoints documented in `docs/design/backend-requests.md` and `frontend/src/api/contract.ts`.
 
 ## Verification Results (Observed)
+- **Above-the-Fold Acceptance Test (`1366×768` & `390×844`):** Both viewports show the first scheme title, why it matched, application status, and `View match →` action completely above the fold without scrolling (`allAboveFold: true`, zero horizontal overflow).
 - **Typecheck, Unit Tests, & Production Build:** `tsc --noEmit` (0 errors), `vitest run` (6/6 tests passing), `vite build` (exit code 0).
 - **Headless Chrome & Axe (`@axe-core/playwright`):**
-  - `Dashboard`, `Evidence Sheet`, and `/design-lab`: 0 serious/critical axe violations after swatch contrast fix.
+  - `Dashboard`, `Evidence Sheet`, and `/design-lab`: 0 serious/critical axe violations.
   - Fonts loaded: `Newsreader`, `Noto Sans`, `Noto Sans Devanagari`, `Noto Sans Gurmukhi`.
-  - Responsive checks: zero horizontal overflow at `1440px`, `768px`, and `390px` / `360px`.
 
 ## Screenshots (`docs/qa/`)
+- `docs/qa/fairshare-dashboard-1366-fold.png`
 - `docs/qa/fairshare-dashboard-1440.png`
-- `docs/qa/fairshare-design-lab.png`
-- `docs/qa/fairshare-review.png`
-- `docs/qa/fairshare-evidence-punjabi.png`
+- `docs/qa/fairshare-mobile-390-fold.png`
 - `docs/qa/fairshare-mobile-390.png`
+- `docs/qa/fairshare-design-lab.png`
+- `docs/qa/fairshare-evidence-punjabi.png`

@@ -2,9 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import {
   ArrowLeft,
+  BellRing,
   CheckCircle2,
   ExternalLink,
   HelpCircle,
+  MessageSquareText,
   XCircle,
 } from 'lucide-react';
 import type {
@@ -35,6 +37,7 @@ interface EvidenceSheetProps {
     field: 'annualFamilyIncomeInr' | 'class12Percentile',
     value: number
   ) => void;
+  onAcknowledgeEvent?: (eventId: string) => void;
 }
 
 function ConditionStatusIcon({ status }: { status: EligibilityCondition['status'] }) {
@@ -56,6 +59,7 @@ export function EvidenceSheet({
   onBack,
   onToggleDocReady,
   onConfirmExtractedValue,
+  onAcknowledgeEvent,
 }: EvidenceSheetProps) {
   const [activeTab, setActiveTab] = useState<EvidenceTab>(initialTab);
   const [selectedCondId, setSelectedCondId] = useState<string>(
@@ -122,7 +126,7 @@ export function EvidenceSheet({
           marginBottom: '1.15rem',
         }}
       >
-        <p className="eyebrow" style={{ marginBottom: '0.35rem' }}>
+        <p className="eyebrow" style={{ marginBottom: '0.3rem' }}>
           {getText(scheme.ministryOrDepartment, lang)}
         </p>
         <h1
@@ -148,50 +152,105 @@ export function EvidenceSheet({
           </div>
         )}
 
+        {/* What changed explanation shown cleanly inside the scheme view */}
+        {scheme.matchEvent && !scheme.matchEvent.acknowledged && (
+          <div
+            role="status"
+            style={{
+              padding: '0.75rem 0.95rem',
+              background: 'var(--bg-marigold-tint)',
+              border: '1px solid var(--accent-marigold)',
+              borderRadius: 'var(--radius-sm)',
+              marginBottom: '0.75rem',
+              display: 'flex',
+              flexWrap: 'wrap',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: '0.6rem',
+            }}
+          >
+            <div>
+              <div style={{ fontWeight: 700, color: 'var(--ink-marigold)', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                <BellRing size={15} aria-hidden="true" />
+                <span>{t(lang, 'whatChangedHeading')}</span>
+              </div>
+              <div style={{ fontSize: '0.9rem', marginTop: '0.2rem' }}>
+                {getText(scheme.matchEvent.changedCondition, lang)}
+              </div>
+            </div>
+            {onAcknowledgeEvent && (
+              <button
+                type="button"
+                className="btn btn-ghost"
+                style={{ minHeight: '34px', fontSize: '0.82rem' }}
+                onClick={() => onAcknowledgeEvent(scheme.matchEvent!.id)}
+              >
+                {t(lang, 'acknowledgeEvent')}
+              </button>
+            )}
+          </div>
+        )}
+
         <FreshnessStrip lang={lang} freshness={scheme.freshness} compact />
       </header>
 
-      {/* Three explicit sections: Why I match | What I need | How to apply */}
+      {/* Three explicit sections + Ask Saathi trigger */}
       <div
-        role="tablist"
-        aria-label={getText(scheme.title, lang)}
         style={{
           display: 'flex',
           flexWrap: 'wrap',
-          gap: '0.5rem',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: '0.6rem',
           marginBottom: '1.25rem',
         }}
       >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === 'why'}
-          className={activeTab === 'why' ? 'btn btn-primary' : 'btn btn-secondary'}
-          onClick={() => setActiveTab('why')}
+        <div
+          role="tablist"
+          aria-label={getText(scheme.title, lang)}
+          style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}
         >
-          {t(lang, 'tabWhyIMatch')}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === 'need'}
-          className={activeTab === 'need' ? 'btn btn-primary' : 'btn btn-secondary'}
-          onClick={() => setActiveTab('need')}
-        >
-          {t(lang, 'tabWhatINeed')}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === 'apply'}
-          className={activeTab === 'apply' ? 'btn btn-primary' : 'btn btn-secondary'}
-          onClick={() => setActiveTab('apply')}
-        >
-          {t(lang, 'tabHowToApply')}
-        </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'why'}
+            className={activeTab === 'why' ? 'btn btn-primary' : 'btn btn-secondary'}
+            onClick={() => setActiveTab('why')}
+          >
+            {t(lang, 'tabWhyIMatch')}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'need'}
+            className={activeTab === 'need' ? 'btn btn-primary' : 'btn btn-secondary'}
+            onClick={() => setActiveTab('need')}
+          >
+            {t(lang, 'tabWhatINeed')}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'apply'}
+            className={activeTab === 'apply' ? 'btn btn-primary' : 'btn btn-secondary'}
+            onClick={() => setActiveTab('apply')}
+          >
+            {t(lang, 'tabHowToApply')}
+          </button>
+        </div>
+
+        {activeTab !== 'apply' && (
+          <button
+            type="button"
+            className="btn btn-marigold"
+            onClick={() => setActiveTab('apply')}
+          >
+            <MessageSquareText size={16} aria-hidden="true" />
+            <span>{t(lang, 'askAboutSchemeBtn')}</span>
+          </button>
+        )}
       </div>
 
-      {/* Section 1: Why I match */}
       {activeTab === 'why' && (
         <section aria-label={t(lang, 'tabWhyIMatch')}>
           <p style={{ fontSize: '0.94rem', color: 'var(--ink-secondary)', marginBottom: '0.65rem' }}>
@@ -375,7 +434,6 @@ export function EvidenceSheet({
         </section>
       )}
 
-      {/* Section 2: What I need */}
       {activeTab === 'need' && (
         <section aria-label={t(lang, 'tabWhatINeed')}>
           <DocumentPathView
@@ -389,7 +447,6 @@ export function EvidenceSheet({
         </section>
       )}
 
-      {/* Section 3: How to apply (Saathi) */}
       {activeTab === 'apply' && (
         <section aria-label={t(lang, 'tabHowToApply')}>
           <ApplicationGuidePanel lang={lang} scheme={scheme} />

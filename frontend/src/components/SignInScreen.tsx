@@ -63,7 +63,7 @@ export function SignInScreen({
             marginBottom: '1.75rem',
           }}
         >
-          <BrandMark lang={lang} animated />
+          <BrandMark lang={lang} animated showTagline />
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
             <span className="visually-hidden" id="signin-lang-label">
               {t(lang, 'chooseLanguageLabel')}

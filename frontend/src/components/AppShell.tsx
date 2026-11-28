@@ -2,10 +2,11 @@ import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import {
   ChevronDown,
   ClipboardCheck,
-  Command,
   FileCheck2,
+  Globe,
   HelpCircle,
   LayoutList,
+  LogOut,
   Palette,
   RotateCcw,
   SearchCheck,
@@ -40,10 +41,15 @@ interface AppShellProps {
   onStartSomeoneElse: () => void;
   onReturnToMyself: () => void;
   onReplayTour: (triggerEl: HTMLElement | null) => void;
-  onOpenCommandPalette: () => void;
   onSignOut: () => void;
   children: ReactNode;
 }
+
+const LANG_NATIVE_LABELS: Record<Language, string> = {
+  en: 'English',
+  hi: 'हिन्दी',
+  pa: 'ਪੰਜਾਬੀ',
+};
 
 export function AppShell({
   lang,
@@ -58,63 +64,35 @@ export function AppShell({
   onStartSomeoneElse,
   onReturnToMyself,
   onReplayTour,
-  onOpenCommandPalette,
   onSignOut,
   children,
 }: AppShellProps) {
-  const navItems: Array<{
+  const primaryNav: Array<{
     id: ActiveRoute;
     label: string;
     icon: ReactNode;
     tourAnchor?: string;
-    mobileTab?: boolean;
   }> = [
     {
       id: 'matches',
       label: t(lang, 'navMatches'),
       icon: <LayoutList size={18} aria-hidden="true" />,
       tourAnchor: 'matches',
-      mobileTab: true,
     },
     {
       id: 'documents',
       label: t(lang, 'navDocuments'),
       icon: <FileCheck2 size={18} aria-hidden="true" />,
       tourAnchor: 'documents',
-      mobileTab: true,
     },
     {
       id: 'lookup',
       label: t(lang, 'navLookup'),
       icon: <SearchCheck size={18} aria-hidden="true" />,
-      mobileTab: true,
-    },
-    {
-      id: 'profile',
-      label: t(lang, 'navProfile'),
-      icon: <UserCog size={18} aria-hidden="true" />,
-      mobileTab: true,
-    },
-    {
-      id: 'settings',
-      label: t(lang, 'navSettings'),
-      icon: <Settings size={18} aria-hidden="true" />,
-    },
-    {
-      id: 'design-lab',
-      label: t(lang, 'navDesignLab'),
-      icon: <Palette size={18} aria-hidden="true" />,
-    },
-    {
-      id: 'review',
-      label: t(lang, 'navReview'),
-      icon: <ClipboardCheck size={18} aria-hidden="true" />,
     },
   ];
 
-  const activeNameLabel = isTemporaryProfile
-    ? `${activeProfile.fullName} (${t(lang, 'temporaryBadge')})`
-    : `${t(lang, 'myselfLabel')} — ${activeProfile.fullName}`;
+  const firstName = activeProfile.fullName.split(' ')[0] || activeProfile.fullName;
 
   return (
     <div className="app-shell">
@@ -122,78 +100,105 @@ export function AppShell({
         {t(lang, 'skipToContent')}
       </a>
 
-      {/* Slim Desktop Navigation Rail */}
-      <aside className="nav-rail" aria-label={t(lang, 'brandName')}>
-        <BrandMark lang={lang} />
+      {/* Single Horizontal Header */}
+      <header className="top-nav-header">
+        <div className="top-nav-inner">
+          <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem' }}>
+            <button
+              type="button"
+              onClick={() => onNavigate('matches')}
+              style={{
+                background: 'none',
+                border: 'none',
+                padding: 0,
+                textAlign: 'left',
+              }}
+              aria-label="FairShare"
+            >
+              <BrandMark lang={lang} compact />
+            </button>
 
-        <nav aria-label={lang === 'hi' ? 'मुख्य नेविगेशन' : lang === 'pa' ? 'ਮੁੱਖ ਨੇਵੀਗੇਸ਼ਨ' : 'Primary navigation'}>
-          <ul className="rail-nav-list">
-            {navItems.map((item) => (
-              <li key={item.id}>
+            <nav
+              className="top-nav-links"
+              aria-label={
+                lang === 'hi'
+                  ? 'मुख्य नेविगेशन'
+                  : lang === 'pa'
+                    ? 'ਮੁੱਖ ਨੇਵੀਗੇਸ਼ਨ'
+                    : 'Primary navigation'
+              }
+            >
+              {primaryNav.map((item) => (
                 <button
+                  key={item.id}
                   type="button"
-                  className="rail-nav-btn"
+                  className="top-nav-link"
                   data-tour-anchor={item.tourAnchor}
                   aria-current={activeRoute === item.id ? 'page' : undefined}
                   onClick={() => onNavigate(item.id)}
                 >
-                  {item.icon}
-                  <span>{item.label}</span>
+                  {item.label}
                 </button>
-              </li>
-            ))}
-          </ul>
-        </nav>
-
-        <div
-          style={{
-            marginTop: 'auto',
-            paddingTop: '1rem',
-            borderTop: '1px solid var(--border-rule)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '0.45rem',
-          }}
-        >
-          <button
-            type="button"
-            className="btn btn-ghost"
-            style={{ justifyContent: 'flex-start', width: '100%' }}
-            onClick={(e) => onReplayTour(e.currentTarget)}
-          >
-            <HelpCircle size={17} aria-hidden="true" />
-            <span>{t(lang, 'replayTour')}</span>
-          </button>
-          <button
-            type="button"
-            className="btn btn-ghost"
-            style={{ justifyContent: 'flex-start', width: '100%' }}
-            onClick={onSignOut}
-          >
-            <span>{t(lang, 'signOut')}</span>
-          </button>
-          <div
-            style={{
-              fontSize: '0.75rem',
-              color: 'var(--ink-muted)',
-              padding: '0.35rem 0.4rem 0',
-              borderTop: '1px dashed var(--border-rule)',
-            }}
-          >
-            {meta.totalVerifiedSchemes} schemes verified · sync {meta.lastSyncIso.slice(0, 10)}
+              ))}
+            </nav>
           </div>
-        </div>
-      </aside>
 
-      {/* Main Column */}
-      <div className="main-column">
-        <header className="top-utility-bar">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
-            <div className="mobile-brand-inline">
-              <BrandMark lang={lang} compact />
-            </div>
+          <div className="top-nav-utilities">
+            {/* Language Switcher showing current language in its own script */}
+            <DropdownMenu.Root>
+              <DropdownMenu.Trigger asChild>
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  style={{ minHeight: '40px', padding: '0.35rem 0.7rem', fontSize: '0.9rem' }}
+                  title={t(lang, 'chooseLanguageLabel')}
+                >
+                  <Globe size={15} aria-hidden="true" />
+                  <span>{LANG_NATIVE_LABELS[lang]}</span>
+                  <ChevronDown size={14} aria-hidden="true" />
+                </button>
+              </DropdownMenu.Trigger>
+              <DropdownMenu.Portal>
+                <DropdownMenu.Content className="dropdown-content" align="end" sideOffset={6}>
+                  {(['en', 'hi', 'pa'] as const).map((code) => (
+                    <DropdownMenu.Item
+                      key={code}
+                      className="dropdown-item"
+                      onSelect={() => onChangeLang(code)}
+                    >
+                      <span>{LANG_NATIVE_LABELS[code]}</span>
+                      {lang === code && <span className="badge badge-sage">✓</span>}
+                    </DropdownMenu.Item>
+                  ))}
+                </DropdownMenu.Content>
+              </DropdownMenu.Portal>
+            </DropdownMenu.Root>
 
-            {/* "Checking for: Myself ▾" Radix Dropdown */}
+            {/* Help / Replay Tour */}
+            <button
+              type="button"
+              className="btn btn-ghost desktop-only"
+              style={{ minHeight: '40px', padding: '0.35rem 0.7rem', fontSize: '0.9rem' }}
+              onClick={(e) => onReplayTour(e.currentTarget)}
+            >
+              <HelpCircle size={15} aria-hidden="true" />
+              <span>{t(lang, 'navHelp')}</span>
+            </button>
+
+            {/* Persistent Return-to-me control ONLY when a temporary profile is active */}
+            {isTemporaryProfile && (
+              <button
+                type="button"
+                className="btn btn-primary"
+                style={{ minHeight: '40px', padding: '0.35rem 0.8rem', fontSize: '0.88rem' }}
+                onClick={onReturnToMyself}
+              >
+                <RotateCcw size={14} aria-hidden="true" />
+                <span>{t(lang, 'returnToMeShort')}</span>
+              </button>
+            )}
+
+            {/* Profile Switcher Dropdown (Aarav ▾) */}
             <DropdownMenu.Root>
               <DropdownMenu.Trigger asChild>
                 <button
@@ -201,142 +206,156 @@ export function AppShell({
                   className={
                     isTemporaryProfile ? 'btn btn-marigold' : 'btn btn-secondary'
                   }
-                  aria-label={`${t(lang, 'checkingFor')} ${activeNameLabel}`}
+                  style={{ minHeight: '40px', padding: '0.35rem 0.75rem', fontSize: '0.9rem' }}
                 >
                   <span>
-                    {t(lang, 'checkingFor')}{' '}
-                    <strong>{activeNameLabel}</strong>
+                    {isTemporaryProfile
+                      ? `${t(lang, 'checkingFor')} ${firstName}`
+                      : firstName}
                   </span>
-                  <ChevronDown size={16} aria-hidden="true" />
+                  {mode === 'demo' && !isTemporaryProfile && (
+                    <span className="desktop-only badge badge-marigold" style={{ fontSize: '0.72rem', padding: '0.1rem 0.4rem' }}>
+                      {t(lang, 'demoProfileTag')}
+                    </span>
+                  )}
+                  <ChevronDown size={14} aria-hidden="true" />
                 </button>
               </DropdownMenu.Trigger>
 
               <DropdownMenu.Portal>
-                <DropdownMenu.Content className="dropdown-content" align="start" sideOffset={6}>
-                  <DropdownMenu.Item
-                    className="dropdown-item"
-                    onSelect={onReturnToMyself}
-                  >
-                    <span>{t(lang, 'returnToMyProfile')}</span>
-                    {!isTemporaryProfile && (
-                      <span className="badge badge-sage">✓</span>
-                    )}
-                  </DropdownMenu.Item>
+                <DropdownMenu.Content className="dropdown-content" align="end" sideOffset={6}>
+                  <div style={{ padding: '0.4rem 0.75rem', fontSize: '0.8rem', color: 'var(--ink-muted)' }}>
+                    {activeProfile.fullName} ·{' '}
+                    {mode === 'demo' ? t(lang, 'demoProfileTag') : t(lang, 'modeApi')}
+                  </div>
+                  <DropdownMenu.Separator className="dropdown-separator" />
+                  {isTemporaryProfile && (
+                    <DropdownMenu.Item
+                      className="dropdown-item"
+                      onSelect={onReturnToMyself}
+                    >
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', fontWeight: 700 }}>
+                        <RotateCcw size={15} aria-hidden="true" />
+                        {t(lang, 'returnToMyProfile')}
+                      </span>
+                    </DropdownMenu.Item>
+                  )}
                   <DropdownMenu.Item
                     className="dropdown-item"
                     onSelect={onStartSomeoneElse}
                   >
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
-                      <UserPlus size={16} aria-hidden="true" />
+                      <UserPlus size={15} aria-hidden="true" />
                       {t(lang, 'checkForSomeoneElse')}
+                    </span>
+                  </DropdownMenu.Item>
+                  <DropdownMenu.Item
+                    className="dropdown-item"
+                    onSelect={() => onNavigate('profile')}
+                  >
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
+                      <UserCog size={15} aria-hidden="true" />
+                      {t(lang, 'navProfile')}
+                    </span>
+                  </DropdownMenu.Item>
+                  <DropdownMenu.Item
+                    className="dropdown-item"
+                    onSelect={() => onNavigate('settings')}
+                  >
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
+                      <Settings size={15} aria-hidden="true" />
+                      {t(lang, 'navSettings')}
+                    </span>
+                  </DropdownMenu.Item>
+                  <DropdownMenu.Item
+                    className="dropdown-item"
+                    onSelect={(e) => onReplayTour(e.target as HTMLElement)}
+                  >
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
+                      <HelpCircle size={15} aria-hidden="true" />
+                      {t(lang, 'replayTour')}
+                    </span>
+                  </DropdownMenu.Item>
+                  <DropdownMenu.Separator className="dropdown-separator" />
+                  <DropdownMenu.Item
+                    className="dropdown-item"
+                    onSelect={() => onNavigate('design-lab')}
+                  >
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
+                      <Palette size={15} aria-hidden="true" />
+                      {t(lang, 'navDesignLab')}
+                    </span>
+                  </DropdownMenu.Item>
+                  <DropdownMenu.Item
+                    className="dropdown-item"
+                    onSelect={() => onNavigate('review')}
+                  >
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
+                      <ClipboardCheck size={15} aria-hidden="true" />
+                      {t(lang, 'navReview')}
+                    </span>
+                  </DropdownMenu.Item>
+                  <DropdownMenu.Item
+                    className="dropdown-item"
+                    onSelect={() => onChangeMode(mode === 'demo' ? 'api' : 'demo')}
+                  >
+                    <span>
+                      {mode === 'demo' ? t(lang, 'switchToApi') : t(lang, 'switchToDemo')}
+                    </span>
+                  </DropdownMenu.Item>
+                  <DropdownMenu.Separator className="dropdown-separator" />
+                  <DropdownMenu.Item
+                    className="dropdown-item"
+                    onSelect={onSignOut}
+                  >
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
+                      <LogOut size={15} aria-hidden="true" />
+                      {t(lang, 'signOut')}
                     </span>
                   </DropdownMenu.Item>
                 </DropdownMenu.Content>
               </DropdownMenu.Portal>
             </DropdownMenu.Root>
-
-            {isTemporaryProfile && (
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={onReturnToMyself}
-              >
-                <RotateCcw size={16} aria-hidden="true" />
-                <span>{t(lang, 'returnToMyProfile')}</span>
-              </button>
-            )}
           </div>
+        </div>
+      </header>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-            <button
-              type="button"
-              className="btn btn-ghost"
-              style={{ fontSize: '0.82rem', minHeight: '38px', padding: '0.3rem 0.65rem' }}
-              onClick={onOpenCommandPalette}
-              title={t(lang, 'quickJumpLabel')}
-            >
-              <Command size={15} aria-hidden="true" />
-              <span>K</span>
-            </button>
+      <main id="main-content" className="content-stage" tabIndex={-1}>
+        {children}
+      </main>
 
-            <button
-              type="button"
-              className="btn btn-ghost"
-              style={{ fontSize: '0.82rem', minHeight: '38px', padding: '0.3rem 0.65rem' }}
-              onClick={() => onChangeMode(mode === 'demo' ? 'api' : 'demo')}
-              title={mode === 'demo' ? t(lang, 'switchToApi') : t(lang, 'switchToDemo')}
-            >
-              <span
-                className={mode === 'demo' ? 'badge badge-marigold' : 'badge badge-sage'}
-              >
-                {mode === 'demo' ? t(lang, 'modeDemo') : t(lang, 'modeApi')}
-              </span>
-            </button>
+      <footer className="app-footer">
+        <span>
+          FairShare · {meta.totalVerifiedSchemes} schemes verified · sync{' '}
+          {meta.lastSyncIso.slice(0, 10)}
+        </span>
+        <span>
+          {mode === 'demo' ? t(lang, 'modeDemo') : t(lang, 'modeApi')}
+        </span>
+      </footer>
 
-            <button
-              type="button"
-              className="btn btn-ghost mobile-brand-inline"
-              style={{ minHeight: '38px', padding: '0.3rem 0.65rem' }}
-              aria-label={t(lang, 'replayTour')}
-              onClick={(e) => onReplayTour(e.currentTarget)}
-            >
-              <HelpCircle size={18} aria-hidden="true" />
-            </button>
-
-            {/* Persistent Tri-Script Language Switcher */}
-            <div
-              className="lang-toggle"
-              role="group"
-              aria-label={t(lang, 'chooseLanguageLabel')}
-            >
-              <button
-                type="button"
-                aria-pressed={lang === 'en'}
-                onClick={() => onChangeLang('en')}
-              >
-                {t(lang, 'langEnglish')}
-              </button>
-              <button
-                type="button"
-                aria-pressed={lang === 'hi'}
-                onClick={() => onChangeLang('hi')}
-              >
-                {t(lang, 'langHindi')}
-              </button>
-              <button
-                type="button"
-                aria-pressed={lang === 'pa'}
-                onClick={() => onChangeLang('pa')}
-              >
-                {t(lang, 'langPunjabi')}
-              </button>
-            </div>
-          </div>
-        </header>
-
-        <main id="main-content" className="content-stage" tabIndex={-1}>
-          {children}
-        </main>
-      </div>
-
-      {/* Compact Mobile Bottom Navigation */}
+      {/* Mobile 3-Tab Bottom Navigation */}
       <nav
         className="mobile-bottom-nav"
-        aria-label={lang === 'hi' ? 'मोबाइल नेविगेशन' : lang === 'pa' ? 'ਮੋਬਾਈਲ ਨੇਵੀਗੇਸ਼ਨ' : 'Mobile navigation'}
+        aria-label={
+          lang === 'hi'
+            ? 'मोबाइल नेविगेशन'
+            : lang === 'pa'
+              ? 'ਮੋਬਾਈਲ ਨੇਵੀਗੇਸ਼ਨ'
+              : 'Mobile navigation'
+        }
       >
-        {navItems
-          .filter((item) => item.mobileTab)
-          .map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              aria-current={activeRoute === item.id ? 'page' : undefined}
-              onClick={() => onNavigate(item.id)}
-            >
-              {item.icon}
-              <span>{item.label}</span>
-            </button>
-          ))}
+        {primaryNav.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            aria-current={activeRoute === item.id ? 'page' : undefined}
+            onClick={() => onNavigate(item.id)}
+          >
+            {item.icon}
+            <span>{item.label}</span>
+          </button>
+        ))}
       </nav>
     </div>
   );

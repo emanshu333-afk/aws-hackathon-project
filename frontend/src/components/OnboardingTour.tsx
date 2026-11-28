@@ -71,7 +71,7 @@ export function OnboardingTour({
     if (!open) return;
 
     const cleanups: Array<() => void> = [];
-    const isMobile = window.innerWidth <= 900;
+    const isMobile = window.innerWidth <= 820;
     const rawTarget =
       (isMobile
         ? document.querySelector<HTMLElement>(
@@ -96,14 +96,14 @@ export function OnboardingTour({
 
       const updatePos = () => {
         const rect = target.getBoundingClientRect();
-        const cardWidth = 390;
+        const cardWidth = 380;
         const left = Math.min(
-          Math.max(16, rect.right + 16),
+          Math.max(16, rect.left),
           Math.max(16, window.innerWidth - cardWidth - 16)
         );
         const top = Math.min(
-          Math.max(72, rect.top),
-          Math.max(72, window.innerHeight - 250)
+          Math.max(76, rect.bottom + 12),
+          Math.max(76, window.innerHeight - 250)
         );
         setCoords({ top, left });
       };

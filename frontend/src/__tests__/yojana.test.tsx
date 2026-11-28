@@ -3,6 +3,12 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { App } from '../App';
 import { isApprovedGovUrl, sanitizeGovUrl } from '../utils/urlPolicy';
 
+function openDropdownByName(nameRegex: RegExp) {
+  const trigger = screen.getByRole('button', { name: nameRegex });
+  trigger.focus();
+  fireEvent.keyDown(trigger, { key: 'Enter' });
+}
+
 describe('urlPolicy', () => {
   it('accepts approved HTTPS gov.in and nic.in links', () => {
     expect(isApprovedGovUrl('https://scholarships.gov.in/')).toBe(true);
@@ -34,9 +40,8 @@ describe('FairShare citizen flows', () => {
     });
     expect(schemeButton).toBeInTheDocument();
 
-    fireEvent.click(
-      screen.getByRole('button', { name: /Next document: Family Income Certificate/i })
-    );
+    // Open Your next step -> See how to get it
+    fireEvent.click(screen.getByRole('button', { name: /See how to get it/i }));
     expect(screen.getByText(/Document Path Finder/i)).toBeInTheDocument();
 
     const markButtons = screen.getAllByRole('button', { name: /Mark as ready/i });
@@ -57,16 +62,18 @@ describe('FairShare citizen flows', () => {
       name: /PM-USP Central Sector Scheme of Scholarship/i,
     });
 
-    // Switch to Punjabi
-    fireEvent.click(screen.getByRole('button', { name: 'ਪੰਜਾਬੀ' }));
+    // Switch to Punjabi via Language menu
+    openDropdownByName(/^English$/i);
+    fireEvent.click(await screen.findByText('ਪੰਜਾਬੀ'));
     expect(
-      await screen.findByRole('heading', { name: /ਮੇਰੇ ਲਈ ਢੁਕਵੀਆਂ ਯੋਜਨਾਵਾਂ/i })
+      await screen.findByRole('heading', { name: /ਤੁਹਾਡੇ ਮੇਲ/i })
     ).toBeInTheDocument();
 
-    // Switch to Hindi
-    fireEvent.click(screen.getByRole('button', { name: 'हिन्दी' }));
+    // Switch to Hindi via Language menu
+    openDropdownByName(/^ਪੰਜਾਬੀ$/i);
+    fireEvent.click(await screen.findByText('हिन्दी'));
     expect(
-      await screen.findByRole('heading', { name: /मेरे लिए उपयुक्त योजनाएँ/i })
+      await screen.findByRole('heading', { name: /आपके मिलान/i })
     ).toBeInTheDocument();
 
     fireEvent.click(
@@ -89,9 +96,7 @@ describe('FairShare citizen flows', () => {
       name: /PM-USP Central Sector Scheme of Scholarship/i,
     });
 
-    const checkingBtn = screen.getByRole('button', { name: /Checking for:/i });
-    checkingBtn.focus();
-    fireEvent.keyDown(checkingBtn, { key: 'Enter' });
+    openDropdownByName(/Aarav/i);
     fireEvent.click(await screen.findByText(/Check for someone else/i));
 
     await waitFor(() => {
@@ -105,9 +110,7 @@ describe('FairShare citizen flows', () => {
       screen.getByText(/Why a previously matched scheme disappeared/i)
     ).toBeInTheDocument();
 
-    fireEvent.click(
-      screen.getAllByRole('button', { name: /Return to my profile/i })[0]
-    );
+    fireEvent.click(screen.getByRole('button', { name: /Return to me/i }));
     expect(
       await screen.findByRole('button', {
         name: /PM-USP Central Sector Scheme of Scholarship/i,
@@ -115,28 +118,41 @@ describe('FairShare citizen flows', () => {
     ).toBeInTheDocument();
   });
 
-  it('renders /design-lab and /review and Settings text scaling cleanly', async () => {
+  it('supports inline hostel answer, /design-lab, /review, and Settings scaling', async () => {
     render(<App />);
 
     await screen.findByRole('button', {
       name: /PM-USP Central Sector Scheme of Scholarship/i,
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /Design Lab/i }));
+    // Inline hostel question sits after results and hides once answered
+    expect(
+      screen.getByText(/Do you live in a recognized college hostel\?/i)
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Yes' }));
+    expect(
+      screen.queryByText(/Do you live in a recognized college hostel\?/i)
+    ).not.toBeInTheDocument();
+
+    // Navigate via profile menu to Design Lab, Rule Review, Settings
+    openDropdownByName(/Aarav/i);
+    fireEvent.click(await screen.findByText(/Design Lab/i));
     expect(
       await screen.findByRole('heading', {
         name: /FairShare Visual System & Multi-Script Specimen/i,
       })
     ).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /Rule Review/i }));
+    openDropdownByName(/Aarav/i);
+    fireEvent.click(await screen.findByText(/Rule Review/i));
     expect(
       await screen.findByRole('heading', {
         name: /Human Rule Review Console/i,
       })
     ).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /Settings/i }));
+    openDropdownByName(/Aarav/i);
+    fireEvent.click(await screen.findByText(/Settings/i));
     fireEvent.click(screen.getByRole('button', { name: 'A++' }));
     expect(document.documentElement.dataset.textScale).toBe('xl');
   });

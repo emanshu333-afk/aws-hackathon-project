@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react';
-import { HelpCircle, LogIn } from 'lucide-react';
 import {
   DEMO_PROFILES,
   REVIEW_QUEUE_FIXTURES,
@@ -31,7 +30,6 @@ import { DesignLabView } from './components/DesignLabView';
 import { SettingsView } from './components/SettingsView';
 import { RuleReviewView } from './components/RuleReviewView';
 import { NewlyEligibleDialog } from './components/NewlyEligibleDialog';
-import { CommandPalette } from './components/CommandPalette';
 
 const LANG_STORAGE_KEY = 'fairshare_lang';
 const TEXT_SCALE_KEY = 'fairshare_text_scale';
@@ -122,9 +120,9 @@ export function App() {
     accountId: 'demo-aarav-01',
     displayName: 'Aarav Sharma',
     authLabel: {
-      en: 'Demo Citizen Session (Sample)',
-      hi: 'डेमो नागरिक सत्र (नमूना प्रोफ़ाइल)',
-      pa: 'ਡੈਮੋ ਨਾਗਰਿਕ ਸੈਸ਼ਨ (ਨਮੂਨਾ ਪ੍ਰੋਫ਼ਾਈਲ)',
+      en: 'Demo profile',
+      hi: 'डेमो प्रोफ़ाइल',
+      pa: 'ਡੈਮੋ ਪ੍ਰੋਫ਼ਾਈਲ',
     },
   });
   const [authError, setAuthError] = useState<string | null>(null);
@@ -135,19 +133,23 @@ export function App() {
     () => new Set(['doc-class12-marksheet'])
   );
   const [myAckEvents, setMyAckEvents] = useState<Set<string>>(() => new Set());
+  const [myHostelDismissed, setMyHostelDismissed] = useState(false);
 
   const [tempProfile, setTempProfile] = useState<CitizenProfile | null>(null);
   const [tempReadyDocs, setTempReadyDocs] = useState<Set<string>>(() => new Set());
   const [tempAckEvents, setTempAckEvents] = useState<Set<string>>(() => new Set());
+  const [tempHostelDismissed, setTempHostelDismissed] = useState(false);
 
   const isTemporaryProfile = tempProfile !== null;
   const activeProfile = tempProfile ?? myProfile;
   const activeReadyDocs = isTemporaryProfile ? tempReadyDocs : myReadyDocs;
   const activeAckEvents = isTemporaryProfile ? tempAckEvents : myAckEvents;
+  const activeHostelDismissed = isTemporaryProfile
+    ? tempHostelDismissed
+    : myHostelDismissed;
 
   const [birthdaySimActive, setBirthdaySimActive] = useState(false);
   const [newlyEligibleDismissed, setNewlyEligibleDismissed] = useState(false);
-  const [cmdOpen, setCmdOpen] = useState(false);
 
   const [recommendations, setRecommendations] =
     useState<RecommendationsResponse | null>(null);
@@ -156,13 +158,6 @@ export function App() {
 
   const [tourOpen, setTourOpen] = useState(false);
   const [tourReturnFocus, setTourReturnFocus] = useState<HTMLElement | null>(null);
-  const [showWelcomeGuideStrip, setShowWelcomeGuideStrip] = useState(() => {
-    try {
-      return !window.localStorage.getItem('fairshare_tour_done_demo-aarav-01');
-    } catch {
-      return true;
-    }
-  });
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -186,19 +181,11 @@ export function App() {
     const onNavChange = () => {
       setLoc(parseLocation());
     };
-    const onGlobalKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        setCmdOpen((open) => !open);
-      }
-    };
     window.addEventListener('hashchange', onNavChange);
     window.addEventListener('popstate', onNavChange);
-    window.addEventListener('keydown', onGlobalKey);
     return () => {
       window.removeEventListener('hashchange', onNavChange);
       window.removeEventListener('popstate', onNavChange);
-      window.removeEventListener('keydown', onGlobalKey);
     };
   }, []);
 
@@ -269,6 +256,24 @@ export function App() {
     }
   };
 
+  const handleAnswerHostel = (answer: boolean | 'unsure') => {
+    if (answer === 'unsure') {
+      if (isTemporaryProfile) setTempHostelDismissed(true);
+      else setMyHostelDismissed(true);
+      return;
+    }
+    const update = (prev: CitizenProfile): CitizenProfile => ({
+      ...prev,
+      isHosteller: answer,
+      factProvenance: { ...prev.factProvenance, isHosteller: 'self_reported' },
+    });
+    if (isTemporaryProfile) {
+      setTempProfile((prev) => (prev ? update(prev) : prev));
+    } else {
+      setMyProfile(update);
+    }
+  };
+
   const handleAcknowledgeEvent = (eventId: string) => {
     if (isTemporaryProfile) {
       setTempAckEvents((prev) => new Set(prev).add(eventId));
@@ -281,6 +286,7 @@ export function App() {
     setTempProfile({ ...DEMO_PROFILES.priya_other_scholarship });
     setTempReadyDocs(new Set());
     setTempAckEvents(new Set());
+    setTempHostelDismissed(false);
     navigate({
       screen: 'app',
       route: 'matches',
@@ -308,6 +314,7 @@ export function App() {
     setMyProfile(DEMO_PROFILES.aarav_myself);
     setMyReadyDocs(new Set(['doc-class12-marksheet']));
     setMyAckEvents(new Set());
+    setMyHostelDismissed(false);
     setBirthdaySimActive(false);
     setNewlyEligibleDismissed(false);
   };
@@ -315,7 +322,6 @@ export function App() {
   const handleTourClose = (completed: boolean) => {
     setTourOpen(false);
     if (completed) {
-      setShowWelcomeGuideStrip(false);
       try {
         window.localStorage.setItem(`fairshare_tour_done_${session.accountId}`, '1');
       } catch {
@@ -370,9 +376,9 @@ export function App() {
             accountId: 'demo-aarav-01',
             displayName: 'Aarav Sharma',
             authLabel: {
-              en: 'Demo Citizen Session (Sample)',
-              hi: 'डेमो नागरिक सत्र (नमूना प्रोफ़ाइल)',
-              pa: 'ਡੈਮੋ ਨਾਗਰਿਕ ਸੈਸ਼ਨ (ਨਮੂਨਾ ਪ੍ਰੋਫ਼ਾਈਲ)',
+              en: 'Demo profile',
+              hi: 'डेमो प्रोफ़ाइल',
+              pa: 'ਡੈਮੋ ਪ੍ਰੋਫ਼ਾਈਲ',
             },
           });
           navigate({
@@ -444,7 +450,6 @@ export function App() {
           setTourReturnFocus(el);
           setTourOpen(true);
         }}
-        onOpenCommandPalette={() => setCmdOpen(true)}
         onSignOut={() =>
           navigate({
             screen: 'signin',
@@ -455,69 +460,6 @@ export function App() {
           })
         }
       >
-        {showWelcomeGuideStrip && !openScheme && loc.route === 'matches' && (
-          <div
-            role="region"
-            aria-label={t(lang, 'replayTour')}
-            style={{
-              marginBottom: '1.1rem',
-              padding: '0.8rem 1rem',
-              background: 'var(--bg-sage)',
-              border: '1px solid var(--border-strong)',
-              borderRadius: 'var(--radius-md)',
-              display: 'flex',
-              flexWrap: 'wrap',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              gap: '0.75rem',
-            }}
-          >
-            <div style={{ fontSize: '0.92rem' }}>
-              <strong>{session.authLabel[lang] ?? session.authLabel.en}:</strong>{' '}
-              {lang === 'hi'
-                ? 'पहली बार उपयोग कर रहे हैं? साथी के 3-चरणीय गाइड से मिलान, दस्तावेज़ और आवेदन प्रक्रिया समझें।'
-                : lang === 'pa'
-                  ? 'ਪਹਿਲੀ ਵਾਰ ਵਰਤ ਰਹੇ ਹੋ? ਸਾਥੀ ਦੀ 3-ਪੜਾਵੀ ਗਾਈਡ ਨਾਲ ਮੇਲ, ਦਸਤਾਵੇਜ਼ ਅਤੇ ਅਰਜ਼ੀ ਪ੍ਰਕਿਰਿਆ ਸਮਝੋ।'
-                  : 'First time here? Take the 3-step Saathi tour or switch to Sign-In / language options.'}
-            </div>
-            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                className="btn btn-primary"
-                style={{ minHeight: '38px', fontSize: '0.86rem' }}
-                onClick={(e) => {
-                  setTourReturnFocus(e.currentTarget);
-                  setTourOpen(true);
-                }}
-              >
-                <HelpCircle size={15} aria-hidden="true" />
-                {t(lang, 'replayTour')}
-              </button>
-              <button
-                type="button"
-                className="btn btn-ghost"
-                style={{ minHeight: '38px', fontSize: '0.86rem' }}
-                onClick={() =>
-                  navigate({
-                    screen: 'signin',
-                    route: 'matches',
-                    schemeId: null,
-                    tab: 'why',
-                    docId: null,
-                  })
-                }
-              >
-                <LogIn size={15} aria-hidden="true" />
-                {lang === 'hi'
-                  ? 'साइन-इन स्क्रीन'
-                  : lang === 'pa'
-                    ? 'ਸਾਈਨ-ਇਨ ਸਕ੍ਰੀਨ'
-                    : 'Sign-in screen'}
-              </button>
-            </div>
-          </div>
-        )}
-
         {openScheme ? (
           <EvidenceSheet
             lang={lang}
@@ -536,6 +478,7 @@ export function App() {
             }
             onToggleDocReady={handleToggleDocReady}
             onConfirmExtractedValue={handleConfirmExtractedValue}
+            onAcknowledgeEvent={handleAcknowledgeEvent}
           />
         ) : loc.route === 'design-lab' ? (
           <DesignLabView
@@ -633,6 +576,7 @@ export function App() {
             isLoading={isLoadingRecs}
             apiError={apiError}
             birthdaySimulationActive={birthdaySimActive}
+            hostelPromptDismissed={activeHostelDismissed}
             onRetryApi={() => void loadRecommendations()}
             onSwitchToDemo={() => {
               setMode('demo');
@@ -656,8 +600,7 @@ export function App() {
                 docId: null,
               })
             }
-            onReturnToMyself={handleReturnToMyself}
-            onAcknowledgeEvent={handleAcknowledgeEvent}
+            onAnswerHostel={handleAnswerHostel}
             onToggleBirthdaySimulation={() => {
               setBirthdaySimActive((v) => !v);
               setNewlyEligibleDismissed(false);
@@ -688,31 +631,6 @@ export function App() {
           });
         }}
         onRemindLater={() => setNewlyEligibleDismissed(true)}
-      />
-
-      <CommandPalette
-        open={cmdOpen}
-        lang={lang}
-        schemes={allSchemes}
-        onClose={() => setCmdOpen(false)}
-        onSelectRoute={(route) =>
-          navigate({
-            screen: 'app',
-            route,
-            schemeId: null,
-            tab: 'why',
-            docId: null,
-          })
-        }
-        onSelectScheme={(schemeId) =>
-          navigate({
-            screen: 'app',
-            route: 'matches',
-            schemeId,
-            tab: 'why',
-            docId: null,
-          })
-        }
       />
     </>
   );
