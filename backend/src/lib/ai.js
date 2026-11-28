@@ -22,6 +22,7 @@ export const cacheKey = (...parts) => createHash("sha256").update(JSON.stringify
 
 export function makeAi(config, { db = null, fetchImpl = fetch, now = () => Date.now() } = {}) {
   const models = [...new Set([config.GEMINI_MODEL, ...(config.GEMINI_FALLBACK_MODELS ?? [])])];
+  let accountCooldown = 0;
   const cooldownUntil = new Map();
   const memCache = new Map();
   const MAX_CONCURRENT = 4;
@@ -96,6 +97,13 @@ export function makeAi(config, { db = null, fetchImpl = fetch, now = () => Date.
         `AI provider returned ${status}`,
       );
       err.status = status;
+      if (status === 429) {
+        const header = res.headers?.get?.("retry-after");
+        const seconds = header && /^\d+$/.test(header) ? Number(header)*1000 : Date.parse(header ?? "")-now();
+        err.retryMs = Number.isFinite(seconds) && seconds > 0 ? seconds : 60000;
+        const violations = json?.error?.details?.flatMap(d=>d.violations ?? []) ?? [];
+        err.modelOnly = violations.length > 0 && violations.every(v=>v.quotaDimensions?.model === model);
+      }
       throw err;
     }
     const cand = json?.candidates?.[0];
@@ -138,6 +146,7 @@ export function makeAi(config, { db = null, fetchImpl = fetch, now = () => Date.
     await acquire();
     try {
       for (const model of models) {
+        if (accountCooldown > now()) throw new AiUnavailable("QUOTA_EXHAUSTED","Provider cooldown active");
         if ((cooldownUntil.get(model) ?? 0) > now()) {
           lastErr = new AiUnavailable("QUOTA_EXHAUSTED", "AI quota temporarily exhausted");
           continue;
@@ -170,7 +179,11 @@ export function makeAi(config, { db = null, fetchImpl = fetch, now = () => Date.
                 ? new AiUnavailable("TIMEOUT", "AI did not respond in time")
                 : new AiUnavailable("PROVIDER_ERROR", "AI provider unreachable");
           stats.lastError = lastErr.code;
-          if (lastErr.code === "QUOTA_EXHAUSTED") cooldownUntil.set(model, now() + 60_000);
+          if (lastErr.code === "QUOTA_EXHAUSTED") {
+            if (lastErr.modelOnly) cooldownUntil.set(model, now()+lastErr.retryMs);
+            else { accountCooldown = now()+lastErr.retryMs; break; }
+          }
+          if (lastErr.code === "TIMEOUT") break;
           if (lastErr.code === "INVALID_KEY") break; // same key for every model
         }
       }

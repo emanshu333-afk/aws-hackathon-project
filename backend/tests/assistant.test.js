@@ -1,0 +1,26 @@
+import {describe,it,expect,vi} from "vitest";
+import {makeAssistant} from "../src/services/assistant.js";
+import {SCHEMES} from "../src/data/schemes.js";
+const schemes=SCHEMES.filter(s=>s.reviewStatus==="APPROVED").map(s=>({...s,version:{...s,assurance:{completeness:"COMPLETE"}}}));
+describe("local assistant routes",()=>{
+  it.each([
+    ["en","How do I apply for PMSBY?","HOW_TO_APPLY"],
+    ["hi","उज्ज्वला के लिए दस्तावेज़","DOCUMENTS"],
+    ["pa","ਉੱਜਵਲਾ ਲਈ ਦਸਤਾਵੇਜ਼","DOCUMENTS"],
+    ["en","How do I obtain a missing document for Ujjwala?","GET_DOCUMENT"],
+    ["en","What benefit does PMSBY provide?","BENEFIT"],
+    ["en","Is PMSBY currently open?","DEADLINE"],
+    ["en","Why does PMSBY need additional information?","ELIGIBILITY"],
+    ["en","How do I use Fairshare?","HELP"],
+    ["en","Which schemes suit my housing goal?","GOAL"],
+    ["en","PMSBY and PMJJBY together?","COMPATIBILITY"],
+    ["en","Suggest a movie","HELP"],
+  ])("%s %s",async(language,message,intent)=>{
+    const generate=vi.fn(),translate=vi.fn();
+    const answer=await makeAssistant({ai:{generate},translator:{translate},store:{activeSchemes:async()=>schemes}}).chat({message,language});
+    expect(answer.intent).toBe(intent);
+    expect(answer.answer).not.toContain("\0");
+    expect(answer.answer).not.toContain("undefined");
+    expect(generate).not.toHaveBeenCalled();expect(translate).not.toHaveBeenCalled();
+  });
+});

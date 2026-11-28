@@ -15,11 +15,17 @@ const good = (text) => reply(200, { candidates: [{ content: { parts: [{ text }] 
 describe("Gemini client resilience", () => {
   it("falls back to the next model on quota exhaustion and cools the first down", async () => {
     const calls = [];
-    const ai = makeAi(base, { fetchImpl: async (url) => (calls.push(url), url.includes("/m1:") ? reply(429, {}) : good("hello")) });
+    const ai = makeAi(base, { fetchImpl: async (url) => (calls.push(url), url.includes("/m1:") ? reply(429, {error:{details:[{violations:[{quotaDimensions:{model:"m1"}}]}]}}) : good("hello")) });
     expect((await ai.generate({ system: "s", prompt: "p" })).model).toBe("m2");
     await ai.generate({ system: "s", prompt: "p2" });
     expect(calls.filter((u) => u.includes("/m1:")).length).toBe(1); // cooling down: not retried
     expect(ai.stats().coolingDown).toEqual(["m1"]);
+  });
+  it("honors account-wide Retry-After without switching models",async()=>{
+    let calls=0,clock=0;
+    const ai=makeAi(base,{now:()=>clock,fetchImpl:async()=>{calls++;return {...reply(429,{}),headers:new Headers({"Retry-After":"120"})};}});
+    for (clock of [0,61000,120001]) await expect(ai.generate({system:"s",prompt:"p"})).rejects.toMatchObject({code:"QUOTA_EXHAUSTED"});
+    expect(calls).toBe(2);
   });
   it("reports exhaustion when every model is rate limited", async () => {
     const ai = makeAi(base, { fetchImpl: async () => reply(429, {}) });
