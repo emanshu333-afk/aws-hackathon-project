@@ -1,5 +1,51 @@
 # Connecting the FairShare frontend to the backend
 
+## Integration checkpoint · 2026-11-29
+
+Backend source foundation is commit `749a1f7` on `backend/foundation`. This integration checkpoint updates instructions and provider evidence. Existing endpoints and response fields keep their contracts.
+
+On Emanshu's machine, older servers occupy 5000 and 5001. The reviewed release is running at **http://localhost:5187**, API **http://localhost:5187/api/v1**, Swagger **http://localhost:5187/docs**. Use `/ready` and `/api/v1` to verify the listener before integration. The API entry should identify FairShare. The reviewed catalogue returned 14 published schemes.
+
+### Two terminals on the same machine
+
+Backend terminal, from the repository root in PowerShell:
+
+```powershell
+cd backend
+npm ci
+npm run db:generate
+npm run db:migrate
+$env:PORT = "5187"
+npm start
+```
+
+An existing backend environment is required. For a fresh clone, create `.env` from the example only when it is absent, configure a local PostgreSQL database and generate independent local signing, hashing and encryption secrets. A teammate should use their own backend environment. Never replace an existing encryption key for an existing database.
+
+Frontend terminal, from Sparsh's frontend project directory:
+
+```powershell
+npm ci
+$env:VITE_API_BASE_URL = "http://localhost:5187/api/v1"
+npm run dev -- --host localhost --port 5173 --strictPort
+```
+
+Those frontend flags assume a Vite project with a dev script and package-lock.json. With no lockfile, use npm install. The product frontend source is outside this backend checkout, so confirm the actual framework and script in its package.json. The frontend must read VITE_API_BASE_URL in its API client.
+
+Open **http://localhost:5173**. Backend CORS_ORIGINS must contain exactly that origin. The current configured value is `http://localhost:5173`. Use localhost consistently in browser URLs so the Strict refresh cookie remains same-site. For the handoff helper use `createFairShareClient({baseUrl:"http://localhost:5187"})`, since that helper appends /api/v1 itself. Plain fetch uses the complete API base above and credentials: include.
+
+On separate computers, localhost refers to each person's own machine. Sparsh can clone the backend and run it alongside the frontend with an independent local database. A shared hosted backend requires an agreed HTTPS URL, frontend origin and cookie-domain setup.
+
+### Verified browser behavior and provider status
+
+A real Chrome page served from localhost:5173 registered a disposable user, fetched the dashboard, received a grounded deterministic assistant answer, refreshed the HttpOnly cookie and logged out against localhost:5187. The synthetic account was removed. This exercises browser integration mechanics, while Sparsh's actual screens still require acceptance.
+
+Gemini `gemini-4-hydrogen` was present in the authenticated model inventory and returned a grounded answer in 4,068 ms. Groq `openai/gpt-oss-20b` returned a grounded answer in 535 ms. Both checks used isolated uncached clients and one provider call each. Provider keys belong exclusively in the backend environment. Deterministic answers work through the same endpoint during provider outages.
+
+Check login/refresh, profile editing, dashboard, a scheme detail and assistant response in the actual product frontend. Render the supplied source citations and uncertainty states. The full backend regression baseline is 224 passing tests and ESLint clean.
+
+The remaining sections describe the default port 5000 setup. Substitute 5187 for this machine's integration listener.
+
+
 Audience: the frontend developer building the FairShare product UI. Everything here matches the backend on branch `backend/foundation`; the client in `examples/fairshare-api.js` is tested against it on every `npm test`.
 
 ## 1. Run the backend locally
@@ -9,8 +55,8 @@ Requirements: Node.js 22.13+ or 24 (developed on 24.19), PostgreSQL (developed o
 ```powershell
 git clone https://github.com/emanshu333-afk/tech4society.git
 cd tech4society/backend
-npm install
-copy .env.example .env          # then fill in the values below (ask Emanshu for a local DB password; never commit .env)
+npm ci
+if (!(Test-Path .env)) { Copy-Item .env.example .env } # configure your own local database and secrets
 npx prisma generate
 npm run db:migrate              # applies migrations 0001–0006
 npm run dev                     # http://localhost:5000  (Swagger UI: http://localhost:5000/docs in development)

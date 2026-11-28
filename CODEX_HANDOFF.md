@@ -1,5 +1,11 @@
 # Fairshare continuation
 
+## Frontend integration checkpoint · 2026-11-29
+
+Stable backend source is `749a1f7`. Integration instructions and provider evidence are updated in the following documentation commit. All 224 regression tests and lint passed. Both local databases have six current migrations. The reviewed server is running on port 5187, because older processes on 5000 and 5001 served stale routes. Do not infer correctness from readiness alone. Check the API entry and published catalogue.
+
+Live isolated Gemini Hydrogen and Groq checks passed in 4,068 ms and 535 ms respectively. A real browser origin on localhost:5173 completed registration, dashboard, deterministic grounded chat, cookie refresh and logout against localhost:5187. The probe page was temporary and the product frontend is outside this checkout. FRONTEND_HANDOFF/FRONTEND_INTEGRATION.md contains paired-terminal instructions and independent teammate setup. The previous Groq verification below is historical.
+
 ## Current release candidate · 2026-11-29
 
 Resume from local branch `backend/foundation`, feature checkpoint `f645c3e` and the subsequent local verification and documentation commits. Sections below this update are historical. The core is ready to freeze for Sparsh. No API route was removed. For observed results, weighted criteria and source-review links, read [the current release report](FAIRSHARE_BACKEND_REPORT.md). For security parameters, algorithm variants and judge questions, read [the technology guide](FAIRSHARE_TECHNOLOGY_GUIDE.md).

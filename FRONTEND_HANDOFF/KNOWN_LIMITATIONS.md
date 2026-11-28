@@ -1,6 +1,6 @@
 # Incomplete features and external blockers (be honest in the UI)
 
-RC on 2026-11-29: one live Gemini answer passed grounding in 19.46 s after four calls, earlier probes fell back and Groq was fault-tested with simulated responses. Dashboard and pathfinder can return unknown compatibility or issuer-confirmation steps. Keep these states visible. Product UI integration still needs acceptance on Sparsh’s build.
+Latest integration check on 2026-11-29 independently verified grounded Gemini Hydrogen and Groq answers. External availability can change. The deterministic assistant remains available. Product screen acceptance is pending on Sparsh's build. Use the integration instructions for the verified backend on port 5187.
 
 
 | Item | Status | What the frontend should do |

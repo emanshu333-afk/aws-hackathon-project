@@ -1,6 +1,29 @@
 # FairShare backend implementation report
 
+## Frontend integration verification · 2026-11-29
+
+Release source `749a1f7` is retained. Latest regression 224 passed, 0 failed/skipped across 14 files. ESLint clean. Six migrations current in both development and test databases. Actual startup seeded no new versions. The reviewed API is running on localhost:5187 because old instances on 5000 and 5001 returned stale routes. API entry, metadata, readiness and 14 published schemes returned HTTP 200 on 5187.
+
+Separate uncached live checks passed for Gemini Hydrogen (`gemini-4-hydrogen`, 4,068 ms, one call, inventory HTTP 200) and Groq (`openai/gpt-oss-20b`, 535 ms, one call). Each answer passed the existing citation gate.
+
+Chrome exercised a temporary real localhost:5173 page against localhost:5187, covering registration, authenticated dashboard, cited deterministic assistant answer, HttpOnly refresh cookie rotation and logout. Synthetic data was removed. Sparsh's actual frontend source and startup script remain outside this checkout, so screen-level acceptance remains pending. The handoff documents both API-root conventions, exact origins, local launch commands and credentials boundaries. Backend source contracts and weighted completion criteria are preserved.
+
 ## Release candidate · 2026-11-29
+
+### Live provider verification · 2026-11-29
+
+Groq authenticated successfully (HTTP 200). With AI enabled and the key present, the missing setting was `GROQ_MODEL`. The local environment now selects `openai/gpt-oss-20b`. Running servers need to reload their environment. FairShare uses Groq JSON object mode and independently checks output shape, citation index and verbatim public passage. The selected model also supports strict JSON Schema. [Groq structured-output documentation](https://console.groq.com/docs/structured-outputs)
+
+| PMSBY overview probe | Observed behavior | Citizen quota delta |
+|---|---|---:|
+| Inject Gemini HTTP 503, leave Groq live | Two simulated primary attempts followed by one real Groq completion in 889 ms. End-to-end 1,068 ms. Returned citation URL and full quote matched the catalogue and answer. | +1 |
+| Repeat through cache | Grounded response in 6 ms, zero outbound attempts. The current analytics event labels cache hits as Gemini even when the original model was Groq. | 0 |
+| Simulate complete outage | Local cited fallback in 784 ms. | 0 |
+| Simulate unsupported Groq answer | Citation check rejected it and returned the local cited benefit in 206 ms. | 0 |
+| Live Gemini only, preferring the previously successful flash-lite model | Two ~9 s timeouts and one quota response. Grounded deterministic fallback in 18,335 ms. Prior run produced a genuine Gemini answer in 19,460 ms. | 0 |
+| Both providers live, normal configured routing | Uncached smoke exited zero. Groq returned a grounded answer in 1,261 ms end to end after two provider attempts. | Unmetered smoke |
+
+Quota deltas were read from the real billing service against a disposable PostgreSQL test account, deleted afterwards. The model list also returned `openai/gpt-oss-120b`, `openai/gpt-oss-safeguard-20b`, `qwen/qwen3.8-27b`, `allam-2-7b`, `canopylabs/orpheus-arabic-saudi`, `canopylabs/orpheus-v1-english`, both `meta-llama/llama-prompt-guard-2-{22m,86m}` variants, `whisper-large-v3` and `whisper-large-v3-turbo`. Listing establishes visibility. Only the selected Groq model was generation-tested. Full regressions passed 224/224 across 14 files, zero skipped, ESLint clean. The API, dependency versions, production code and completion weights are unchanged.
 
 This section supersedes the historical assessments below. Baseline `2d2ff0b` reproduced at 215 passing tests. The resumed workspace reproduced 223 passing tests. The release candidate reached **224 passing across 14 files, zero failed or skipped**, including PostgreSQL, concurrent requests and frontend route contracts. No schema migration was needed. Use [the technology guide](FAIRSHARE_TECHNOLOGY_GUIDE.md) for the pinned stack, security parameters and algorithm variants.
 
@@ -11,7 +34,7 @@ This section supersedes the historical assessments below. Baseline `2d2ff0b` rep
 | Optimizers | On 300 seeded synthetic instances, exact/deduplicated/independent mean costs ₹126.77/₹144.47/₹203.00 and visits 3.53/3.94/7.85. Equal ready counts in all 300. Exact document search p95 0.22 ms. At 24 vertices greedy lost on 30/50 graphs, exact p95 1.48 ms. Costs and conflicts are benchmark assumptions. |
 | Engineering checks | ESLint clean, npm audit 0 known vulnerabilities, six migrations current, offline demo finished. Browser and load jobs ran locally. Hosted workflow execution is unverified. |
 | Official citations | 98 quotes across 14 published schemes, 0 missing or unreachable. Eleven unchanged pages, three changed with rule quotes intact (IGNDPS, IGNOAPS, IGNWPS). Human review is still pending. |
-| Provider smoke | Authenticated Gemini model inventory returned HTTP 200. Original assistant exhausted its ~3 s budget. A direct generation attempt returned HTTP 503 high demand. Uncached assistant probes with revised timing still returned deterministic fallback after provider errors/timeouts. On resumption the model returned unsupported wording, which the evidence gate rejected. The Gemini schema now limits its answer to the supplied quotes. One fresh PMSBY overview returned mode ai, grounded true, gemini-3.1-flash-lite, 19,460 ms and four provider calls. Unavailable or rejected overview requests now return the cited local benefit passage. Secondary credentials unavailable. Simulated Groq failover passed with its own key, public-only input and the same validation path. |
+| Provider smoke | Authenticated Gemini model inventory returned HTTP 200. Original assistant exhausted its ~3 s budget. A direct generation attempt returned HTTP 503 high demand. Uncached assistant probes with revised timing still returned deterministic fallback after provider errors/timeouts. On resumption the model returned unsupported wording, which the evidence gate rejected. The Gemini schema now limits its answer to the supplied quotes. One fresh PMSBY overview returned mode ai, grounded true, gemini-3.1-flash-lite, 19,460 ms and four provider calls. Unavailable or rejected overview requests now return the cited local benefit passage. Subsequent live secondary verification is recorded above. |
 
 **What changed.** Four cross-field contradictions now prompt clarification and mask the affected facts during evaluation. Known-expired documents are excluded across the citizen profile and planner. An expiring document carries a renewal step, issuer and links. Only approved cited prerequisites can produce a schedulable renewal. Explicit ISO application deadline claims are compared against cited windows, with missing evidence or invalid dates left unverified. Closed windows suppress current opportunities independently of underlying policy eligibility. Unknown scheme combinations retain uncertainty. Chat permits 9 s per provider attempt within a 22 s assistant budget by default. Retries share one citizen reservation while actual provider calls consume the operating budget individually.
 
@@ -20,7 +43,7 @@ This section supersedes the historical assessments below. Baseline `2d2ff0b` rep
 | Subsystem | Weight | Baseline units | RC units | Evidence for change or remaining gap |
 |---|---:|---:|---:|---|
 | Eligibility | 15 | 5/6 | 6/6 | Cross-field clarifications, missing-data and API tests |
-| AI assistant | 12 | 8/9 | 9/9 | Second adapter implemented and fault-tested. One live Gemini result verified. Long-term availability and live Groq remain open. |
+| AI assistant | 12 | 8/9 | 9/9 | Second adapter implemented and fault-tested. Both adapters produced live grounded answers. Current Gemini availability is intermittent. |
 | Scam detector | 8 | 6/7 | 7/7 | Cited deadline matches, mismatches and uncertainty |
 | Conflict | 10 | 6/7 | 6/7 | Additional official compatibility evidence outstanding |
 | Document planner | 8 | 4/5 | 5/5 | Expiry boundary and evidence-gated renewal planning |
@@ -40,7 +63,7 @@ Overall = sum of weight × completed fraction = **94.46/100**, previously 86.7. 
 - PMAY-G continuation through FY 2028–29 supports programme duration. Revised exclusions require rule-by-rule review. The programme end year supplies no individual application deadline. [Cabinet continuation](https://www.pib.gov.in/PressReleasePage.aspx?PRID=2043921) · [Eligibility revisions](https://www.pib.gov.in/PressReleasePage.aspx?PRID=2080091)
 - Five Punjab entries stay withheld. The official service directory corroborates services but does not independently establish every eligibility rule. [Punjab service directory](https://punjab.gov.in/wp-content/uploads/2020/04/Services-provided-womenchild-1.pdf)
 
-**Freeze decision.** Freeze the backend contract for frontend integration and the offline judging path. Keep live Groq and sustained Gemini reliability, human evidence approvals, real payments/benefit receipts, deployment operations and Sparsh’s product UI acceptance open. The latter UI is outside this checkout. The older dated reports below are historical.
+**Freeze decision.** Freeze the backend contract for frontend integration and the offline judging path. Keep sustained provider reliability, human evidence approvals, real payments/benefit receipts, deployment operations and Sparsh’s product UI acceptance open. The latter UI is outside this checkout. The older dated reports below are historical.
 
 
 Audience: the FairShare team (presenting to judges) and whoever continues the backend.
