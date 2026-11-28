@@ -1,5 +1,5 @@
 // Citizen profile (encrypted), re-evaluation, newly-eligible notifications and dashboard.
-import { evaluateAll, rankEligible, barrierReport } from "../engine/insights.js";
+import { evaluateAll, rankEligible, barrierReport, classify } from "../engine/insights.js";
 import { ELIGIBLE, NEEDS_INFO, NOT_ELIGIBLE } from "../engine/eligibility.js";
 import { FIELDS } from "../engine/fields.js";
 import { DOCUMENT_TYPES } from "../data/documents.js";
@@ -50,29 +50,55 @@ export function makeCitizenService(db, vault, store) {
    * Re-run the engine and diff against stored snapshots. A scheme that moves into ELIGIBLE
    * from a previously known non-eligible state creates a NEWLY_ELIGIBLE notification (popup).
    */
+  /** Create a notification at most once per dedupe key (unique index makes this race-safe). */
+  async function notifyOnce(data) {
+    try {
+      await db.notification.create({ data });
+      return true;
+    } catch (e) {
+      if (e.code === "P2002") return false;
+      throw e;
+    }
+  }
+
+  // Snapshot state: ELIGIBLE with a closed application window is tracked separately so that a
+  // window opening is a genuine transition.
+  const stateOf = (r) => (r.status === ELIGIBLE && !r.application.windowOpen ? "ELIGIBLE_WINDOW_CLOSED" : r.status);
+
   async function reevaluate(userId, profile, { now = new Date() } = {}) {
     const schemes = await store.activeSchemes();
     const evaluations = evaluateAll(schemes, profile, { now });
     const previous = Object.fromEntries((await db.eligibilitySnapshot.findMany({ where: { userId } })).map((s) => [s.schemeId, s]));
+    const hadAnySnapshot = Object.keys(previous).length > 0;
     const newlyEligible = [];
+    const verified = (s) => s.lastVerifiedAt ? new Date(s.lastVerifiedAt).toISOString().slice(0, 10) : "recently";
     for (const { scheme, result } of evaluations) {
       const prev = previous[scheme.id];
-      const became = result.status === ELIGIBLE && prev && prev.status !== ELIGIBLE;
+      const state = stateOf(result);
+      // Genuine transitions only: known non-eligible → eligible, or a scheme newly activated
+      // after this citizen was already evaluated (first-ever profile creation does not notify).
+      const became = state === ELIGIBLE && (prev ? prev.status !== ELIGIBLE : hadAnySnapshot);
+      const lost = prev?.status === ELIGIBLE && state !== ELIGIBLE && prev.ruleVersionId && prev.ruleVersionId !== scheme.version.id;
       await db.eligibilitySnapshot.upsert({
         where: { userId_schemeId: { userId, schemeId: scheme.id } },
-        create: { userId, schemeId: scheme.id, status: result.status, ruleVersionId: scheme.version.id, firstEligibleAt: result.status === ELIGIBLE ? now : null, evaluatedAt: now },
-        update: { status: result.status, ruleVersionId: scheme.version.id, evaluatedAt: now, ...(became || (result.status === ELIGIBLE && !prev?.firstEligibleAt) ? { firstEligibleAt: now } : {}) },
+        create: { userId, schemeId: scheme.id, status: state, ruleVersionId: scheme.version.id, firstEligibleAt: state === ELIGIBLE ? now : null, evaluatedAt: now },
+        update: { status: state, ruleVersionId: scheme.version.id, evaluatedAt: now, ...(became || (state === ELIGIBLE && !prev?.firstEligibleAt) ? { firstEligibleAt: now } : {}) },
       });
       if (became) {
-        newlyEligible.push({ schemeId: scheme.id, name: scheme.name });
-        await db.notification.create({
-          data: {
-            userId, type: "NEWLY_ELIGIBLE", schemeId: scheme.id,
-            title: `You are now eligible for ${scheme.name}`,
-            body: `Based on the official rules (last verified ${scheme.lastVerifiedAt?.toISOString?.().slice(0, 10) ?? "recently"}), you now meet the eligibility conditions for ${scheme.name}. Final approval is decided by the government office after verification.`,
-          },
+        const reason = !prev ? "NEW_SCHEME" : prev.status === "ELIGIBLE_WINDOW_CLOSED" ? "WINDOW_OPENED" : "BECAME_ELIGIBLE";
+        const created = await notifyOnce({
+          userId, type: "NEWLY_ELIGIBLE", schemeId: scheme.id, dedupeKey: `eligible:${scheme.id}:${scheme.version.id}`,
+          title: reason === "WINDOW_OPENED" ? `Applications are open: ${scheme.name}` : `You are now eligible for ${scheme.name}`,
+          body: `Based on the official rules (last verified ${verified(scheme)}), you now meet the eligibility conditions for ${scheme.name}.${result.assurance.completeness === "PARTIAL" ? " Some conditions are not modelled — confirm them before applying." : ""} Final approval is decided by the government office after verification.`,
         });
+        if (created) newlyEligible.push({ schemeId: scheme.id, name: scheme.name, reason });
       }
+      if (lost)
+        await notifyOnce({
+          userId, type: "RULES_CHANGED", schemeId: scheme.id, dedupeKey: `rules-changed:${scheme.id}:${scheme.version.id}`,
+          title: `Rules updated for ${scheme.name}`,
+          body: `The reviewed rules for ${scheme.name} changed and your earlier eligibility result no longer applies (now: ${result.status.replaceAll("_", " ").toLowerCase()}). Open the scheme for details.`,
+        });
     }
     return { evaluations, newlyEligible };
   }
@@ -107,9 +133,15 @@ export function makeCitizenService(db, vault, store) {
       applicationOpen: result.application.windowOpen, deadline: result.application.deadline,
       lastVerifiedAt: scheme.lastVerifiedAt, sourceUrl: scheme.sourceUrl, sourceStatus: scheme.sourceStatus ?? "UNCHECKED",
       benefits: scheme.version.benefits.slice(0, 2).map((b) => b.text),
+      level: scheme.level, state: scheme.state,
+      category: classify(scheme, result),
+      ruleCompleteness: result.assurance.completeness, knownGaps: result.assurance.knownGaps, humanVerified: result.assurance.humanVerified,
       ...(relevance ? { relevance } : {}),
     });
-    const eligible = rankEligible(evaluations.filter((e) => e.result.status === ELIGIBLE), { saved: savedSet, now });
+    const cat = (c) => evaluations.filter((e) => classify(e.scheme, e.result) === c);
+    // Main recommendations: confirmed eligibility only (complete rule set, source not under review, window open).
+    const eligible = rankEligible(cat("ELIGIBLE_CONFIRMED"), { saved: savedSet, now });
+    const toConfirm = rankEligible(cat("ELIGIBLE_TO_CONFIRM"), { saved: savedSet, now });
     const needsInfo = evaluations.filter((e) => e.result.status === NEEDS_INFO);
     const barriers = barrierReport(schemes, profile, { now });
     const correctable = evaluations.filter((e) => e.result.status === NOT_ELIGIBLE && e.result.correctableBlockers.length && e.result.failed.every((l) => l.correctable));
@@ -119,8 +151,12 @@ export function makeCitizenService(db, vault, store) {
     const filled = Object.keys(FIELDS).filter((k) => profile[k] !== undefined).length;
     return {
       profileStatus: { exists, completeness: Math.round((filled / Object.keys(FIELDS).length) * 100), onboardingCompleted: Boolean(onboardingCompletedAt), language },
-      summary: { eligible: eligible.length, needsMoreInformation: needsInfo.length, correctable: correctable.length, savedCount: saved.length, unreadNotifications: unread, schemesEvaluated: evaluations.length },
+      summary: { eligible: eligible.length, eligibleToConfirm: toConfirm.length, staleReview: cat("STALE_REVIEW").length, windowClosed: cat("WINDOW_CLOSED").length, notEligible: cat("NOT_ELIGIBLE").length, needsMoreInformation: needsInfo.length, correctable: correctable.length, savedCount: saved.length, unreadNotifications: unread, schemesEvaluated: evaluations.length },
       eligible: eligible.map(card),
+      eligibleToConfirm: toConfirm.map((e) => ({ ...card(e), note: "All modelled rules pass, but some official conditions are not modelled — confirm them with the office before applying." })),
+      staleReview: cat("STALE_REVIEW").map((e) => ({ ...card(e), note: "The official page changed and our rules are awaiting review. Verify on the official site before applying." })),
+      windowClosed: cat("WINDOW_CLOSED").map(card),
+      notEligible: cat("NOT_ELIGIBLE").map((e) => ({ id: e.scheme.id, name: e.scheme.name, failed: e.result.failed.map((l) => l.label) })),
       needsMoreInformation: needsInfo.map((e) => ({ ...card(e), questions: e.result.missingInformation })),
       correctableBlockers: correctable.map((e) => ({ ...card(e), blockers: e.result.correctableBlockers.map((l) => ({ label: l.label, field: l.field })) })),
       comingSoon: comingSoon.map((e) => ({ ...card(e), becomesEligibleOn: e.result.becomesEligibleOn })),
@@ -143,6 +179,7 @@ export function makeCitizenService(db, vault, store) {
       db.application.deleteMany({ where: { userId } }),
       db.userDocument.deleteMany({ where: { userId } }),
       db.documentExtraction.deleteMany({ where: { userId } }),
+      db.eligibilityReceipt.deleteMany({ where: { userId } }),
       db.user.update({ where: { id: userId }, data: { phoneHash: null } }),
     ]);
   }

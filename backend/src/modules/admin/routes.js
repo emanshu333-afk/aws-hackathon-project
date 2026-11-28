@@ -5,6 +5,7 @@ import { ApiError, ok, validate } from "../../http.js";
 import { hostAllowed } from "../../lib/fetcher.js";
 import { normalizeText } from "../../lib/fetcher.js";
 import { citationsOf } from "../../services/sources.js";
+import { humanReviewItems } from "../../services/review-queue.js";
 
 export function adminRoutes({ db, config, store, ingestion, citizen, ai, dataGov, translator }) {
   const r = Router();
@@ -45,6 +46,20 @@ export function adminRoutes({ db, config, store, ingestion, citizen, ai, dataGov
     if (!(await store.reject(req.params.id, req.user.id, req.body.notes ?? "Rejected"))) throw new ApiError(409, "CONFLICT", "Version is not pending review");
     ok(res, null, "Rejected");
   });
+
+  // A real team member confirms an APPROVED version against the official source.
+  r.post("/rule-versions/:id/human-verify", validate(decision), async (req, res) => {
+    if (!uuid.safeParse(req.params.id).success) throw new ApiError(404, "NOT_FOUND", "Version not found");
+    const v = await store.humanVerify(req.params.id, req.user.id, req.body.notes);
+    if (!v) throw new ApiError(409, "CONFLICT", "Only approved versions can be human-verified");
+    ok(res, { id: v.id, schemeId: v.schemeId, version: v.version, humanVerifiedAt: v.humanVerifiedAt }, "Marked as human-verified");
+  });
+  // Rule-by-rule checklist for the team: passage, structured condition, source URL, open questions.
+  r.get("/human-review-queue", async (req, res) => ok(res, await humanReviewItems(db)));
+  // Source changes that need a human look (created by freshness checks).
+  r.get("/source-review-tasks", async (req, res) =>
+    ok(res, await db.scheme.findMany({ where: { sourceStatus: "REVIEW_REQUIRED" }, select: { id: true, name: true, sourceUrl: true, sourceChangedAt: true, sourceCheckedAt: true, activeVersionId: true } })),
+  );
 
   r.get("/schemes", async (req, res) =>
     ok(res, await db.scheme.findMany({ orderBy: { id: "asc" }, select: { id: true, name: true, status: true, sourceUrl: true, sourceStatus: true, lastVerifiedAt: true, sourceCheckedAt: true, activeVersion: { select: { version: true, status: true, origin: true } }, _count: { select: { versions: true } } } })),

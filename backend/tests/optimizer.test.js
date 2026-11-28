@@ -34,7 +34,6 @@ function oracle(p, { budgetInr = null, allowUnknownCostWithBudget = false } = {}
   }
   return best;
 }
-const keyOfResult = (r) => [-(r.readyAfter.length ? r.weightSum : 0), r.totals.knownCostInr, r.totals.actionsWithUnknownCost, r.totals.visits, r.totals.actions];
 const weightOf = (p, r) => r.readyAfter.reduce((s, id) => s + p.targets.find((t) => t.id === id).weight, 0);
 
 // Seeded PRNG for reproducible random instances

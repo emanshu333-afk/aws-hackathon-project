@@ -56,6 +56,9 @@ export function extractFieldsLocally(docType, text) {
   const f = {};
   const dob = findDate(text, ["date of birth", "dob", "जन्म तिथि", "birth"]);
   if (dob) f.dateOfBirth = dob;
+  // Name (local only, used for cross-document spelling checks; stored encrypted, never sent to AI).
+  const n = text.match(/(?:^|\s)(?:name|नाम)\s*[:-]\s*([A-Za-z][A-Za-z .']{2,60}?)(?=\s{2,}|\s*(?:father|husband|dob|date|gender|male|female|s\/o|d\/o|w\/o|\n|$))/i);
+  if (n) f.nameOnDocument = n[1].trim();
   const g = text.match(/\b(female|male|transgender|महिला|पुरुष)\b/i);
   if (g) f.gender = { महिला: "female", पुरुष: "male" }[g[1]] ?? g[1].toLowerCase();
   if (docType === "income_certificate") {

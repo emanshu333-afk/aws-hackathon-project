@@ -21,9 +21,6 @@ const PMUY_FAQ = "https://www.pmuy.gov.in/faq.html";
 const NSAP = "https://nsap.dord.gov.in/circular.do?method=faq";
 const VISH = "https://pmvishwakarma.gov.in/cdn/MiscFiles/eng_v30.0_PM_Vishwakarma_Guidelines_final.pdf";
 const PMMVY = "https://pmmvy.wcd.gov.in/Content/assets/PDF/MissionShaktiGuidelines.pdf";
-const PMAYU = "https://pmay-urban.gov.in/about";
-const PMAYU_FAQ = "https://pmay-urban.gov.in/faq";
-const SVAN_FAQ = "https://pmsvanidhi.mohua.gov.in/Default/ViewFile/?id=FAQEng.pdf&path=MiscFiles";
 const SVAN_HOME = "https://pmsvanidhi.mohua.gov.in/";
 // Phase-2 audit sources (fetched 2026-11-28)
 const NSAP14 = "https://nsap.dord.gov.in/Guidelines/nsap_guidelines_oct2014.pdf";
@@ -56,7 +53,6 @@ const PB_PROCEDURE = [
 ];
 const PB_GAPS = ["The official page does not state a minimum residence period or whether 'total annual income' is individual or household income — confirm with the District Social Security Officer."];
 
-const BPL_Q = "The applicant should belong to a household living below the poverty line according to the criteria prescribed by the Govt. of India";
 
 export const SCHEMES = [
   {

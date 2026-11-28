@@ -3,8 +3,8 @@ import { Router } from "express";
 import { z } from "zod";
 import { ApiError, ok, validate } from "../../http.js";
 import { profileSchema } from "../../engine/fields.js";
-import { evaluateAll, rankEligible } from "../../engine/insights.js";
-import { ELIGIBLE, NEEDS_INFO } from "../../engine/eligibility.js";
+import { evaluateAll, rankEligible, classify } from "../../engine/insights.js";
+import { NEEDS_INFO } from "../../engine/eligibility.js";
 import { DOCUMENTS } from "../../data/documents.js";
 import { limiter } from "../citizen/routes.js";
 
@@ -62,7 +62,9 @@ export function schemeRoutes({ store, sources, dataGov, config }) {
   r.post("/:id/freshness", limiter(60_000, 10, false), async (req, res) => {
     const s = await get(req.params.id);
     const force = req.query.force === "true" && config.NODE_ENV !== "production";
-    ok(res, await sources.checkFreshness(s, { force }));
+    // Default: wait at most 4 s for the live check, otherwise return reviewed local data (refreshing:true).
+    const waitMs = req.query.wait === "full" ? null : 4000;
+    ok(res, await sources.checkFreshness(s, { force, waitMs }));
   });
 
   r.get("/:id/open-data", limiter(60_000, 20, false), async (req, res) => {
@@ -84,14 +86,16 @@ export function checkRoutes({ store }) {
   const body = z.strictObject({ facts: profileSchema, includeNeedsInfo: z.boolean().default(true) });
   r.post("/check", limiter(60_000, 30, false), validate(body), async (req, res) => {
     const evaluations = evaluateAll(await store.activeSchemes(), req.body.facts);
-    const eligible = rankEligible(evaluations.filter((e) => e.result.status === ELIGIBLE));
+    const eligible = rankEligible(evaluations.filter((e) => classify(e.scheme, e.result) === "ELIGIBLE_CONFIRMED"));
+    const toConfirm = evaluations.filter((e) => ["ELIGIBLE_TO_CONFIRM", "STALE_REVIEW"].includes(classify(e.scheme, e.result)));
     const needs = evaluations.filter((e) => e.result.status === NEEDS_INFO);
     // Schemes the person is NOT eligible for are deliberately not listed as recommendations.
     ok(res, {
       stored: false,
       eligible: eligible.map(({ scheme, result, relevance }) => ({ id: scheme.id, name: scheme.name, documentReadiness: result.documentReadiness.status, missingDocuments: result.documentReadiness.missing.map((m) => m.docType), reasons: result.rules.filter((l) => l.result === "PASS").map((l) => ({ label: l.label, citation: l.citation })), relevance })),
+      eligibleToConfirm: toConfirm.map(({ scheme, result }) => ({ id: scheme.id, name: scheme.name, knownGaps: result.assurance.knownGaps, note: "Modelled rules pass; some official conditions are not modelled or the source is under review." })),
       needsMoreInformation: req.body.includeNeedsInfo ? needs.map(({ scheme, result }) => ({ id: scheme.id, name: scheme.name, questions: result.missingInformation })) : [],
-      notEligibleCount: evaluations.length - eligible.length - needs.length,
+      notEligibleCount: evaluations.filter((e) => e.result.status === "NOT_ELIGIBLE").length,
       disclaimer: "Policy eligibility from official rules only; approval is decided by the government office.",
     });
   });

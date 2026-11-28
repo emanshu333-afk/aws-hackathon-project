@@ -76,6 +76,8 @@ export function settings(input = process.env) {
       SUPPORTED_LANGUAGES: list("en,hi,bn,ta,te,mr,gu,kn,ml,pa"),
       UPLOAD_MAX_MB: z.coerce.number().min(1).max(20).default(5),
       DELETE_UPLOADS_AFTER_EXTRACTION: flag("true"),
+      REQUIRE_HUMAN_VERIFICATION: flag("false"),
+      AI_DAILY_REQUEST_BUDGET: z.coerce.number().int().min(0).max(1_000_000).default(1500),
       FEATURE_ONBOARDING_TOUR: flag("true"),
       FEATURE_ELIGIBILITY_POPUP: flag("true"),
       FEATURE_FRESHNESS_CHECK: flag("true"),

@@ -325,7 +325,7 @@ function prereqProviders(action, actions, evidence) {
 }
 
 function explain(best, empty, problem, d) {
-  const { actionsById, targetsById, have } = d;
+  const { actionsById, have } = d;
   const haveSet = new Set(have);
   const steps = best.order.map((id, i) => {
     const a = actionsById.get(id);

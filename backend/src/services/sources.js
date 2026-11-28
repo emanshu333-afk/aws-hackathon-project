@@ -70,16 +70,23 @@ export function makeSourceService(db, config, { fetcher } = {}) {
    *  REVIEW_REQUIRED      a cited sentence disappeared — rules may be outdated (flagged for review)
    *  UNREACHABLE          official site unavailable; last verified data is shown
    */
-  async function checkFreshness(scheme, { force = false } = {}) {
+  async function checkFreshness(scheme, { force = false, waitMs = null } = {}) {
     if (!config.FEATURE_FRESHNESS_CHECK) return { status: "DISABLED", lastVerifiedAt: scheme.lastVerifiedAt };
     const cacheMs = (config.FRESHNESS_CACHE_MINUTES ?? 360) * 60e3;
     if (!force && scheme.sourceCheckedAt && Date.now() - new Date(scheme.sourceCheckedAt).getTime() < cacheMs)
       return summarize(scheme, { cached: true });
     if (!config.GOVERNMENT_API_ENABLED) return summarize(scheme, { cached: true, note: "Live checks are disabled; showing last verified data." });
-    if (inflight.has(scheme.id)) return inflight.get(scheme.id);
-    const p = slot(() => runCheck(scheme)).finally(() => inflight.delete(scheme.id));
-    inflight.set(scheme.id, p);
-    return p;
+    let p = inflight.get(scheme.id);
+    if (!p) {
+      p = slot(() => runCheck(scheme)).finally(() => inflight.delete(scheme.id));
+      inflight.set(scheme.id, p);
+      p.catch(() => {});
+    }
+    if (waitMs == null) return p;
+    // Non-blocking mode: answer with reviewed local data if the live check takes longer.
+    const timeout = new Promise((resolve) => setTimeout(() => resolve(null), waitMs).unref?.());
+    const done = await Promise.race([p, timeout]);
+    return done ?? summarize(scheme, { cached: true, refreshing: true, note: "Checking the official page in the background; showing reviewed local data meanwhile. Ask again shortly for the live result." });
   }
 
   async function runCheck(scheme) {
@@ -88,13 +95,15 @@ export function makeSourceService(db, config, { fetcher } = {}) {
     const results = [];
     for (const url of urls) {
       try {
-        const src = await fetchSource(url, config, { fetcher });
+        const last = await db.sourceSnapshot.findFirst({ where: { url }, orderBy: { fetchedAt: "desc" }, select: { contentHash: true, etag: true, lastModified: true, text: true } });
+        let src = await fetchSource(url, config, { fetcher, validators: last ? { etag: last.etag, lastModified: last.lastModified } : undefined });
+        // 304 Not Modified: reuse the stored snapshot (same content, no download).
+        if (src.notModified) src = { ...src, normalized: normalizeText(last.text), hash: last.contentHash, status: 304 };
         const quotes = [...(byUrl.get(url) ?? [])];
         const missing = quotes.filter((q) => !src.normalized.includes(normalizeText(q)));
-        const last = await db.sourceSnapshot.findFirst({ where: { url }, orderBy: { fetchedAt: "desc" }, select: { contentHash: true } });
-        if (!last || last.contentHash !== src.hash)
-          await db.sourceSnapshot.create({ data: { schemeId: scheme.id, url, contentHash: src.hash, text: src.text.slice(0, 300_000), httpStatus: src.status } });
-        results.push({ url, reachable: true, changedSinceLastSnapshot: Boolean(last && last.contentHash !== src.hash), firstSnapshot: !last, quotesChecked: quotes.length, missingQuotes: missing });
+        if (!src.notModified && (!last || last.contentHash !== src.hash))
+          await db.sourceSnapshot.create({ data: { schemeId: scheme.id, url, contentHash: src.hash, text: src.text.slice(0, 300_000), httpStatus: src.status, etag: src.etag ?? null, lastModified: src.lastModified ?? null } });
+        results.push({ url, reachable: true, notModified: Boolean(src.notModified), changedSinceLastSnapshot: Boolean(last && last.contentHash !== src.hash), firstSnapshot: !last, quotesChecked: quotes.length, missingQuotes: missing });
       } catch (e) {
         results.push({ url, reachable: false, error: e.code ?? "FETCH_FAILED", message: e instanceof FetchError ? e.message : "Source unreachable" });
       }
@@ -123,8 +132,8 @@ export function makeSourceService(db, config, { fetcher } = {}) {
     const message = {
       UNCHECKED: "Not yet checked against the live official page.",
       UNCHANGED: "Official page checked: no changes since the rules were verified.",
-      CHANGED_RULES_INTACT: `Official page updated on ${fmt(scheme.sourceChangedAt)}, but every rule we use is still stated there.`,
-      REVIEW_REQUIRED: `Official page updated on ${fmt(scheme.sourceChangedAt)}. Some eligibility text has changed — verify on the official site before applying. Our team has been notified to review the rules.`,
+      CHANGED_RULES_INTACT: `HaqBridge detected a change on the official page on ${fmt(scheme.sourceChangedAt)} (detection date, not an official update date). Every rule we use is still stated there.`,
+      REVIEW_REQUIRED: `HaqBridge detected a change on the official page on ${fmt(scheme.sourceChangedAt)} (detection date). Some text our rules rely on is no longer there — verify on the official site before applying. A review task was created; the rules have not been changed automatically.`,
       UNREACHABLE: `The official website could not be reached right now. Showing information last verified on ${fmt(scheme.lastVerifiedAt)}.`,
     }[status];
     return {

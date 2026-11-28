@@ -9,6 +9,10 @@ import { evaluateAll, compatibilityReport, barrierReport } from "../../engine/in
 import { simulate } from "../../engine/eligibility.js";
 import { DOCUMENTS, DOCUMENT_TYPES } from "../../data/documents.js";
 import { normalizePhone } from "../../lib/crypto.js";
+import { pathfinder } from "../../engine/pathfinder.js";
+import { onboardingSteps, ONBOARDING_VERSION } from "../../services/onboarding.js";
+import { findDiscrepancies } from "../../engine/discrepancy.js";
+import { ACTIONS } from "../../data/actions.js";
 
 export const limiter = (windowMs, limit, keyByUser = true) =>
   rateLimit({
@@ -24,7 +28,7 @@ export const limiter = (windowMs, limit, keyByUser = true) =>
 const schemeId = z.string().regex(/^[a-z0-9_]{2,60}$/);
 const lang = (config) => z.enum(config.SUPPORTED_LANGUAGES);
 
-export function citizenRoutes({ db, config, vault, store, citizen, documents, assistant, translator }) {
+export function citizenRoutes({ db, config, vault, store, citizen, documents, assistant, translator, receipts }) {
   const r = Router();
   const upload = multer({
     storage: multer.memoryStorage(),
@@ -264,6 +268,62 @@ export function citizenRoutes({ db, config, vault, store, citizen, documents, as
   r.post("/translate", limiter(60_000, 20), validate(translateBody), async (req, res) => {
     if (!lang(config).safeParse(req.body.language).success) throw new ApiError(400, "VALIDATION_ERROR", "Unsupported language");
     ok(res, await translator.translate(req.body.texts, req.body.language));
+  });
+
+  // ---------------- Welfare Accessibility Optimizer (document pathfinder) ----------------
+  const pathBody = z.strictObject({
+    budgetInr: z.number().int().min(0).max(1_000_000).nullable().optional(),
+    allowUnknownCostWithBudget: z.boolean().optional(),
+    weights: z.record(z.string().regex(/^[a-z0-9_]{2,60}$/), z.number().min(0).max(10)).optional(),
+    costEstimates: z.record(z.enum(ACTIONS.map((a) => a.id)), z.number().int().min(0).max(100_000)).optional(),
+  });
+  const runPath = async (req, res, body) => {
+    const { profile } = await citizen.getProfile(req.user.id);
+    ok(res, pathfinder(await store.activeSchemes(), profile, body));
+  };
+  r.get("/pathfinder", limiter(60_000, 30), (req, res) => runPath(req, res, {}));
+  r.post("/pathfinder", limiter(60_000, 30), validate(pathBody), (req, res) => runPath(req, res, req.body));
+
+  // ---------------- Decision receipts ----------------
+  const receiptBody = z.strictObject({ referenceDate: z.iso.date().optional(), includeAnswers: z.boolean().default(false) });
+  r.post("/eligibility/:schemeId/receipt", limiter(60_000, 20), validate(receiptBody), async (req, res) => {
+    await getSchemeOr404(req.params.schemeId);
+    ok(res, await receipts.issue(req.user.id, req.params.schemeId, req.body), "Receipt issued", 201);
+  });
+  r.get("/receipts", async (req, res) => ok(res, await receipts.list(req.user.id)));
+  r.get("/receipts/:id", async (req, res) => {
+    if (!z.uuid().safeParse(req.params.id).success) throw new ApiError(404, "NOT_FOUND", "Receipt not found");
+    const out = await receipts.reproduce(req.user.id, req.params.id, { includeAnswers: req.query.includeAnswers === "true" });
+    if (!out) throw new ApiError(404, "NOT_FOUND", "Receipt not found");
+    ok(res, out);
+  });
+
+  // ---------------- First-login onboarding ----------------
+  const onboardingState = async (userId, langQuery) => {
+    const p = await citizen.getProfile(userId);
+    const language = typeof langQuery === "string" && config.SUPPORTED_LANGUAGES.includes(langQuery) ? langQuery : p.language ?? config.DEFAULT_LANGUAGE;
+    return { show: config.FEATURE_ONBOARDING_TOUR && !p.onboardingCompletedAt, completedAt: p.onboardingCompletedAt ?? null, languages: config.SUPPORTED_LANGUAGES, ...(await onboardingSteps(language, translator)) };
+  };
+  r.get("/onboarding", limiter(60_000, 30), async (req, res) => ok(res, await onboardingState(req.user.id, req.query.lang)));
+  const obBody = z.strictObject({ language: z.string().optional() });
+  for (const action of ["complete", "skip", "restart"])
+    r.post(`/onboarding/${action}`, validate(obBody), async (req, res) => {
+      if (req.body.language && !config.SUPPORTED_LANGUAGES.includes(req.body.language)) throw new ApiError(400, "VALIDATION_ERROR", "Unsupported language");
+      await citizen.getProfile(req.user.id); // ensure decryptable
+      await db.citizenProfile.upsert({
+        where: { userId: req.user.id },
+        create: { userId: req.user.id, dataEnc: vault.seal({}, `profile:${req.user.id}`), language: req.body.language ?? config.DEFAULT_LANGUAGE, onboardingCompletedAt: action === "restart" ? null : new Date() },
+        update: { ...(req.body.language ? { language: req.body.language } : {}), onboardingCompletedAt: action === "restart" ? null : new Date() },
+      });
+      ok(res, { action, version: ONBOARDING_VERSION, ...(await onboardingState(req.user.id)) });
+    });
+
+  // ---------------- Cross-document discrepancies ----------------
+  r.get("/documents/discrepancies", async (req, res) => {
+    const rows = await db.userDocument.findMany({ where: { userId: req.user.id }, select: { docType: true, dataEnc: true } });
+    const docs = rows.map((d) => ({ docType: d.docType, fields: d.dataEnc ? vault.open(d.dataEnc, `doc:${req.user.id}`) : {} }));
+    const { profile } = await citizen.getProfile(req.user.id);
+    ok(res, findDiscrepancies(docs, profile));
   });
 
   return r;

@@ -28,6 +28,7 @@ import { makeCitizenService } from "./services/citizen.js";
 import { makeDocumentService } from "./services/documents.js";
 import { makeAssistant } from "./services/assistant.js";
 import { makeIngestion } from "./services/ingestion.js";
+import { makeReceiptService } from "./services/receipts.js";
 import { FIELDS, STATES } from "./engine/fields.js";
 
 /** Build the service container. Every dependency can be overridden (tests inject fakes). */
@@ -36,13 +37,21 @@ export function buildServices(db, config, overrides = {}) {
   const ai = overrides.ai ?? makeAi(config, { db });
   const translator = overrides.translator ?? makeTranslator(config, ai);
   const dataGov = overrides.dataGov ?? makeDataGov(config);
-  const store = overrides.store ?? makeSchemeStore(db);
+  // Rule changes (new curated versions, approvals, human sign-off) trigger background re-evaluation.
+  let citizenRef = null;
+  const onChange = (evt) => {
+    if (!citizenRef || config.NODE_ENV === "test") return;
+    citizenRef.reevaluateAll().then((r) => log.info({ ...r, reason: evt.reason }, "Re-evaluated after rule change")).catch(() => log.error({ reason: evt.reason }, "Re-evaluation after rule change failed"));
+  };
+  const store = overrides.store ?? makeSchemeStore(db, { requireHumanVerification: config.REQUIRE_HUMAN_VERIFICATION, onChange });
   const sources = overrides.sources ?? makeSourceService(db, config, { fetcher: overrides.fetcher });
   const citizen = overrides.citizen ?? makeCitizenService(db, vault, store);
+  citizenRef = citizen;
   const documents = overrides.documents ?? makeDocumentService(db, vault, { ai, citizen });
   const assistant = overrides.assistant ?? makeAssistant({ ai, translator, store });
   const ingestion = overrides.ingestion ?? makeIngestion(db, config, { ai, sources, store, log });
-  return { db, config, vault, ai, translator, dataGov, store, sources, citizen, documents, assistant, ingestion };
+  const receipts = overrides.receipts ?? makeReceiptService(db, { store, citizen, config });
+  return { db, config, vault, ai, translator, dataGov, store, sources, citizen, documents, assistant, ingestion, receipts };
 }
 
 export function createApp(db, config, overrides = {}) {

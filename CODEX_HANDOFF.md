@@ -1,0 +1,23 @@
+# Fairshare continuation
+
+## A. Starting state
+Started on backend/foundation at 197b0f0. No staged or frontend changes. Claude left edits to backend/src/{app,config,data/schemes,engine/optimizer,modules/{admin,citizen,schemes}/routes,services/{assistant,citizen,documents,scheme-store,sources}}.js and backend/tests/optimizer.test.js. New files were engine/discrepancy.js and services/{onboarding,receipts,review-queue}.js under backend/src. Prior 102 passes predate the latest assistant rewrite.
+
+## B. Completed work
+Recovered the working tree inventory. The current branch includes all six historical milestones.
+
+## C. Current working state
+Existing loopback listeners 5000 PID 2432 and 5001 PID 21564 belong to earlier sessions. Preserve both. No new server yet.
+
+## D. Pending work
+Repair the assistant lint failure, establish the current baseline, verify migrations and demo, then validate assistant privacy/evidence, implement offline scam checks, verify optimizer and update contracts.
+
+## E. Known risks
+Code approval differs from human verification. Check application-window defaults and legacy TLS opt-in. Avoid sending citizen text to providers.
+
+## F. Claude continuation instructions
+Check git status, latest milestones and this file before editing. Use PowerShell from backend for tests. Preserve both databases and all secrets.
+
+Baseline after repairing the internal NUL translation slots: ESLint and Prisma validation passed. Both DBs have all three migrations. Full run 101 passed, one failed because the old AI-path test asked a newly deterministic question. Exercising the same AI contract using an open-ended scheme question preserves the regression test.
+
+Recovery checkpoint: all 102 tests passed after fixture adjustment. Synthetic demo completed on loopback 5002, PID 15160, AI and ingestion disabled. No frontend files. Full staged paths are in the recovery commit.

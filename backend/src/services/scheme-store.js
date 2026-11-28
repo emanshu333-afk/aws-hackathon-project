@@ -163,7 +163,15 @@ export function makeSchemeStore(db, { requireHumanVerification = false, onChange
     return v[0];
   }
 
-  return { humanVerify, seedCurated, activeSchemes, getScheme, reviewQueue, approve, reject, invalidate: () => (cache = null) };
+  /** Any stored version (incl. superseded) as an engine-ready scheme — versions are immutable. */
+  async function getVersion(versionId) {
+    const v = await db.schemeRuleVersion.findUnique({ where: { id: versionId }, include: { scheme: true } });
+    if (!v) return null;
+    const s = toScheme({ ...v.scheme, activeVersion: { ...v, status: "APPROVED" } });
+    return { ...s, versionStatus: v.status };
+  }
+
+  return { getVersion, humanVerify, seedCurated, activeSchemes, getScheme, reviewQueue, approve, reject, invalidate: () => (cache = null) };
 }
 
 export function toScheme(row) {
