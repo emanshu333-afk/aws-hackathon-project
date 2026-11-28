@@ -145,27 +145,41 @@ export function makeCitizenService(db, vault, store, { family = null, notificati
 
   /** Daily job: ages change with time, so re-evaluate everyone (e.g. someone just turned 18). */
   async function reevaluateAll({ now = new Date() } = {}) {
-    let users = 0, notified = 0, members = 0;
+    let users = 0, notified = 0, members = 0, skipped = 0, failed = 0;
     const schemes = await store.activeSchemes();
     const rows = await db.citizenProfile.findMany({ select: { userId: true, dataEnc: true } });
     const profiles = new Map();
-    for (const r of rows) {
-      const profile = vault.open(r.dataEnc, aad(r.userId));
-      profiles.set(r.userId, profile);
-      const { newlyEligible } = await reevaluate(r.userId, profile, { now });
-      users++;
-      notified += newlyEligible.length;
-    }
+    // One person's failure (e.g. account deleted mid-run → FK/not-found) must never stop the job
+    // for everyone else. Deleted accounts are skipped; other errors are counted, never logged with data.
+    const isolate = async (fn) => {
+      try {
+        await fn();
+      } catch (e) {
+        if (["P2003", "P2025"].includes(e.code)) skipped++;
+        else failed++;
+      }
+    };
+    for (const r of rows)
+      await isolate(async () => {
+        const profile = vault.open(r.dataEnc, aad(r.userId));
+        profiles.set(r.userId, profile);
+        const { newlyEligible } = await reevaluate(r.userId, profile, { now });
+        users++;
+        notified += newlyEligible.length;
+      });
     if (family) {
       const owners = await db.householdMember.findMany({ distinct: ["ownerId"], select: { ownerId: true } });
       for (const { ownerId } of owners)
-        for (const m of await family.listFull(ownerId)) {
-          const { newlyEligible } = await reevaluateMember(ownerId, m, profiles.get(ownerId) ?? {}, { now, schemes });
-          members++;
-          notified += newlyEligible.length;
-        }
+        await isolate(async () => {
+          for (const m of await family.listFull(ownerId))
+            await isolate(async () => {
+              const { newlyEligible } = await reevaluateMember(ownerId, m, profiles.get(ownerId) ?? {}, { now, schemes });
+              members++;
+              notified += newlyEligible.length;
+            });
+        });
     }
-    return { users, members, notified };
+    return { users, members, notified, skipped, failed };
   }
 
   async function dashboard(userId, { now = new Date() } = {}) {
