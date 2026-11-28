@@ -15,6 +15,8 @@ The backend for an Intelligent Government Scheme Discovery and Eligibility Platf
 7. **Never print, overwrite or commit** `.env` or `.env.test`, or `FIELD_ENCRYPTION_KEY`, `HASH_PEPPER`, `JWT_SECRET` and the API keys. Changing `FIELD_ENCRYPTION_KEY` makes existing data unreadable.
 8. **Migrations must be additive.** Generate them with `npx prisma migrate diff --from-schema <old> --to-schema prisma/schema.prisma --script`, review them, and apply with `npm run db:migrate` + `npm run db:test:migrate`.
 9. **Don't weaken tests.**
+10. **Never activate a paid entitlement except through a verified webhook** (`services/billing.js`). The sandbox must stay refused in production.
+11. **Never add benefit amounts that are not cash, and never sum across statuses** — see `engine/portfolio.js`.
 
 ## Commands (run from `backend/`; use PowerShell for tests)
 
@@ -28,6 +30,8 @@ The backend for an Intelligent Government Scheme Discovery and Eligibility Platf
 | `npm run admin:create` | Needs `ADMIN_EMAIL` and `ADMIN_PASSWORD` in the shell |
 | `npm run reevaluate [YYYY-MM-DD]` | Re-evaluate everyone |
 | `npm run demo [baseUrl]` | Scripted demo (synthetic users) |
+| `npm run demo:fairshare` | In-process 11-step demo (simulated AI, sandbox payments, synthetic users deleted afterwards) |
+| `npm run benchmark` | Document-optimizer scenario + seeded synthetic portfolio/conflict benchmarks |
 | `npm run docs:openapi` | Regenerate the OpenAPI paths after adding endpoints (also update the path count in `tests/core.test.js`) |
 
 ## Where things are
@@ -35,7 +39,8 @@ The backend for an Intelligent Government Scheme Discovery and Eligibility Platf
 - **Rules and fields:** `src/engine/fields.js` (profile catalog: add fields here), `src/engine/eligibility.js`, `src/engine/insights.js`
 - **Data:** `src/data/schemes.js` (curated schemes), `src/data/documents.js` (document catalog + how to obtain)
 - **Integrations:** `src/lib/` (fetcher, ai, translate, datagov, crypto)
-- **Services:** `src/services/`
+- **Conflicts & portfolio:** `src/engine/conflicts.js`, `src/engine/portfolio.js`, `src/data/benefit-profiles.js` (every amount must appear in the cited quote)
+- **Services:** `src/services/` (family, notifications, billing, economics are new)
 - **Routes:** `src/modules/{auth,users,citizen,schemes,admin}/routes.js`
 - **Service container:** `buildServices()` in `src/app.js`. Tests inject fakes via `createApp(db, config, { ai, fetcher, dataGov })`.
 

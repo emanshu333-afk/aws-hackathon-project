@@ -40,3 +40,18 @@ Status: reviewed on 2026-11-28 against the implemented code. Items marked ✅ ar
 - ⚠️ **Demo time travel:** `POST /admin/reevaluate {asOf}` and `?force=true` on freshness are disabled when `NODE_ENV=production`.
 
 The scam checker has no DB writer, fetcher or AI adapter. It compares text locally against the published catalog and returns catalog citations and reason codes. The five curated Punjab entries previously obtained using legacy transport require human corroboration through an independent official channel before public use. Version history is preserved. Authentication profile deletion and citizen-data deletion have different scope: the current citizen deletion endpoint retains login identity and sessions.
+
+## Review of 2026-11-28 (FairShare platform additions)
+
+| Area | What the code actually does | Evidence |
+|---|---|---|
+| Field encryption | AES-256-GCM, random 96-bit IV per value, **128-bit tag now enforced on decrypt** (Node accepted truncated tags before), AAD binds value to owner/purpose (`profile:<user>`, `member:<owner>:<id>`, `doc:<user>`). This is server-side field-level encryption at rest — **not end-to-end**: the server holds the key and decrypts to evaluate rules. | `lib.test.js` truncated-tag and IV tests |
+| Key rotation | `FIELD_ENCRYPTION_KEYS_PREVIOUS` decrypt-only keyring; `vault.reseal()` re-encrypts under the current key. A bulk re-encryption job is **not** written yet. | `lib.test.js` rotation test |
+| Family data | Owner-scoped queries (foreign id = 404), recorded consent method, minors limited to a field whitelist, member creation serialised with a row lock so plan limits hold under concurrency, deleted with `DELETE /me/profile`. | `fairshare.test.js` |
+| Payments | Sandbox only (refused in production). Entitlements change only through HMAC-SHA256-verified webhooks over the raw body (constant-time compare); events processed once (PK on event id) inside a transaction; guarded order transitions; idempotent checkout; no card data handled. | `fairshare.test.js` webhook tests |
+| Quotas | Single-statement conditional upsert; 20 parallel reservations against a limit of 3 give exactly 3. Failed, cached or rejected AI answers are released (not charged). | `fairshare.test.js` |
+| AI cost controls | `AI_DAILY_REQUEST_BUDGET` was configured but unenforced; it is now enforced per IST day (per process). Bounded jittered backoff for 5xx only; 429 honours Retry-After via cooldown. | `lib.test.js` |
+| Analytics privacy | `AiUsageEvent` stores feature/model/outcome/tokens/cost/latency only — test asserts no message text. Events are detached from the user on citizen-data deletion. | `fairshare.test.js` |
+| Rate limits | Per-user limits on checkout (10/min), sandbox completion (20/min), member creation (20/min), household plan (30/min), notification preferences (20/min). | code |
+
+Remaining risks: per-process AI budget (multiple instances each get the full budget); no real payment provider adapter (blocked on credentials/account approval); usage analytics keep `userId` for per-user cost until erasure; sandbox webhook secret is derived from `JWT_SECRET` unless `PAYMENT_WEBHOOK_SECRET` is set.

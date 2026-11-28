@@ -229,3 +229,49 @@ For `{"message":"PMSBY register https://gov.in.example.test and share your OTP",
 - Application availability is independent of eligibility. Handle `application.windowOpen` and dashboard `applicationOpen` as boolean or null. Null means UNKNOWN. Use an explicit comparison to false before labelling a window closed. A published lending period has its own field and does not supply an application deadline.
 - Chat mode is verified_template, ai, verified_template_after_rejection or fallback. Map citation numbers by their n property. Read translationReview and schemeTextTranslated before presenting an answer as localized. Hindi/Punjabi frames are drafts; official passages keep their original wording. Unrelated questions receive local help. Public overviews can select an exact cited passage. Profile, message and conversation history stay local to chat processing.
 - Freshness may return cached review data with refreshing=true while a check continues. A failed source prevents lastVerifiedAt from advancing. Only an actual verification timestamp belongs on a verification badge.
+
+## FairShare platform additions (conflicts, portfolio, family, notifications, billing)
+
+All responses use the standard envelope. New error codes: `402 PLAN_LIMIT` (family member limit), `402 PLUS_REQUIRED` (Plus-only view), `422 CONSENT_REQUIRED`, `422 MINOR_FIELD_NOT_ALLOWED`, `401 INVALID_SIGNATURE` (webhook), `409 IDEMPOTENCY_CONFLICT`, `409 NO_ACTIVE_SUBSCRIPTION`, `503 BILLING_PROVIDER_NOT_CONFIGURED`.
+
+### Conflicts — `GET /me/conflicts` (free)
+```json
+{ "enrolmentConflicts": [{ "schemeId": "pmuy", "status": "CONFIRMED_CONFLICT",
+    "causedBy": { "schemeId": "pmuy", "holder": "HOUSEHOLD_MEMBER", "memberRef": "<memberId>" },
+    "restriction": { "ruleId": "pmuy-no-lpg", "label": "No other LPG connection in the same household",
+                     "citation": { "url": "https://www.pmuy.gov.in/about.html", "quote": "There should not be any other LPG connections in the same household." } },
+    "explanation": "…", "certainty": "CERTAIN", "needsClarification": false, "withdrawalAdvice": "Do not leave or cancel an existing scheme…" }],
+  "pairwise": [{ "schemes": ["pmjdy","pmsby"], "status": "COMPATIBLE|CONFIRMED_CONFLICT|CONDITIONAL|UNKNOWN", "citations": [] }],
+  "prerequisites": [], "contradictions": [], "summary": { "confirmedConflicts": 1, "potentialConflicts": 0, "unknownPairs": 43 } }
+```
+`POTENTIAL_CONFLICT` means "depends on a fact we don't have" (e.g. loan date or repayment) and carries `questions`. `UNKNOWN` never means allowed.
+
+### Portfolio — `GET /me/portfolio`
+`entries[]`: `participation` (ENROLLED/APPLIED/PLANNING/NOT_TRACKED/…), `eligibility` (dashboard category), `benefitStatus` (USER_REPORTED_APPROVED, USER_REPORTED_HELD, APPLIED_PENDING, BLOCKED_BY_EXISTING_ENROLMENT, POTENTIAL, POTENTIAL_TO_CONFIRM, NOT_YET_DETERMINED), `benefit` ({kind: RECURRING_CASH|ONE_TIME_CASH|INSURANCE_COVER|LOAN|FUTURE_PENSION|FINANCIAL_ACCESS|IN_KIND|SUBSIDY, summable, monthlyInr?, annualInr?, amountInr?, citation}), `missingRequirements`, `nextActions[]` ({type: APPLY|ANSWER|GET_DOCUMENT|CONFIRM_CONDITIONS|CHECK_WINDOW|WAIT|TRACK|KEEP_RECORDS|CLARIFY, text, url?}).
+`totals.{userReported,pendingApplications,potentialConfirmed,potentialToConfirm}.recurringCashPerYear = {minInr,maxInr,certain}` — **show a range when `certain` is false**; never add groups together. `notAddedToTotals` lists cover/loans/in-kind.
+`recommendation` (Plus): `selected`, `excluded[]` (reason + citations), `method`. On Free: `{ locked: true, reason: "PLUS_FEATURE" }` and only `userReported`/`pendingApplications` totals.
+
+### Family — `/me/family`
+- `GET /me/family` → `{ members: [{id, relationship, isMinor, displayName, consentMethod, …}], limit, planId }`
+- `POST /me/family` `{ relationship: SPOUSE|CHILD|PARENT|GRANDPARENT|SIBLING|GRANDCHILD|OTHER_RELATIVE, displayName?, facts, enrolments: [{schemeId, status: ENROLLED|APPLIED|PLANNING|REJECTED|WITHDRAWN}], inheritHousehold: true, consent: { memberConsented: true } | { guardianConfirmed: true } }` → 201. Children (under 18, or CHILD/GRANDCHILD without DOB) need `guardianConfirmed` and accept only child-relevant fields.
+- `GET|PATCH|DELETE /me/family/{id}`; `GET /me/family/{id}/eligibility|conflicts|portfolio` (subject + `inheritedFields` shown).
+- `GET /me/household/plan` (Plus) → one plan per person; never one merged total.
+
+### Notifications
+- `GET /me/notifications?unread=true&type=DEADLINE_APPROACHING&limit=20`, `GET /me/notifications/unread-count`
+- `GET|PUT /me/notification-preferences` `{ disabledTypes: ["APPLICATION_REMINDER"] }`. Types: NEWLY_ELIGIBLE, RULES_CHANGED, DEADLINE_APPROACHING, DOCUMENT_EXPIRING, APPLICATION_REMINDER, SUBSCRIPTION (cannot be disabled).
+
+### Billing (sandbox provider)
+- `GET /billing/plans` (public) → plans with `entitlements`, `alwaysFree[]`, `pricingNote`.
+- `GET /me/billing` → `{ planId, entitlements, subscription, usage, plans }`; `GET /me/billing/usage` → `features.aiAssistant {used, limit, remaining, resetsAt}`.
+- `POST /me/billing/checkout {planId:"plus", idempotencyKey}` → PENDING order (activates nothing) + `sandbox.label` + `governmentFeesNote`.
+- `POST /me/billing/sandbox/orders/{id}/complete {outcome: success|failure|refund}` — SANDBOX ONLY, refused in production. Plus activates only after the signed webhook path runs.
+- `POST /me/billing/cancel` / `resume`; `GET /me/billing/history`.
+- `POST /billing/webhooks/sandbox` with header `X-FairShare-Signature: hex(HMAC-SHA256(secret, rawBody))`; idempotent by event `id`.
+- Assistant replies on the AI path include `quota {used, limit, remaining, resetsAt, charged}`; `mode: "verified_template_plan_limit"` when the daily AI limit is reached (answer is still a verified, cited reply).
+
+### Admin
+`GET /admin/economics?days=30`, `POST /admin/economics/unit {…assumptions}`, `POST /admin/users/{id}/subscription {planId, days, reason}` (audit-logged test grant), `POST /admin/notifications/run-reminders {asOf?}`.
+
+### New environment variables
+`PLAN_FREE_AI_DAILY` (5), `PLAN_PLUS_AI_DAILY` (100), `PLAN_FREE_FAMILY_MEMBERS` (1), `PLAN_PLUS_FAMILY_MEMBERS` (6), `PLAN_PLUS_PRICE_INR` (49), `PLAN_PLUS_PERIOD_DAYS` (30), `PAYMENTS_PROVIDER` (sandbox|none), `PAYMENT_WEBHOOK_SECRET` (optional; sandbox derives one outside production), `AI_MAX_RETRIES` (1), `AI_MODEL_PRICING` (JSON, optional — never defaulted), `USD_INR_RATE` (optional), `FIELD_ENCRYPTION_KEYS_PREVIOUS` (comma-separated old keys for rotation), `NOTIFICATION_DAILY_CAP` (10), `DEADLINE_REMINDER_DAYS` ("14,3").
