@@ -1,0 +1,33 @@
+/**
+ * Validates external government destinations according to the project's
+ * strict HTTPS gov.in / nic.in policy. Rejects javascript:, data:, http:,
+ * or unapproved external domains so untrusted links cannot be rendered.
+ */
+const ALLOWED_GOV_HOST_SUFFIXES = ['.gov.in', '.nic.in'];
+
+export function isApprovedGovUrl(rawUrl: string | undefined | null): boolean {
+  if (!rawUrl || typeof rawUrl !== 'string') return false;
+  try {
+    const parsed = new URL(rawUrl.trim());
+    if (parsed.protocol !== 'https:') return false;
+    const host = parsed.hostname.toLowerCase();
+    return ALLOWED_GOV_HOST_SUFFIXES.some(
+      (suffix) => host === suffix.slice(1) || host.endsWith(suffix)
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function sanitizeGovUrl(rawUrl: string | undefined | null): string | null {
+  if (!isApprovedGovUrl(rawUrl)) return null;
+  return new URL(rawUrl!.trim()).toString();
+}
+
+export function getDisplayHost(rawUrl: string): string {
+  try {
+    return new URL(rawUrl).hostname;
+  } catch {
+    return '';
+  }
+}
