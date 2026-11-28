@@ -2,6 +2,7 @@ import express from "express";
 import helmet from "helmet";
 import cors from "cors";
 import swagger from "swagger-ui-express";
+import { rateLimit } from "express-rate-limit";
 import spec from "../docs/openapi.json" with { type: "json" };
 import {
   ApiError,
@@ -9,12 +10,46 @@ import {
   requestContext,
   errorHandler,
   forbidden,
+  roles,
+  log,
 } from "./http.js";
 import { authRoutes, authenticated } from "./modules/auth/routes.js";
 import { userRoutes } from "./modules/users/routes.js";
-export function createApp(db, config) {
+import { citizenRoutes } from "./modules/citizen/routes.js";
+import { schemeRoutes, checkRoutes } from "./modules/schemes/routes.js";
+import { adminRoutes } from "./modules/admin/routes.js";
+import { makeVault } from "./lib/crypto.js";
+import { makeAi } from "./lib/ai.js";
+import { makeTranslator, LANGUAGE_NAMES } from "./lib/translate.js";
+import { makeDataGov } from "./lib/datagov.js";
+import { makeSchemeStore } from "./services/scheme-store.js";
+import { makeSourceService } from "./services/sources.js";
+import { makeCitizenService } from "./services/citizen.js";
+import { makeDocumentService } from "./services/documents.js";
+import { makeAssistant } from "./services/assistant.js";
+import { makeIngestion } from "./services/ingestion.js";
+import { FIELDS, STATES } from "./engine/fields.js";
+
+/** Build the service container. Every dependency can be overridden (tests inject fakes). */
+export function buildServices(db, config, overrides = {}) {
+  const vault = overrides.vault ?? makeVault(config);
+  const ai = overrides.ai ?? makeAi(config, { db });
+  const translator = overrides.translator ?? makeTranslator(config, ai);
+  const dataGov = overrides.dataGov ?? makeDataGov(config);
+  const store = overrides.store ?? makeSchemeStore(db);
+  const sources = overrides.sources ?? makeSourceService(db, config, { fetcher: overrides.fetcher });
+  const citizen = overrides.citizen ?? makeCitizenService(db, vault, store);
+  const documents = overrides.documents ?? makeDocumentService(db, vault, { ai, citizen });
+  const assistant = overrides.assistant ?? makeAssistant({ ai, translator, store });
+  const ingestion = overrides.ingestion ?? makeIngestion(db, config, { ai, sources, store, log });
+  return { db, config, vault, ai, translator, dataGov, store, sources, citizen, documents, assistant, ingestion };
+}
+
+export function createApp(db, config, overrides = {}) {
+  const services = overrides.services ?? buildServices(db, config, overrides);
   const app = express();
   app.disable("x-powered-by");
+  app.set("trust proxy", config.NODE_ENV === "production" ? 1 : false);
   app.use(requestContext, helmet());
   app.use(
     cors({
@@ -26,7 +61,7 @@ export function createApp(db, config) {
       credentials: true,
       allowedHeaders: ["Authorization", "Content-Type", "X-Requested-With"],
       exposedHeaders: ["X-Request-Id"],
-      methods: ["GET", "POST", "PATCH", "OPTIONS"],
+      methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     }),
   );
   app.use(express.json({ limit: "16kb" }));
@@ -45,9 +80,44 @@ export function createApp(db, config) {
     res.set("Cache-Control", "no-store");
     next();
   });
+  // Coarse per-IP ceiling for the whole API; stricter per-route limits exist where needed.
+  api.use(
+    rateLimit({
+      windowMs: 60_000,
+      limit: config.NODE_ENV === "test" ? 10_000 : 600,
+      standardHeaders: "draft-8",
+      legacyHeaders: false,
+      handler: (req, res, next) => next(new ApiError(429, "RATE_LIMITED", "Too many requests")),
+    }),
+  );
   api.get("/health", live);
+  api.get("/meta", (req, res) =>
+    ok(res, {
+      languages: config.SUPPORTED_LANGUAGES.map((code) => ({ code, name: LANGUAGE_NAMES[code] ?? code })),
+      defaultLanguage: config.DEFAULT_LANGUAGE,
+      features: {
+        onboardingTour: config.FEATURE_ONBOARDING_TOUR,
+        eligibilityPopup: config.FEATURE_ELIGIBILITY_POPUP,
+        freshnessCheck: config.FEATURE_FRESHNESS_CHECK,
+        documentPathfinder: config.FEATURE_DOCUMENT_PATHFINDER,
+      },
+      integrations: {
+        ai: services.ai.enabled(),
+        governmentData: services.dataGov.enabled(),
+        translation: services.translator.providers(),
+      },
+      uploadMaxMb: config.UPLOAD_MAX_MB,
+      states: STATES,
+      fields: Object.fromEntries(Object.entries(FIELDS).map(([k, d]) => [k, { type: d.type, label: d.label, question: d.question, values: d.values, correctable: Boolean(d.correctable) }])),
+    }),
+  );
   api.use("/auth", authRoutes(db, config));
-  api.use("/users", userRoutes(db, authenticated(db, config)));
+  const auth = authenticated(db, config);
+  api.use("/users", userRoutes(db, auth));
+  api.use("/schemes", schemeRoutes(services));
+  api.use("/eligibility", checkRoutes(services));
+  api.use("/me", auth, citizenRoutes(services));
+  api.use("/admin", auth, roles("ADMIN"), adminRoutes(services));
   app.use("/api/v1", api);
   if (config.NODE_ENV === "development") {
     app.get("/openapi.json", (req, res) => res.json(spec));
@@ -57,5 +127,6 @@ export function createApp(db, config) {
     next(new ApiError(404, "NOT_FOUND", "Route not found")),
   );
   app.use(errorHandler);
+  app.locals.services = services;
   return app;
 }

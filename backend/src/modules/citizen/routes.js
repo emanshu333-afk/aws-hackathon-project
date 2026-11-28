@@ -1,0 +1,270 @@
+// Authenticated citizen endpoints. Every query is scoped to req.user.id (ownership by construction).
+import { Router } from "express";
+import multer from "multer";
+import { z } from "zod";
+import { rateLimit } from "express-rate-limit";
+import { ApiError, ok, validate } from "../../http.js";
+import { profileSchema, FIELDS } from "../../engine/fields.js";
+import { evaluateAll, compatibilityReport, barrierReport } from "../../engine/insights.js";
+import { simulate } from "../../engine/eligibility.js";
+import { DOCUMENTS, DOCUMENT_TYPES } from "../../data/documents.js";
+import { normalizePhone } from "../../lib/crypto.js";
+
+export const limiter = (windowMs, limit, keyByUser = true) =>
+  rateLimit({
+    windowMs,
+    limit,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    keyGenerator: keyByUser ? (req) => req.user?.id ?? req.ip : undefined,
+    validate: keyByUser ? { keyGeneratorIpFallback: false } : undefined,
+    handler: (req, res, next) => next(new ApiError(429, "RATE_LIMITED", "Too many requests, please slow down")),
+  });
+
+const schemeId = z.string().regex(/^[a-z0-9_]{2,60}$/);
+const lang = (config) => z.enum(config.SUPPORTED_LANGUAGES);
+
+export function citizenRoutes({ db, config, vault, store, citizen, documents, assistant, translator }) {
+  const r = Router();
+  const upload = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: config.UPLOAD_MAX_MB * 1024 * 1024, files: 1, fields: 4 },
+  });
+  const getSchemeOr404 = async (id) => {
+    if (!schemeId.safeParse(id).success) throw new ApiError(404, "NOT_FOUND", "Scheme not found");
+    const s = await store.getScheme(id);
+    if (!s?.version) throw new ApiError(404, "NOT_FOUND", "Scheme not found or not yet verified");
+    return s;
+  };
+
+  // ---------------- Profile ----------------
+  r.get("/profile", async (req, res) => {
+    const p = await citizen.getProfile(req.user.id);
+    ok(res, { ...p, fields: Object.fromEntries(Object.entries(FIELDS).map(([k, d]) => [k, { type: d.type, label: d.label, question: d.question, values: d.values, correctable: Boolean(d.correctable) }])) });
+  });
+  const profileBody = z.strictObject({
+    facts: profileSchema,
+    language: z.string().optional(),
+    onboardingCompleted: z.boolean().optional(),
+    phone: z.string().max(20).nullable().optional(),
+  });
+  const saveHandler = (replace) => async (req, res) => {
+    const { facts, language, onboardingCompleted, phone } = req.body;
+    if (language && !config.SUPPORTED_LANGUAGES.includes(language)) throw new ApiError(400, "VALIDATION_ERROR", "Unsupported language");
+    if (phone !== undefined) {
+      const normalized = phone === null ? null : normalizePhone(phone);
+      if (phone !== null && !normalized) throw new ApiError(400, "VALIDATION_ERROR", "Invalid Indian mobile number");
+      try {
+        await db.user.update({ where: { id: req.user.id }, data: { phoneHash: normalized ? vault.blindIndex(normalized) : null } });
+      } catch (e) {
+        if (e.code === "P2002") throw new ApiError(409, "CONFLICT", "This mobile number is already linked to another account");
+        throw e;
+      }
+    }
+    const result = await citizen.saveProfile(req.user.id, facts, { replace, language, onboardingCompleted });
+    ok(res, { profile: result.profile, newlyEligible: result.newlyEligible, popup: config.FEATURE_ELIGIBILITY_POPUP && result.newlyEligible.length > 0 }, "Profile saved");
+  };
+  r.patch("/profile", limiter(60_000, 60), validate(profileBody), saveHandler(false));
+  r.put("/profile", limiter(60_000, 60), validate(profileBody), saveHandler(true));
+  r.delete("/profile", async (req, res) => {
+    await citizen.deleteCitizenData(req.user.id);
+    ok(res, null, "All your citizen data has been deleted");
+  });
+  r.get("/profile/questions", async (req, res) => {
+    const { profile } = await citizen.getProfile(req.user.id);
+    const rep = barrierReport(await store.activeSchemes(), profile);
+    ok(res, { questions: rep.questionsToAnswer.map((q) => ({ ...q, ...FIELDS[q.field] && { type: FIELDS[q.field].type, values: FIELDS[q.field].values } })) });
+  });
+
+  // ---------------- Dashboard & eligibility ----------------
+  r.get("/dashboard", async (req, res) => ok(res, await citizen.dashboard(req.user.id)));
+
+  r.get("/eligibility", async (req, res) => {
+    const { profile } = await citizen.getProfile(req.user.id);
+    const evaluations = evaluateAll(await store.activeSchemes(), profile);
+    ok(res, evaluations.map(({ scheme, result }) => ({ schemeId: scheme.id, name: scheme.name, status: result.status, documentReadiness: result.documentReadiness.status, becomesEligibleOn: result.becomesEligibleOn })));
+  });
+  r.get("/eligibility/:schemeId", async (req, res) => {
+    const scheme = await getSchemeOr404(req.params.schemeId);
+    const { profile } = await citizen.getProfile(req.user.id);
+    const [result] = evaluateAll([scheme], profile);
+    ok(res, { scheme: { id: scheme.id, name: scheme.name, sourceUrl: scheme.sourceUrl, lastVerifiedAt: scheme.lastVerifiedAt, ruleVersion: scheme.version.version }, ...result.result, caveats: scheme.version.caveats });
+  });
+  const simBody = z.strictObject({ changes: z.record(z.string(), z.unknown()) });
+  r.post("/eligibility/:schemeId/simulate", validate(simBody), async (req, res) => {
+    const scheme = await getSchemeOr404(req.params.schemeId);
+    const parsed = profileSchema.safeParse(req.body.changes);
+    if (!parsed.success) throw new ApiError(400, "VALIDATION_ERROR", "Invalid changes");
+    const { profile } = await citizen.getProfile(req.user.id);
+    try {
+      const sim = simulate(scheme, scheme.version, profile, parsed.data);
+      ok(res, { ...sim, label: "HYPOTHETICAL RESULT — not your current eligibility", actual: undefined, result: { status: sim.result.status, failed: sim.result.failed, documentReadiness: sim.result.documentReadiness } });
+    } catch (e) {
+      if (e.code === "NOT_CORRECTABLE") throw new ApiError(422, "NOT_CORRECTABLE", "Only facts you can legitimately change (documents, bank account, registrations) can be simulated", e.fields.map((f) => ({ field: f, message: "Cannot be changed to qualify" })));
+      throw e;
+    }
+  });
+
+  // ---------------- Barriers & compatibility ----------------
+  r.get("/barriers", async (req, res) => {
+    const { profile } = await citizen.getProfile(req.user.id);
+    ok(res, barrierReport(await store.activeSchemes(), profile));
+  });
+  const compatQuery = z.object({ schemes: z.string().max(800).optional() });
+  r.get("/compatibility", async (req, res) => {
+    const q = compatQuery.safeParse(req.query);
+    if (!q.success) throw new ApiError(400, "VALIDATION_ERROR", "Invalid query");
+    const ids = q.data.schemes?.split(",").map((s) => s.trim()).filter(Boolean);
+    if (ids && (ids.length < 2 || ids.length > 15 || !ids.every((i) => schemeId.safeParse(i).success))) throw new ApiError(400, "VALIDATION_ERROR", "Provide 2-15 scheme ids");
+    const { profile } = await citizen.getProfile(req.user.id);
+    const evaluations = evaluateAll(await store.activeSchemes(), profile);
+    ok(res, compatibilityReport(evaluations, ids));
+  });
+
+  // ---------------- Saved schemes ----------------
+  r.get("/saved", async (req, res) => ok(res, await db.savedScheme.findMany({ where: { userId: req.user.id }, select: { schemeId: true, createdAt: true } })));
+  r.put("/saved/:schemeId", async (req, res) => {
+    await getSchemeOr404(req.params.schemeId);
+    await db.savedScheme.upsert({ where: { userId_schemeId: { userId: req.user.id, schemeId: req.params.schemeId } }, create: { userId: req.user.id, schemeId: req.params.schemeId }, update: {} });
+    ok(res, null, "Saved");
+  });
+  r.delete("/saved/:schemeId", async (req, res) => {
+    await db.savedScheme.deleteMany({ where: { userId: req.user.id, schemeId: String(req.params.schemeId) } });
+    ok(res, null, "Removed");
+  });
+
+  // ---------------- Applications ----------------
+  const appStatus = z.enum(["PLANNING", "DOCUMENTS_READY", "SUBMITTED", "APPROVED", "REJECTED", "WITHDRAWN"]);
+  const appBody = z.strictObject({ schemeId, status: appStatus.default("PLANNING"), notes: z.string().max(1000).optional() });
+  const appPatch = z.strictObject({ status: appStatus.optional(), notes: z.string().max(1000).nullable().optional() });
+  const showApp = (a) => ({ id: a.id, schemeId: a.schemeId, status: a.status, notes: a.notesEnc ? vault.open(a.notesEnc, `app:${a.userId}`) : null, submittedAt: a.submittedAt, createdAt: a.createdAt, updatedAt: a.updatedAt });
+  r.get("/applications", async (req, res) => ok(res, (await db.application.findMany({ where: { userId: req.user.id }, orderBy: { updatedAt: "desc" } })).map(showApp)));
+  r.post("/applications", validate(appBody), async (req, res) => {
+    await getSchemeOr404(req.body.schemeId);
+    try {
+      const a = await db.application.create({ data: { userId: req.user.id, schemeId: req.body.schemeId, status: req.body.status, notesEnc: req.body.notes ? vault.seal(req.body.notes, `app:${req.user.id}`) : null, submittedAt: req.body.status === "SUBMITTED" ? new Date() : null } });
+      ok(res, showApp(a), "Application tracked", 201);
+    } catch (e) {
+      if (e.code === "P2002") throw new ApiError(409, "CONFLICT", "You are already tracking this scheme");
+      throw e;
+    }
+  });
+  r.patch("/applications/:id", validate(appPatch), async (req, res) => {
+    if (!z.uuid().safeParse(req.params.id).success) throw new ApiError(404, "NOT_FOUND", "Application not found");
+    const data = {};
+    if (req.body.status) Object.assign(data, { status: req.body.status }, req.body.status === "SUBMITTED" ? { submittedAt: new Date() } : {});
+    if (req.body.notes !== undefined) data.notesEnc = req.body.notes ? vault.seal(req.body.notes, `app:${req.user.id}`) : null;
+    const changed = await db.application.updateManyAndReturn({ where: { id: req.params.id, userId: req.user.id }, data });
+    if (!changed.length) throw new ApiError(404, "NOT_FOUND", "Application not found");
+    ok(res, showApp(changed[0]));
+  });
+
+  // ---------------- Notifications (incl. newly-eligible popup) ----------------
+  r.get("/notifications", async (req, res) => ok(res, await db.notification.findMany({ where: { userId: req.user.id }, orderBy: { createdAt: "desc" }, take: 50 })));
+  r.get("/notifications/popup", async (req, res) => {
+    if (!config.FEATURE_ELIGIBILITY_POPUP) return ok(res, { show: false, items: [] });
+    const items = await db.notification.findMany({ where: { userId: req.user.id, type: "NEWLY_ELIGIBLE", readAt: null }, orderBy: { createdAt: "desc" }, take: 5 });
+    ok(res, { show: items.length > 0, items });
+  });
+  r.post("/notifications/:id/read", async (req, res) => {
+    if (!z.uuid().safeParse(req.params.id).success) throw new ApiError(404, "NOT_FOUND", "Notification not found");
+    const n = await db.notification.updateMany({ where: { id: req.params.id, userId: req.user.id, readAt: null }, data: { readAt: new Date() } });
+    ok(res, { updated: n.count });
+  });
+  r.post("/notifications/read-all", async (req, res) => {
+    const n = await db.notification.updateMany({ where: { userId: req.user.id, readAt: null }, data: { readAt: new Date() } });
+    ok(res, { updated: n.count });
+  });
+
+  // ---------------- Documents ----------------
+  r.get("/documents", async (req, res) => {
+    const { profile } = await citizen.getProfile(req.user.id);
+    ok(res, { held: profile.documents ?? [], uploaded: await documents.list(req.user.id), catalog: Object.entries(DOCUMENTS).map(([id, d]) => ({ id, name: d.name, issuer: d.issuer, officialLinks: d.officialLinks, howToGet: d.howToGet, guidanceType: d.guidanceType })) });
+  });
+  r.get("/documents/checklist", async (req, res) => {
+    const { profile } = await citizen.getProfile(req.user.id);
+    const evaluations = evaluateAll(await store.activeSchemes(), profile).filter((e) => e.result.status !== "NOT_ELIGIBLE");
+    const need = new Map();
+    for (const { scheme, result } of evaluations)
+      for (const item of result.documentReadiness.items) {
+        const k = item.docType;
+        const entry = need.get(k) ?? { docType: k, name: DOCUMENTS[k]?.name ?? k, status: item.status, alternatives: item.alternatives ?? [], satisfiedBy: item.satisfiedBy, neededFor: [], howToGet: DOCUMENTS[k]?.howToGet ?? [], officialLinks: DOCUMENTS[k]?.officialLinks ?? [], guidanceType: DOCUMENTS[k]?.guidanceType ?? "general" };
+        entry.neededFor.push({ schemeId: scheme.id, name: scheme.name, eligibility: result.status, purpose: item.purpose, citation: item.citation ?? null });
+        need.set(k, entry);
+      }
+    const list = [...need.values()].sort((a, b) => (a.status === "MISSING" ? -1 : 1) - (b.status === "MISSING" ? -1 : 1) || b.neededFor.length - a.neededFor.length);
+    ok(res, { checklist: list, missingCount: list.filter((d) => d.status === "MISSING").length });
+  });
+  const declareBody = z.strictObject({ docType: z.enum(DOCUMENT_TYPES), held: z.boolean() });
+  r.post("/documents/declare", validate(declareBody), async (req, res) => {
+    const { profile } = await citizen.getProfile(req.user.id);
+    const set = new Set(profile.documents ?? []);
+    if (req.body.held) set.add(req.body.docType);
+    else set.delete(req.body.docType);
+    const saved = await citizen.saveProfile(req.user.id, { documents: [...set] });
+    ok(res, { documents: saved.profile.documents, newlyEligible: saved.newlyEligible }, "Document list updated (self-declared)");
+  });
+  r.post("/documents/upload", limiter(600_000, 15), (req, res, next) =>
+    upload.single("file")(req, res, (err) => {
+      if (err?.code === "LIMIT_FILE_SIZE") return next(new ApiError(413, "FILE_TOO_LARGE", `Maximum file size is ${config.UPLOAD_MAX_MB} MB`));
+      if (err) return next(new ApiError(400, "INVALID_UPLOAD", "Invalid upload"));
+      next();
+    }),
+  async (req, res) => {
+    if (!config.FEATURE_DOCUMENT_PATHFINDER) throw new ApiError(503, "FEATURE_DISABLED", "Document processing is disabled");
+    if (!req.file) throw new ApiError(400, "VALIDATION_ERROR", "Attach a file in the 'file' field");
+    const meta = z.object({ consentToAi: z.enum(["true", "false"]).optional(), docType: z.enum(DOCUMENT_TYPES).optional() }).safeParse(req.body ?? {});
+    if (!meta.success) throw new ApiError(400, "VALIDATION_ERROR", "Invalid upload fields");
+    try {
+      ok(res, await documents.processUpload(req.user.id, req.file, { consentToAi: meta.data.consentToAi === "true", declaredType: meta.data.docType }), "Document processed. Please confirm the details.");
+    } catch (e) {
+      if (["UNSUPPORTED_FILE", "UNSAFE_FILE", "UNREADABLE_FILE"].includes(e.code)) throw new ApiError(415, e.code, e.message);
+      throw e;
+    } finally {
+      req.file.buffer = null;
+    }
+  });
+  const confirmBody = z.strictObject({ docType: z.enum(DOCUMENT_TYPES).optional(), applyFields: z.array(z.enum(Object.keys(FIELDS))).max(10).default([]) });
+  r.post("/documents/extractions/:id/confirm", validate(confirmBody), async (req, res) => {
+    if (!z.uuid().safeParse(req.params.id).success) throw new ApiError(404, "NOT_FOUND", "Extraction not found");
+    try {
+      const out = await documents.confirm(req.user.id, req.params.id, req.body);
+      if (!out) throw new ApiError(404, "NOT_FOUND", "Extraction not found or expired");
+      ok(res, out, "Document saved");
+    } catch (e) {
+      if (e.code === "DOC_TYPE_REQUIRED") throw new ApiError(400, "VALIDATION_ERROR", e.message);
+      throw e;
+    }
+  });
+  r.delete("/documents/extractions/:id", async (req, res) => {
+    if (!z.uuid().safeParse(req.params.id).success) throw new ApiError(404, "NOT_FOUND", "Extraction not found");
+    await db.documentExtraction.deleteMany({ where: { id: req.params.id, userId: req.user.id } });
+    ok(res, null, "Discarded");
+  });
+
+  // ---------------- Assistant ----------------
+  const chatBody = z.strictObject({
+    message: z.string().trim().min(1).max(1000),
+    language: z.string().optional(),
+    history: z.array(z.strictObject({ role: z.enum(["user", "assistant"]), text: z.string().max(2000) })).max(10).default([]),
+  });
+  r.post("/assistant/chat", limiter(60_000, 15), validate(chatBody), async (req, res) => {
+    const p = await citizen.getProfile(req.user.id);
+    const language = req.body.language ?? p.language ?? config.DEFAULT_LANGUAGE;
+    if (!lang(config).safeParse(language).success) throw new ApiError(400, "VALIDATION_ERROR", "Unsupported language");
+    ok(res, await assistant.chat({ message: req.body.message, language, profile: p.profile, history: req.body.history }));
+  });
+  r.get("/assistant/tour", limiter(60_000, 20), async (req, res) => {
+    const p = await citizen.getProfile(req.user.id);
+    const language = typeof req.query.lang === "string" ? req.query.lang : p.language ?? config.DEFAULT_LANGUAGE;
+    if (!lang(config).safeParse(language).success) throw new ApiError(400, "VALIDATION_ERROR", "Unsupported language");
+    ok(res, { show: config.FEATURE_ONBOARDING_TOUR && !p.onboardingCompletedAt, ...(await assistant.tour(language)) });
+  });
+  const translateBody = z.strictObject({ texts: z.array(z.string().min(1).max(500)).min(1).max(30), language: z.string() });
+  r.post("/translate", limiter(60_000, 20), validate(translateBody), async (req, res) => {
+    if (!lang(config).safeParse(req.body.language).success) throw new ApiError(400, "VALIDATION_ERROR", "Unsupported language");
+    ok(res, await translator.translate(req.body.texts, req.body.language));
+  });
+
+  return r;
+}
