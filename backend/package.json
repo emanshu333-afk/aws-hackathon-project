@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "node --env-file=.env --watch src/server.js",
     "start": "node --env-file-if-exists=.env src/server.js",
-    "test": "node --env-file-if-exists=.env.test node_modules/vitest/vitest.mjs run",
+    "test": "node --env-file-if-exists=.env.test node_modules/vitest/vitest.mjs run --no-file-parallelism",
     "release:check": "node --env-file=.env.test scripts/release-check.js",
     "ai:smoke": "node --env-file=.env scripts/smoke-ai.js",
     "lint": "eslint .",
