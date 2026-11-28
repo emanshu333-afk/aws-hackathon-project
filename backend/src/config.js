@@ -64,7 +64,6 @@ export function settings(input = process.env) {
       DATA_GOV_API_KEY: optionalSecret,
       GOVERNMENT_API_ENABLED: flag("true"),
       ALLOWED_SOURCE_DOMAINS: list("gov.in,nic.in"),
-      LEGACY_TLS_RENEGOTIATION_HOSTS: list("punjab.gov.in"),
       FETCH_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(15000),
       FETCH_MAX_CONCURRENCY: z.coerce.number().int().min(1).max(8).default(2),
       FRESHNESS_CACHE_MINUTES: z.coerce.number().min(0).max(10080).default(360),

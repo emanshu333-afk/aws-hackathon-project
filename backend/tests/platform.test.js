@@ -163,6 +163,7 @@ describe.skipIf(!configured)("Scheme platform with PostgreSQL", () => {
     await svc.reevaluate(id, (await svc.getProfile(id)).profile, { now: new Date("2026-11-28T06:00:00Z") });
     const { newlyEligible } = await svc.reevaluate(id, (await svc.getProfile(id)).profile, { now: new Date("2026-11-29T06:00:00Z") });
     expect(newlyEligible.map((n) => n.schemeId)).toEqual(expect.arrayContaining(["pmsby", "pmjjby", "apy"]));
+    expect(newlyEligible.find(n=>n.schemeId==="apy")).toMatchObject({category:"ELIGIBLE_TO_CONFIRM",reason:"MODELED_RULES_PASS"});
     void token;
   });
 
@@ -215,6 +216,16 @@ describe.skipIf(!configured)("Scheme platform with PostgreSQL", () => {
     expect(await db.citizenProfile.count()).toBe(before);
   });
 
+  it("protects receipts across accounts and keeps unknown windows distinct",async()=>{
+    const a=await register(),b=await register();
+    const issued=(await as(a.token).post("/me/eligibility/pmsby/receipt").send({}).expect(201)).body.data;
+    expect(issued.receiptId).toBeTruthy();
+    await as(b.token).get("/me/receipts/"+issued.receiptId).expect(404);
+    await as(a.token).get("/me/receipts/"+issued.receiptId).expect(200);
+    const scheme=(await request(app).get("/api/v1/schemes/pmsby").expect(200)).body.data;
+    expect(scheme.applicationWindow.status).toBe("UNKNOWN");
+    expect(scheme.verification.humanVerified).toBe(false);
+  });
   it("assistant: grounded AI answer, invalid citations dropped, fallback on quota exhaustion", async () => {
     const { token } = await register();
     await as(token).patch("/me/profile").send({ facts: { dateOfBirth: "1990-01-01", hasBankAccount: true }, language: "hi" }).expect(200);

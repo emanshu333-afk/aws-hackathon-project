@@ -44,6 +44,12 @@ describe("curated scheme data integrity", () => {
     expect(S.pm_svanidhi.version).not.toBeNull();
   });
 });
+it("keeps a published lending period separate from application availability",()=>{
+  const s=SCHEMES.find(s=>s.id==="pm_svanidhi");
+  const r=evaluateScheme(s,{...s,assurance:{applicationWindow:s.applicationWindow}},{});
+  expect(r.application).toEqual({windowOpen:null,deadline:null,windowStatus:"UNKNOWN"});
+  expect(s.applicationWindow.lendingPeriodUntil).toBe("2030-03-31");
+});
 
 describe("three-valued logic", () => {
   const facts = { a: true, b: false };

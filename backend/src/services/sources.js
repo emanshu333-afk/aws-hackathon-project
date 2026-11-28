@@ -17,7 +17,7 @@ export async function fetchSource(url, config, { fetcher = safeFetch, validators
   const conditional = {};
   if (validators?.etag) conditional["if-none-match"] = validators.etag;
   if (validators?.lastModified) conditional["if-modified-since"] = validators.lastModified;
-  const res = await fetcher(url, { allowedDomains: config.ALLOWED_SOURCE_DOMAINS, legacyHosts: config.LEGACY_TLS_RENEGOTIATION_HOSTS ?? [], timeoutMs: config.FETCH_TIMEOUT_MS, maxBytes: 20 * 1024 * 1024, headers: conditional });
+  const res = await fetcher(url, { allowedDomains: config.ALLOWED_SOURCE_DOMAINS, timeoutMs: config.FETCH_TIMEOUT_MS, maxBytes: 20 * 1024 * 1024, headers: conditional });
   if (res.status === 304) return { url: res.url, status: 304, notModified: true, fetchedAt: res.fetchedAt, etag: res.etag ?? validators?.etag ?? null, lastModified: res.lastModified ?? validators?.lastModified ?? null };
   if (res.status !== 200) throw new FetchError("HTTP_" + res.status, `Source returned HTTP ${res.status}`);
   let text;
@@ -38,7 +38,7 @@ export function citationsOf(version) {
       Object.values(o).forEach(walk);
     }
   };
-  walk([version.rules, version.documents, version.benefits, version.procedure, version.compatibility]);
+  walk([version.rules, version.documents, version.benefits, version.procedure, version.compatibility, version.assurance?.applicationWindow]);
   const byUrl = new Map();
   for (const c of out) {
     if (!byUrl.has(c.url)) byUrl.set(c.url, new Set());
@@ -111,8 +111,8 @@ export function makeSourceService(db, config, { fetcher } = {}) {
     const reachable = results.filter((r) => r.reachable);
     const missingQuotes = reachable.flatMap((r) => r.missingQuotes.map((q) => ({ url: r.url, quote: q })));
     let status;
-    if (!reachable.length) status = "UNREACHABLE";
-    else if (missingQuotes.length) status = "REVIEW_REQUIRED";
+    if (missingQuotes.length || (scheme.sourceStatus === "REVIEW_REQUIRED" && reachable.length !== results.length)) status = "REVIEW_REQUIRED";
+    else if (reachable.length !== results.length) status = "UNREACHABLE";
     else if (reachable.some((r) => r.changedSinceLastSnapshot)) status = "CHANGED_RULES_INTACT";
     else status = "UNCHANGED";
     const now = new Date();
@@ -132,8 +132,8 @@ export function makeSourceService(db, config, { fetcher } = {}) {
     const message = {
       UNCHECKED: "Not yet checked against the live official page.",
       UNCHANGED: "Official page checked: no changes since the rules were verified.",
-      CHANGED_RULES_INTACT: `HaqBridge detected a change on the official page on ${fmt(scheme.sourceChangedAt)} (detection date, not an official update date). Every rule we use is still stated there.`,
-      REVIEW_REQUIRED: `HaqBridge detected a change on the official page on ${fmt(scheme.sourceChangedAt)} (detection date). Some text our rules rely on is no longer there — verify on the official site before applying. A review task was created; the rules have not been changed automatically.`,
+      CHANGED_RULES_INTACT: `Fairshare detected a change on the official page on ${fmt(scheme.sourceChangedAt)} (detection date, not an official update date). Every rule we use is still stated there.`,
+      REVIEW_REQUIRED: `Fairshare detected a change on the official page on ${fmt(scheme.sourceChangedAt)} (detection date). Some text our rules rely on is no longer there — verify on the official site before applying. A review task was created; the rules have not been changed automatically.`,
       UNREACHABLE: `The official website could not be reached right now. Showing information last verified on ${fmt(scheme.lastVerifiedAt)}.`,
     }[status];
     return {

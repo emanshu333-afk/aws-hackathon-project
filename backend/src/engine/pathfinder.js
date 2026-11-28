@@ -32,7 +32,7 @@ export function buildProblem(schemes, profile = {}, { now = new Date(), weights 
       }
       factReqs = [...new Set(r.failed.map((l) => factId(l.field)))].map((f) => [f]);
     }
-    if (!r.application.windowOpen) {
+    if (r.application.windowOpen === false) {
       notConsidered.push({ schemeId: s.id, status: r.status, reason: "Application window closed." });
       continue;
     }

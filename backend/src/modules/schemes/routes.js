@@ -15,10 +15,11 @@ export function publicScheme(s) {
     id: s.id, name: s.name, description: s.description, ministry: s.ministry, level: s.level, state: s.state,
     categories: s.categories, sourceUrl: s.sourceUrl, applicationUrl: s.applicationUrl, status: s.status, deadline: s.deadline,
     verification: {
-      reviewStatus: "APPROVED", ruleVersion: s.version.version, origin: s.version.origin, reviewedAt: s.version.reviewedAt,
+      reviewStatus: "APPROVED", humanVerified: s.version.humanVerified, humanVerifiedAt: s.version.humanVerifiedAt, completeness:s.version.assurance?.completeness ?? "UNKNOWN", knownGaps:s.version.assurance?.knownGaps ?? [], verificationMethod:s.version.assurance?.verificationMethod ?? "UNSPECIFIED", ruleVersion: s.version.version, origin: s.version.origin, reviewedAt: s.version.reviewedAt,
       lastVerifiedAt: s.lastVerifiedAt, sourceStatus: s.sourceStatus ?? "UNCHECKED", sourceCheckedAt: s.sourceCheckedAt, sourceChangedAt: s.sourceChangedAt,
       reviewRequired: s.sourceStatus === "REVIEW_REQUIRED",
     },
+    applicationWindow: s.version.assurance?.applicationWindow ?? {status:"UNKNOWN"},
     benefits: s.version.benefits,
   };
 }

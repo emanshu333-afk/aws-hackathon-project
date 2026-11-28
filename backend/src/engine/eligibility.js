@@ -177,7 +177,10 @@ export function evaluateScheme(scheme, version, profile, { now = new Date() } = 
   const failed = blocking.filter((l) => l.result === FAIL);
   const unknown = blocking.filter((l) => l.result === UNKNOWN);
   const deadline = version.deadline ?? scheme.deadline ?? null;
-  const windowOpen = scheme.status !== "CLOSED" && !(deadline && facts.today > String(deadline).slice(0, 10));
+  const window = version.assurance?.applicationWindow;
+  const closed = scheme.status === "CLOSED" || window?.status === "CLOSED" || (deadline && facts.today > String(deadline).slice(0,10));
+  const windowStatus = closed ? "CLOSED" : window?.status === "OPEN" && window.citation?.quote ? "OPEN" : "UNKNOWN";
+  const windowOpen = windowStatus === "UNKNOWN" ? null : windowStatus === "OPEN";
   // Only promise a future date if re-evaluating ALL rules on that date really gives ELIGIBLE.
   const unlocks = failed.map((l) => ageUnlockDate(l, facts)).filter(Boolean);
   if (status === NOT_ELIGIBLE && unlocks.length && failed.length === unlocks.length) {
@@ -196,13 +199,13 @@ export function evaluateScheme(scheme, version, profile, { now = new Date() } = 
     // Only an age minimum can become true with time alone; all other failures need real change.
     becomesEligibleOn: status === NOT_ELIGIBLE && failed.length === unlocks.length && unlocks.length ? unlocks.sort().at(-1) : null,
     documentReadiness: documentReadiness(version.documents ?? [], profile?.documents),
-    application: { windowOpen, deadline, windowStatus: version.assurance?.applicationWindow?.status ?? "UNKNOWN" },
+    application: { windowOpen, deadline, windowStatus },
     // ELIGIBLE on a PARTIAL rule set means "no modelled rule fails" — not a confident result.
     assurance: {
-      completeness: version.assurance?.completeness ?? "COMPLETE",
+      completeness: version.assurance?.completeness ?? "PARTIAL",
       knownGaps: version.assurance?.knownGaps ?? [],
       humanVerified: Boolean(version.humanVerified),
-      confidence: result === PASS ? ((version.assurance?.completeness ?? "COMPLETE") === "COMPLETE" ? "MODELLED_RULES_ALL_PASS" : "LIKELY_REMAINING_CONDITIONS_UNMODELLED") : null,
+      confidence: result === PASS ? ((version.assurance?.completeness ?? "PARTIAL") === "COMPLETE" ? "MODELLED_RULES_ALL_PASS" : "LIKELY_REMAINING_CONDITIONS_UNMODELLED") : null,
     },
     disclaimer: "Policy eligibility based on official rules only. Final approval is decided by the implementing government authority after verification.",
   };

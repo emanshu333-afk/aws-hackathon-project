@@ -63,7 +63,7 @@ export function makeCitizenService(db, vault, store) {
 
   // Snapshot state: ELIGIBLE with a closed application window is tracked separately so that a
   // window opening is a genuine transition.
-  const stateOf = (r) => (r.status === ELIGIBLE && !r.application.windowOpen ? "ELIGIBLE_WINDOW_CLOSED" : r.status);
+  const stateOf = (r) => (r.status === ELIGIBLE && r.application.windowOpen === false ? "ELIGIBLE_WINDOW_CLOSED" : r.status);
 
   async function reevaluate(userId, profile, { now = new Date() } = {}) {
     const schemes = await store.activeSchemes();
@@ -77,7 +77,8 @@ export function makeCitizenService(db, vault, store) {
       const state = stateOf(result);
       // Genuine transitions only: known non-eligible → eligible, or a scheme newly activated
       // after this citizen was already evaluated (first-ever profile creation does not notify).
-      const became = state === ELIGIBLE && (prev ? prev.status !== ELIGIBLE : hadAnySnapshot);
+      const category=classify(scheme,result);
+      const became = ["ELIGIBLE_CONFIRMED","ELIGIBLE_TO_CONFIRM"].includes(category) && state === ELIGIBLE && (prev ? prev.status !== ELIGIBLE : hadAnySnapshot);
       const lost = prev?.status === ELIGIBLE && state !== ELIGIBLE && prev.ruleVersionId && prev.ruleVersionId !== scheme.version.id;
       await db.eligibilitySnapshot.upsert({
         where: { userId_schemeId: { userId, schemeId: scheme.id } },
@@ -85,13 +86,13 @@ export function makeCitizenService(db, vault, store) {
         update: { status: state, ruleVersionId: scheme.version.id, evaluatedAt: now, ...(became || (state === ELIGIBLE && !prev?.firstEligibleAt) ? { firstEligibleAt: now } : {}) },
       });
       if (became) {
-        const reason = !prev ? "NEW_SCHEME" : prev.status === "ELIGIBLE_WINDOW_CLOSED" ? "WINDOW_OPENED" : "BECAME_ELIGIBLE";
+        const reason = category==="ELIGIBLE_TO_CONFIRM" ? "MODELED_RULES_PASS" : !prev ? "NEW_SCHEME" : prev.status === "ELIGIBLE_WINDOW_CLOSED" && result.application.windowOpen === true ? "WINDOW_OPENED" : "BECAME_ELIGIBLE";
         const created = await notifyOnce({
           userId, type: "NEWLY_ELIGIBLE", schemeId: scheme.id, dedupeKey: `eligible:${scheme.id}:${scheme.version.id}`,
-          title: reason === "WINDOW_OPENED" ? `Applications are open: ${scheme.name}` : `You are now eligible for ${scheme.name}`,
+          title: category==="ELIGIBLE_TO_CONFIRM" ? `Further checks needed: ${scheme.name}` : reason === "WINDOW_OPENED" ? `Applications are open: ${scheme.name}` : `You are now eligible for ${scheme.name}`,
           body: `Based on the official rules (last verified ${verified(scheme)}), you now meet the eligibility conditions for ${scheme.name}.${result.assurance.completeness === "PARTIAL" ? " Some conditions are not modelled — confirm them before applying." : ""} Final approval is decided by the government office after verification.`,
         });
-        if (created) newlyEligible.push({ schemeId: scheme.id, name: scheme.name, reason });
+        if (created) newlyEligible.push({ schemeId: scheme.id, name: scheme.name, reason, category });
       }
       if (lost)
         await notifyOnce({

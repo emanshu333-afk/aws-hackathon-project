@@ -26,8 +26,8 @@ export function makeReceiptService(db, { store, citizen, config }) {
     const others = allSchemes.filter((s) => existingBenefits.includes(s.id) && s.id !== scheme.id);
     return {
       receiptId: id ?? null,
-      title: "HaqBridge eligibility decision receipt",
-      notice: "This is a HaqBridge software evaluation of published rules. It is NOT an official government certificate, and it does not guarantee approval.",
+      title: "Fairshare eligibility decision receipt",
+      notice: "This is a Fairshare software evaluation of published rules. It is NOT an official government certificate, and it does not guarantee approval.",
       scheme: { id: scheme.id, name: scheme.name, level: scheme.level, state: scheme.state, sourceUrl: scheme.sourceUrl },
       ruleVersion: { id: scheme.version.id, version: scheme.version.version, origin: scheme.version.origin, humanVerified: Boolean(scheme.version.humanVerified), status: scheme.versionStatus ?? "APPROVED" },
       referenceDate,

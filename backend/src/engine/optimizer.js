@@ -121,13 +121,17 @@ function bestConflictFree(ready, targetsById) {
   if (!ready.some((a) => ready.some((b) => a !== b && conflicts(a, b))))
     return { ids: ready, weight: ready.reduce((s, id) => s + targetsById.get(id).weight, 0) };
   let best = { ids: [], weight: -1 };
-  const n = Math.min(ready.length, 20);
-  for (let mask = 0; mask < 1 << n; mask++) {
-    const ids = ready.filter((_, i) => mask & (1 << i));
-    if (ids.some((a) => ids.some((b) => a < b && conflicts(a, b)))) continue;
-    const w = ids.reduce((s, id) => s + targetsById.get(id).weight, 0);
-    if (w > best.weight || (w === best.weight && ids.join() < best.ids.join())) best = { ids, weight: w };
+  function search(candidates, chosen, weight) {
+    if (weight + candidates.reduce((sum,id)=>sum+targetsById.get(id).weight,0) < best.weight) return;
+    if (!candidates.length) {
+      if(weight>best.weight || (weight===best.weight && chosen.join()<best.ids.join()))best={ids:chosen,weight};
+      return;
+    }
+    const [id,...rest]=candidates;
+    search(rest.filter(other=>!conflicts(id,other)),[...chosen,id],weight+targetsById.get(id).weight);
+    search(rest,chosen,weight);
   }
+  search(ready,[],0);
   return best;
 }
 
@@ -225,8 +229,8 @@ export function optimize(problem, options = {}) {
   const have = problem.have ?? [];
   const { errors, cycles } = validateProblem(problem);
   if (errors.length) throw Object.assign(new Error("Invalid problem: " + errors.join("; ")), { code: "INVALID_PROBLEM" });
-  const cyclic = new Set(cycles.flat());
-  let actions = relevantActions(problem).filter((a) => !cyclic.has(a.id));
+  // A potential cycle may be broken by an OR alternative. The execution fixpoint below identifies truly blocked actions.
+  let actions = relevantActions(problem);
   const excluded = [];
   if (budgetInr != null) {
     actions = actions.filter((a) => {
@@ -256,7 +260,6 @@ export function optimize(problem, options = {}) {
 
   if (actions.length <= exactLimit) {
     const ids = actions.map((a) => a.id);
-    const upper = scoreSet(ids, ctx) ?? { weight: Infinity };
     const dfs = (i, chosen, cost) => {
       if (budgetInr != null && cost > budgetInr) return;
       if (i === ids.length) {
@@ -277,7 +280,7 @@ export function optimize(problem, options = {}) {
       dfs(i + 1, [...chosen, a.id], cost + (a.costInr ?? 0));
       dfs(i + 1, chosen, cost);
     };
-    if (upper.weight > 0 || upper.weight === Infinity) dfs(0, [], 0);
+    dfs(0, [], 0);
   } else {
     // Greedy heuristic: repeatedly add the action (with its prerequisite providers) giving the
     // best marginal weight per unit effort; then drop redundant actions.

@@ -195,7 +195,7 @@ export function rankEligible(evaluations, { saved = new Set(), now = new Date() 
         if (days <= 30) (score += 25), reasons.push(`Deadline in ${Math.round(days)} days`);
       }
       if (saved.has(e.scheme.id)) (score += 10), reasons.push("Saved by you");
-      if (!r.application.windowOpen) score -= 50;
+      if (r.application.windowOpen === false) score -= 50;
       return { ...e, relevance: { score, reasons, note: "Relevance for sorting only — not a chance of approval." } };
     })
     .sort((a, b) => b.relevance.score - a.relevance.score);
@@ -210,7 +210,7 @@ export const correctableFields = () => Object.entries(FIELDS).filter(([, d]) => 
  */
 export function classify(scheme, result) {
   if (result.status === ELIGIBLE) {
-    if (!result.application.windowOpen) return "WINDOW_CLOSED";
+    if (result.application.windowOpen === false) return "WINDOW_CLOSED";
     if (scheme.sourceStatus === "REVIEW_REQUIRED") return "STALE_REVIEW";
     if (result.assurance?.completeness === "PARTIAL") return "ELIGIBLE_TO_CONFIRM";
     return "ELIGIBLE_CONFIRMED";

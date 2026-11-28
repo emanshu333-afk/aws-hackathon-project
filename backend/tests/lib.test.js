@@ -6,6 +6,7 @@ import { makeVault, normalizePhone } from "../src/lib/crypto.js";
 import { makeTranslator } from "../src/lib/translate.js";
 import { buildProposal, diffRules } from "../src/services/ingestion.js";
 import { sniffType, pdfHasActiveContent, classifyText, extractFieldsLocally } from "../src/services/documents.js";
+import { makeSchemeStore, needsTransportReview } from "../src/services/scheme-store.js";
 import { settings } from "../src/config.js";
 
 const base = { GEMINI_API_KEY: "k", GEMINI_MODEL: "m1", GEMINI_FALLBACK_MODELS: ["m2"], AI_ENABLED: true, AI_TIMEOUT_MS: 1000, AI_CACHE_TTL_HOURS: 1, SUPPORTED_LANGUAGES: ["en", "hi"] };
@@ -165,5 +166,18 @@ describe("document helpers", () => {
     expect(extractFieldsLocally("income_certificate", "Annual income Rs. 1,20,000 valid upto 31/03/2027")).toEqual({ annualIncome: 120000, validUntil: "2027-03-31" });
     expect(extractFieldsLocally("disability_certificate", "Disability: 45 %")).toEqual({ disabilityPercent: 45 });
     expect(extractFieldsLocally("aadhaar", "DOB: 05/09/1992 FEMALE")).toEqual({ dateOfBirth: "1992-09-05", gender: "female" });
+  });
+});
+describe("publication controls",()=>{
+  const row={id:"example",sourceUrl:"https://sswcd.punjab.gov.in/en/wcd",activeVersion:{status:"APPROVED",origin:"CURATED"}};
+  it("requires corroboration for legacy Punjab evidence",()=>{
+    expect(needsTransportReview(row)).toBe(true);
+    expect(needsTransportReview({...row,activeVersion:{...row.activeVersion,humanVerifiedAt:new Date(),humanVerificationNotes:"Checked"}})).toBe(true);
+    expect(needsTransportReview({...row,activeVersion:{...row.activeVersion,humanVerifiedAt:new Date(),humanVerificationNotes:"Independently checked https://example.gov.in/guideline"}})).toBe(false);
+  });
+  it("applies strict human verification to detail and listing",async()=>{
+    const unreviewed={...row,sourceUrl:"https://example.gov.in/rule"};
+    const store=makeSchemeStore({scheme:{findMany:async()=>[unreviewed],findUnique:async()=>unreviewed}},{requireHumanVerification:true});
+    expect(await store.activeSchemes()).toEqual([]);expect(await store.getScheme(row.id)).toBeNull();
   });
 });

@@ -19,13 +19,25 @@ const versionPayload = (s) => ({
 export const assuranceOf = (s) => ({
   knownGaps: s.knownGaps ?? [],
   completeness: s.completeness ?? ((s.knownGaps ?? []).length ? "PARTIAL" : "COMPLETE"),
-  applicationWindow: s.applicationWindow ?? { status: "UNKNOWN", note: "No application window is stated in the cited sources; treat as continuous unless the office says otherwise." },
+  applicationWindow: s.applicationWindow ?? { status: "UNKNOWN", note: "Application availability has not been established." },
   verificationMethod: "AI_ASSISTED_CURATION_WITH_VERBATIM_QUOTE_CHECK",
 });
 
+// These curated entries trace to the legacy Punjab retrieval recorded in PHASE2_PROGRESS.
+function hasCorroboration(notes) {
+  return (notes?.match(/https:\/\/[^\s<>]+/g)??[]).some(value=>{
+    try{const url=new URL(value);return !url.username && !url.password && /(?:^|\.)(?:gov|nic)\.in$/i.test(url.hostname) && url.hostname!=="sswcd.punjab.gov.in";}catch{return false;}
+  });
+}
+export const needsTransportReview = row => row.activeVersion?.origin === "CURATED" &&
+  row.sourceUrl?.startsWith("https://sswcd.punjab.gov.in/") &&
+  !(row.activeVersion.humanVerifiedAt && hasCorroboration(row.activeVersion.humanVerificationNotes));
 export function makeSchemeStore(db, { requireHumanVerification = false, onChange } = {}) {
   let cache = null; // { at, schemes }
   const TTL = 60_000;
+  const publishable = row => row.activeVersion?.status === "APPROVED" &&
+    (!requireHumanVerification || Boolean(row.activeVersion.humanVerifiedAt)) &&
+    !needsTransportReview(row);
 
   /** Idempotently upsert curated schemes. A changed curated payload creates a NEW version. */
   async function seedCurated(list = SCHEMES) {
@@ -94,14 +106,14 @@ export function makeSchemeStore(db, { requireHumanVerification = false, onChange
       include: { activeVersion: true },
       orderBy: { id: "asc" },
     });
-    const schemes = rows.map(toScheme);
+    const schemes = rows.filter(publishable).map(toScheme);
     cache = { at: Date.now(), schemes };
     return schemes;
   }
 
   async function getScheme(id) {
     const row = await db.scheme.findUnique({ where: { id }, include: { activeVersion: true } });
-    return row ? toScheme(row) : null;
+    return row && publishable(row) ? toScheme(row) : null;
   }
 
   async function reviewQueue() {
@@ -152,14 +164,19 @@ export function makeSchemeStore(db, { requireHumanVerification = false, onChange
 
   /** A real team member confirms the rules against the official source. */
   async function humanVerify(versionId, reviewerId, notes) {
-    const v = await db.schemeRuleVersion.updateManyAndReturn({
-      where: { id: versionId, status: "APPROVED" },
-      data: { humanVerifiedAt: new Date(), humanVerifiedById: reviewerId, humanVerificationNotes: notes ?? null },
+    const v=await db.$transaction(async tx=>{
+      const current=await tx.schemeRuleVersion.findUnique({where:{id:versionId}});
+      if(current?.status!=="APPROVED")return [];
+      if(current.sourceUrl.startsWith("https://sswcd.punjab.gov.in/") && !hasCorroboration(notes)) {
+        throw Object.assign(Error("Record an independently checked official HTTPS source in the review notes"),{code:"CORROBORATION_REQUIRED"});
+      }
+      const rows=await tx.schemeRuleVersion.updateManyAndReturn({where:{id:versionId,status:"APPROVED"},data:{humanVerifiedAt:new Date(),humanVerifiedById:reviewerId,humanVerificationNotes:notes??null}});
+      if(rows.length)await tx.auditLog.create({data:{actorId:reviewerId,action:"RULE_VERSION_HUMAN_VERIFIED",target:rows[0].schemeId+"#"+rows[0].version,meta:{versionId}}});
+      return rows;
     });
-    if (!v.length) return null;
-    await db.auditLog.create({ data: { actorId: reviewerId, action: "RULE_VERSION_HUMAN_VERIFIED", target: v[0].schemeId + "#" + v[0].version, meta: { versionId } } });
+    if(!v.length)return null;
     cache = null;
-    if (requireHumanVerification && onChange) onChange({ reason: "RULE_VERSION_HUMAN_VERIFIED", schemeId: v[0].schemeId });
+    if (onChange) onChange({ reason: "RULE_VERSION_HUMAN_VERIFIED", schemeId: v[0].schemeId });
     return v[0];
   }
 

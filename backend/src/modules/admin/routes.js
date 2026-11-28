@@ -50,7 +50,7 @@ export function adminRoutes({ db, config, store, ingestion, citizen, ai, dataGov
   // A real team member confirms an APPROVED version against the official source.
   r.post("/rule-versions/:id/human-verify", validate(decision), async (req, res) => {
     if (!uuid.safeParse(req.params.id).success) throw new ApiError(404, "NOT_FOUND", "Version not found");
-    const v = await store.humanVerify(req.params.id, req.user.id, req.body.notes);
+    const v = await store.humanVerify(req.params.id, req.user.id, req.body.notes).catch(err=>{if(err.code==="CORROBORATION_REQUIRED")throw new ApiError(422,err.code,err.message);throw err;});
     if (!v) throw new ApiError(409, "CONFLICT", "Only approved versions can be human-verified");
     ok(res, { id: v.id, schemeId: v.schemeId, version: v.version, humanVerifiedAt: v.humanVerifiedAt }, "Marked as human-verified");
   });

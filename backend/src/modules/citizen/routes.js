@@ -267,7 +267,7 @@ export function citizenRoutes({ db, config, vault, store, citizen, documents, as
   const translateBody = z.strictObject({ texts: z.array(z.string().min(1).max(500)).min(1).max(30), language: z.string() });
   r.post("/translate", limiter(60_000, 20), validate(translateBody), async (req, res) => {
     if (!lang(config).safeParse(req.body.language).success) throw new ApiError(400, "VALIDATION_ERROR", "Unsupported language");
-    ok(res, await translator.translate(req.body.texts, req.body.language));
+    ok(res, await translator.translate(req.body.texts, req.body.language, {shared:false}));
   });
 
   // ---------------- Welfare Accessibility Optimizer (document pathfinder) ----------------

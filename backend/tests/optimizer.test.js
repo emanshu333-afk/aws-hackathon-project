@@ -63,20 +63,21 @@ function randomProblem(seed) {
 
 describe("optimizer: exactness against an independent oracle", () => {
   it("matches the brute-force optimum on 300 random small problems (with and without budget)", () => {
-    let checked = 0;
+    let checked = 0, acyclic = 0;
     for (let seed = 1; seed <= 300; seed++) {
       const p = randomProblem(seed);
-      if (findCycles(p.actions, p.have).length) continue; // cyclic actions are excluded by design; oracle would include none of them usefully
+      const hasCycle = findCycles(p.actions,p.have).length>0;
       for (const opts of [{}, { budgetInr: 100 }]) {
         const r = optimize(p, opts);
         const o = oracle(p, opts);
         expect(r.method).toBe("EXACT");
         const got = [-weightOf(p, r), r.totals.knownCostInr, r.totals.actionsWithUnknownCost, r.totals.visits, r.totals.actions];
         expect(got, `seed ${seed} ${JSON.stringify(opts)}`).toEqual(o);
-        checked++;
+        checked++; if(!hasCycle) acyclic++;
       }
     }
-    expect(checked).toBe(392); // deterministic: 300 seeds × 2 option sets, minus instances with prerequisite cycles
+    expect(acyclic).toBe(392);
+    expect(checked).toBe(600);
   });
 });
 
@@ -125,6 +126,20 @@ describe("optimizer: hand-built scenarios with independently specified answers",
     const r = optimize(p);
     expect(r.readyAfter).toEqual(["A"]);
     expect(r.remaining[0]).toMatchObject({ targetId: "B", reason: "CONFLICTS_WITH_SELECTED" });
+  });
+  it("rejects duplicate actions and handles empty and already-ready problems",()=>{
+    expect(()=>optimize({have:[],targets:[],actions:[A,A]})).toThrow(/duplicate action/);
+    expect(optimize({have:[],targets:[],actions:[]}).readyAfter).toEqual([]);
+    expect(optimize({have:["income"],targets:[{id:"T",weight:1,requirements:[["income"]]}],actions:[]}).readyBefore).toEqual(["T"]);
+  });
+  it("executes an apparent cycle when an independent alternative supplies its prerequisite",()=>{
+    const actions=[{id:"a",provides:["x"],requires:[["y","z"]]}, {id:"b",provides:["y"],requires:[["x"]]}, {id:"c",provides:["z"]}];
+    const r=optimize({actions,have:[],targets:[{id:"T",weight:1,requirements:[["x"]]}]});
+    expect(r.readyAfter).toEqual(["T"]);expect(r.plan.map(s=>s.actionId)).toEqual(["c","a"]);
+  });
+  it("considers conflicting candidates after the twentieth target",()=>{
+    const targets=Array.from({length:21},(_,i)=>({id:"t"+i,weight:i+1,requirements:[],conflictsWith:i===0?["t20"]:[]}));
+    expect(optimize({actions:[],have:[],targets}).readyAfter).toContain("t20");
   });
   it("detects prerequisite cycles and excludes them", () => {
     const p = { have: [], actions: [{ id: "p", provides: ["P"], requires: [["Q"]] }, { id: "q", provides: ["Q"], requires: [["P"]] }], targets: [{ id: "T", weight: 1, requirements: [["P"]] }] };
