@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
 import {
   DEMO_PROFILES,
   REVIEW_QUEUE_FIXTURES,
@@ -15,6 +16,7 @@ import type {
   DataMode,
   Language,
   RecommendationsResponse,
+  SchemeRecommendation,
   TextScale,
 } from './types/yojana';
 import { t } from './i18n/translations';
@@ -29,7 +31,15 @@ import { DirectLookupView } from './components/DirectLookupView';
 import { DesignLabView } from './components/DesignLabView';
 import { SettingsView } from './components/SettingsView';
 import { RuleReviewView } from './components/RuleReviewView';
+import { ScamDetectorView } from './components/ScamDetectorView';
+import {
+  ArchPortalOverlay,
+  type PortalTransitionPayload,
+} from './components/ArchPortalOverlay';
+import type { ArchJourneyStep } from './utils/archGeometry';
 import { NewlyEligibleDialog } from './components/NewlyEligibleDialog';
+import { CommandPalette } from './components/CommandPalette';
+import { SaathiDrawer } from './components/SaathiDrawer';
 
 const LANG_STORAGE_KEY = 'fairshare_lang';
 const TEXT_SCALE_KEY = 'fairshare_text_scale';
@@ -79,6 +89,7 @@ function parseLocation(): HashLocationState {
   if (path === '/design-lab' || rawRoute === 'design-lab') route = 'design-lab';
   else if (path === '/review' || rawRoute === 'review') route = 'review';
   else if (path === '/settings' || rawRoute === 'settings') route = 'settings';
+  else if (rawRoute === 'scam-detector') route = 'scam-detector';
   else if (rawRoute === 'documents') route = 'documents';
   else if (rawRoute === 'lookup') route = 'lookup';
   else if (rawRoute === 'profile') route = 'profile';
@@ -106,6 +117,7 @@ function writeHashLocation(state: HashLocationState) {
 }
 
 export function App() {
+  const shouldReduceMotion = useReducedMotion();
   const [lang, setLang] = useState<Language>(readInitialLang);
   const [textScale, setTextScale] = useState<TextScale>(readInitialTextScale);
   const [mode, setMode] = useState<DataMode>(
@@ -117,8 +129,8 @@ export function App() {
   const [session, setSession] = useState<AuthSession>({
     authenticated: true,
     isDemoSession: true,
-    accountId: 'demo-aarav-01',
-    displayName: 'Aarav Sharma',
+    accountId: 'demo-meera-01',
+    displayName: "Meera's household",
     authLabel: {
       en: 'Demo profile',
       hi: 'डेमो प्रोफ़ाइल',
@@ -128,21 +140,28 @@ export function App() {
   const [authError, setAuthError] = useState<string | null>(null);
   const [isAuthSubmitting, setIsAuthSubmitting] = useState(false);
 
-  const [myProfile, setMyProfile] = useState<CitizenProfile>(DEMO_PROFILES.aarav_myself);
+  const [myProfile, setMyProfile] = useState<CitizenProfile>(DEMO_PROFILES.meera_household);
   const [myReadyDocs, setMyReadyDocs] = useState<Set<string>>(
     () => new Set(['doc-class12-marksheet'])
+  );
+  const [myLikedIds, setMyLikedIds] = useState<Set<string>>(
+    () => new Set(['pmayg-rural-housing', 'pm-kisan-income-support', 'pm-usp-csss'])
   );
   const [myAckEvents, setMyAckEvents] = useState<Set<string>>(() => new Set());
   const [myHostelDismissed, setMyHostelDismissed] = useState(false);
 
   const [tempProfile, setTempProfile] = useState<CitizenProfile | null>(null);
   const [tempReadyDocs, setTempReadyDocs] = useState<Set<string>>(() => new Set());
+  const [tempLikedIds, setTempLikedIds] = useState<Set<string>>(
+    () => new Set(['pmayg-rural-housing', 'pm-kisan-income-support', 'pm-usp-csss'])
+  );
   const [tempAckEvents, setTempAckEvents] = useState<Set<string>>(() => new Set());
   const [tempHostelDismissed, setTempHostelDismissed] = useState(false);
 
   const isTemporaryProfile = tempProfile !== null;
   const activeProfile = tempProfile ?? myProfile;
   const activeReadyDocs = isTemporaryProfile ? tempReadyDocs : myReadyDocs;
+  const activeLikedIds = isTemporaryProfile ? tempLikedIds : myLikedIds;
   const activeAckEvents = isTemporaryProfile ? tempAckEvents : myAckEvents;
   const activeHostelDismissed = isTemporaryProfile
     ? tempHostelDismissed
@@ -158,6 +177,59 @@ export function App() {
 
   const [tourOpen, setTourOpen] = useState(false);
   const [tourReturnFocus, setTourReturnFocus] = useState<HTMLElement | null>(null);
+
+  const [cmdOpen, setCmdOpen] = useState(false);
+  const [saathiOpen, setSaathiOpen] = useState(false);
+  const [saathiFocusedScheme, setSaathiFocusedScheme] =
+    useState<SchemeRecommendation | null>(null);
+  const [portalTransition, setPortalTransition] =
+    useState<PortalTransitionPayload | null>(null);
+  const portalTimersRef = useRef<number[]>([]);
+
+  const clearPortalTimers = useCallback(() => {
+    for (const id of portalTimersRef.current) {
+      window.clearTimeout(id);
+    }
+    portalTimersRef.current = [];
+  }, []);
+
+  useEffect(() => clearPortalTimers, [clearPortalTimers]);
+
+  const startTubeTransition = useCallback(
+    (step: ArchJourneyStep, rect: DOMRect | null, executeNavigation: () => void) => {
+      clearPortalTimers();
+      if (shouldReduceMotion || !rect || rect.width <= 0 || rect.height <= 0) {
+        setPortalTransition(null);
+        executeNavigation();
+        return;
+      }
+
+      setPortalTransition({
+        step,
+        svgRect: {
+          left: rect.left,
+          top: rect.top,
+          width: rect.width,
+          height: rect.height,
+        },
+        phase: 'zooming',
+      });
+
+      const navTimer = window.setTimeout(() => {
+        executeNavigation();
+        setPortalTransition((prev) =>
+          prev && prev.step === step ? { ...prev, phase: 'settling' } : prev
+        );
+      }, 500);
+
+      const cleanTimer = window.setTimeout(() => {
+        setPortalTransition(null);
+      }, 760);
+
+      portalTimersRef.current = [navTimer, cleanTimer];
+    },
+    [clearPortalTimers, shouldReduceMotion]
+  );
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -187,6 +259,17 @@ export function App() {
       window.removeEventListener('hashchange', onNavChange);
       window.removeEventListener('popstate', onNavChange);
     };
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCmdOpen((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
   const loadRecommendations = useCallback(async () => {
@@ -234,6 +317,20 @@ export function App() {
       setTempReadyDocs(updater);
     } else {
       setMyReadyDocs(updater);
+    }
+  };
+
+  const handleToggleLikeScheme = (schemeId: string) => {
+    const updater = (prev: Set<string>) => {
+      const next = new Set(prev);
+      if (next.has(schemeId)) next.delete(schemeId);
+      else next.add(schemeId);
+      return next;
+    };
+    if (isTemporaryProfile) {
+      setTempLikedIds(updater);
+    } else {
+      setMyLikedIds(updater);
     }
   };
 
@@ -311,12 +408,37 @@ export function App() {
     setTempProfile(null);
     setTempReadyDocs(new Set());
     setTempAckEvents(new Set());
-    setMyProfile(DEMO_PROFILES.aarav_myself);
+    setMyProfile(DEMO_PROFILES.meera_household);
     setMyReadyDocs(new Set(['doc-class12-marksheet']));
     setMyAckEvents(new Set());
     setMyHostelDismissed(false);
     setBirthdaySimActive(false);
     setNewlyEligibleDismissed(false);
+  };
+
+  const handleSwitchDemoCitizen = (scenarioKey: 'meera_household' | 'aarav_myself') => {
+    const nextProfile = DEMO_PROFILES[scenarioKey];
+    if (!nextProfile) return;
+    setTempProfile(null);
+    setMyProfile(nextProfile);
+    setSession({
+      authenticated: true,
+      isDemoSession: true,
+      accountId: scenarioKey === 'meera_household' ? 'demo-meera-01' : 'demo-aarav-01',
+      displayName: nextProfile.fullName,
+      authLabel: {
+        en: 'Demo profile',
+        hi: 'डेमो प्रोफ़ाइल',
+        pa: 'ਡੈਮੋ ਪ੍ਰੋਫ਼ਾਈਲ',
+      },
+    });
+    navigate({
+      screen: 'app',
+      route: 'matches',
+      schemeId: null,
+      tab: 'why',
+      docId: null,
+    });
   };
 
   const handleTourClose = (completed: boolean) => {
@@ -373,8 +495,8 @@ export function App() {
           setSession({
             authenticated: true,
             isDemoSession: true,
-            accountId: 'demo-aarav-01',
-            displayName: 'Aarav Sharma',
+            accountId: 'demo-meera-01',
+            displayName: "Meera's household",
             authLabel: {
               en: 'Demo profile',
               hi: 'डेमो प्रोफ़ाइल',
@@ -432,6 +554,7 @@ export function App() {
         mode={mode}
         onChangeMode={setMode}
         activeRoute={loc.route}
+        fullBleedStage={loc.route === 'matches' && !openScheme}
         onNavigate={(route) =>
           navigate({
             screen: 'app',
@@ -443,12 +566,17 @@ export function App() {
         }
         activeProfile={activeProfile}
         isTemporaryProfile={isTemporaryProfile}
-        meta={SYSTEM_META_FIXTURE}
         onStartSomeoneElse={handleStartSomeoneElse}
         onReturnToMyself={handleReturnToMyself}
+        onSwitchDemoCitizen={handleSwitchDemoCitizen}
         onReplayTour={(el) => {
           setTourReturnFocus(el);
           setTourOpen(true);
+        }}
+        onOpenCommandPalette={() => setCmdOpen(true)}
+        onOpenSaathi={() => {
+          setSaathiFocusedScheme(openScheme ?? recommendations?.matches[0] ?? null);
+          setSaathiOpen(true);
         }}
         onSignOut={() =>
           navigate({
@@ -460,7 +588,13 @@ export function App() {
           })
         }
       >
-        {openScheme ? (
+        <motion.div
+          key={openScheme ? `scheme-${openScheme.schemeId}` : `route-${loc.route}`}
+          initial={shouldReduceMotion ? false : { opacity: 0.72, scale: 0.985, y: 10 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          transition={{ duration: shouldReduceMotion ? 0 : 0.32, ease: [0.22, 1, 0.36, 1] }}
+        >
+          {openScheme ? (
           <EvidenceSheet
             lang={lang}
             scheme={openScheme}
@@ -479,6 +613,10 @@ export function App() {
             onToggleDocReady={handleToggleDocReady}
             onConfirmExtractedValue={handleConfirmExtractedValue}
             onAcknowledgeEvent={handleAcknowledgeEvent}
+            onAskAboutScheme={(target) => {
+              setSaathiFocusedScheme(target);
+              setSaathiOpen(true);
+            }}
           />
         ) : loc.route === 'design-lab' ? (
           <DesignLabView
@@ -497,6 +635,7 @@ export function App() {
             onChangeTextScale={setTextScale}
             activeProfile={activeProfile}
             readyDocIds={activeReadyDocs}
+            meta={SYSTEM_META_FIXTURE}
             onReplayTour={(el) => {
               setTourReturnFocus(el);
               setTourOpen(true);
@@ -504,10 +643,14 @@ export function App() {
             onDeleteSessionData={handleDeleteSessionData}
           />
         ) : loc.route === 'documents' ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-            <header>
-              <h1 className="editorial-heading" style={{ fontSize: '1.75rem', marginBottom: '0.25rem' }}>
-                {t(lang, 'navDocuments')}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
+            <header style={{ paddingBottom: '0.75rem', borderBottom: '1px solid var(--border-rule)' }}>
+              <h1 className="editorial-heading" style={{ fontSize: 'clamp(1.6rem, 2.8vw, 2.1rem)', marginBottom: '0.25rem' }}>
+                {lang === 'hi'
+                  ? 'मेरे दस्तावेज़'
+                  : lang === 'pa'
+                    ? 'ਮੇਰੇ ਦਸਤਾਵੇਜ਼'
+                    : 'My documents'}
               </h1>
               <p style={{ color: 'var(--ink-secondary)', marginBottom: 0 }}>
                 {lang === 'hi'
@@ -525,10 +668,25 @@ export function App() {
               onConfirmExtractedValue={handleConfirmExtractedValue}
             />
           </div>
+        ) : loc.route === 'scam-detector' ? (
+          <ScamDetectorView
+            lang={lang}
+            onBack={() =>
+              navigate({
+                screen: 'app',
+                route: 'matches',
+                schemeId: null,
+                tab: 'why',
+                docId: null,
+              })
+            }
+          />
         ) : loc.route === 'lookup' ? (
           <DirectLookupView
             lang={lang}
             recommendations={recommendations}
+            likedSchemeIds={activeLikedIds}
+            onToggleLikeScheme={handleToggleLikeScheme}
             onOpenScheme={(schemeId, tab = 'why') =>
               navigate({
                 screen: 'app',
@@ -542,8 +700,14 @@ export function App() {
         ) : loc.route === 'profile' ? (
           <ProfileDrawer
             lang={lang}
+            mode={mode}
             profile={activeProfile}
             isTemporaryProfile={isTemporaryProfile}
+            birthdaySimulationActive={birthdaySimActive}
+            onToggleBirthdaySimulation={() => {
+              setBirthdaySimActive((v) => !v);
+              setNewlyEligibleDismissed(false);
+            }}
             onSaveProfile={(updated) => {
               if (isTemporaryProfile) {
                 setTempProfile(updated);
@@ -573,15 +737,20 @@ export function App() {
             profile={activeProfile}
             isTemporaryProfile={isTemporaryProfile}
             recommendations={recommendations}
+            likedSchemeIds={activeLikedIds}
+            onToggleLikeScheme={handleToggleLikeScheme}
             isLoading={isLoadingRecs}
             apiError={apiError}
-            birthdaySimulationActive={birthdaySimActive}
             hostelPromptDismissed={activeHostelDismissed}
+            activePortalStep={portalTransition?.step ?? null}
+            onStartTubeTransition={startTubeTransition}
             onRetryApi={() => void loadRecommendations()}
             onSwitchToDemo={() => {
               setMode('demo');
               setApiError(null);
             }}
+            onReturnToMyself={handleReturnToMyself}
+            onSwitchDemoCitizen={handleSwitchDemoCitizen}
             onOpenScheme={(schemeId, tab = 'why', docId) =>
               navigate({
                 screen: 'app',
@@ -591,6 +760,37 @@ export function App() {
                 docId: docId ?? null,
               })
             }
+            onOpenDocuments={() =>
+              navigate({
+                screen: 'app',
+                route: 'documents',
+                schemeId: null,
+                tab: 'why',
+                docId: null,
+              })
+            }
+            onOpenLookup={() =>
+              navigate({
+                screen: 'app',
+                route: 'lookup',
+                schemeId: null,
+                tab: 'why',
+                docId: null,
+              })
+            }
+            onOpenScamDetector={() =>
+              navigate({
+                screen: 'app',
+                route: 'scam-detector',
+                schemeId: null,
+                tab: 'why',
+                docId: null,
+              })
+            }
+            onOpenSaathi={(target) => {
+              setSaathiFocusedScheme(target ?? recommendations?.matches[0] ?? null);
+              setSaathiOpen(true);
+            }}
             onEditProfile={() =>
               navigate({
                 screen: 'app',
@@ -601,19 +801,71 @@ export function App() {
               })
             }
             onAnswerHostel={handleAnswerHostel}
-            onToggleBirthdaySimulation={() => {
-              setBirthdaySimActive((v) => !v);
-              setNewlyEligibleDismissed(false);
-            }}
           />
         )}
+        </motion.div>
       </AppShell>
+
+      <ArchPortalOverlay lang={lang} transition={portalTransition} />
 
       <OnboardingTour
         open={tourOpen}
         lang={lang}
         onClose={handleTourClose}
         returnFocusTo={tourReturnFocus}
+      />
+
+      <CommandPalette
+        open={cmdOpen}
+        lang={lang}
+        schemes={allSchemes}
+        onClose={() => setCmdOpen(false)}
+        onSelectRoute={(route) =>
+          navigate({
+            screen: 'app',
+            route,
+            schemeId: null,
+            tab: 'why',
+            docId: null,
+          })
+        }
+        onSelectScheme={(schemeId) =>
+          navigate({
+            screen: 'app',
+            route: loc.route,
+            schemeId,
+            tab: 'why',
+            docId: null,
+          })
+        }
+      />
+
+      <SaathiDrawer
+        open={saathiOpen}
+        lang={lang}
+        profile={activeProfile}
+        recommendations={recommendations}
+        focusedScheme={saathiFocusedScheme}
+        onClose={() => setSaathiOpen(false)}
+        onOpenScheme={(schemeId, tab = 'why', docId) =>
+          navigate({
+            screen: 'app',
+            route: loc.route,
+            schemeId,
+            tab,
+            docId: docId ?? null,
+          })
+        }
+        onStartTour={() => {
+          navigate({
+            screen: 'app',
+            route: 'matches',
+            schemeId: null,
+            tab: 'why',
+            docId: null,
+          });
+          setTourOpen(true);
+        }}
       />
 
       <NewlyEligibleDialog

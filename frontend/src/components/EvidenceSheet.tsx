@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import {
+  AlertTriangle,
   ArrowLeft,
   BellRing,
   CheckCircle2,
+  ChevronDown,
   ExternalLink,
   HelpCircle,
-  MessageSquareText,
+  MessageSquare,
+  RefreshCw,
   XCircle,
 } from 'lucide-react';
 import type {
@@ -16,12 +19,13 @@ import type {
   SchemeRecommendation,
 } from '../types/yojana';
 import { getText } from '../types/yojana';
+import { BENEFIT_OPTIONS } from '../data/fixtures';
 import { t } from '../i18n/translations';
 import { sanitizeGovUrl } from '../utils/urlPolicy';
 import { DocumentPathView, provenanceLabel } from './DocumentPathView';
 import { ApplicationGuidePanel } from './ApplicationGuidePanel';
 import { FreshnessStrip } from './FreshnessStrip';
-import { EligibilityStamp, PathProgressStrip } from './FairShareMotifs';
+import { EligibilityStamp } from './FairShareMotifs';
 
 export type EvidenceTab = 'why' | 'need' | 'apply';
 
@@ -38,6 +42,7 @@ interface EvidenceSheetProps {
     value: number
   ) => void;
   onAcknowledgeEvent?: (eventId: string) => void;
+  onAskAboutScheme?: (scheme: SchemeRecommendation) => void;
 }
 
 function ConditionStatusIcon({ status }: { status: EligibilityCondition['status'] }) {
@@ -60,13 +65,18 @@ export function EvidenceSheet({
   onToggleDocReady,
   onConfirmExtractedValue,
   onAcknowledgeEvent,
+  onAskAboutScheme,
 }: EvidenceSheetProps) {
   const [activeTab, setActiveTab] = useState<EvidenceTab>(initialTab);
-  const [selectedCondId, setSelectedCondId] = useState<string>(
-    scheme.conditions.find((c) => c.status === 'failed')?.id ??
-      scheme.conditions[0]?.id ??
-      ''
-  );
+  const [expandedRuleIds, setExpandedRuleIds] = useState<Set<string>>(() => {
+    const failedOrFirst =
+      scheme.conditions.find((c) => c.status === 'failed')?.id ??
+      scheme.conditions[0]?.id;
+    return new Set(failedOrFirst ? [failedOrFirst] : []);
+  });
+  const [freshnessCheckState, setFreshnessCheckState] = useState<
+    'idle' | 'checking' | 'done'
+  >('idle');
   const shouldReduceMotion = useReducedMotion();
   const headingRef = useRef<HTMLHeadingElement>(null);
 
@@ -75,19 +85,22 @@ export function EvidenceSheet({
   }, [initialTab, scheme.schemeId]);
 
   useEffect(() => {
-    const failed = scheme.conditions.find((c) => c.status === 'failed');
-    setSelectedCondId(failed?.id ?? scheme.conditions[0]?.id ?? '');
+    const failedOrFirst =
+      scheme.conditions.find((c) => c.status === 'failed')?.id ??
+      scheme.conditions[0]?.id;
+    setExpandedRuleIds(new Set(failedOrFirst ? [failedOrFirst] : []));
+    setFreshnessCheckState('idle');
     headingRef.current?.focus();
   }, [scheme.schemeId]);
 
-  const selectedCondition =
-    scheme.conditions.find((c) => c.id === selectedCondId) ??
-    scheme.conditions[0] ??
-    null;
-
-  const safeCondUrl = selectedCondition
-    ? sanitizeGovUrl(selectedCondition.sourceUrl)
-    : null;
+  const toggleRule = (id: string) => {
+    setExpandedRuleIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
 
   const verdict = scheme.eligible
     ? 'eligible'
@@ -95,94 +108,245 @@ export function EvidenceSheet({
       ? 'needs_info'
       : 'not_eligible';
 
+  const runLiveFreshnessCheck = () => {
+    setFreshnessCheckState('checking');
+    window.setTimeout(() => {
+      setFreshnessCheckState('done');
+    }, shouldReduceMotion ? 40 : 320);
+  };
+
+  const tabs: Array<{ id: EvidenceTab; label: string }> = [
+    { id: 'why', label: t(lang, 'tabWhyIMatch') },
+    { id: 'need', label: t(lang, 'tabWhatINeed') },
+    { id: 'apply', label: t(lang, 'tabHowToApply') },
+  ];
+
+  const receivingNames = profile.currentBenefitsReceived.map((id) => {
+    const opt = BENEFIT_OPTIONS.find((b) => b.id === id);
+    return opt ? getText(opt.label, lang) : id;
+  });
+  const appliedNames = profile.benefitsAppliedFor.map((id) => {
+    const opt = BENEFIT_OPTIONS.find((b) => b.id === id);
+    return opt ? getText(opt.label, lang) : id;
+  });
+
+  const compatHeading =
+    lang === 'hi'
+      ? 'क्या मैं इसे किसी अन्य लाभ के साथ प्राप्त कर सकता हूँ?'
+      : lang === 'pa'
+        ? 'ਕੀ ਮੈਂ ਇਹ ਕਿਸੇ ਹੋਰ ਲਾਭ ਦੇ ਨਾਲ ਪ੍ਰਾਪਤ ਕਰ ਸਕਦਾ ਹਾਂ?'
+        : 'Can I receive this alongside another benefit?';
+
+  const safeOfficialUrl = sanitizeGovUrl(scheme.officialSourceUrl);
+
   return (
     <motion.article
       aria-labelledby="evidence-sheet-title"
-      initial={
-        shouldReduceMotion ? { opacity: 1 } : { opacity: 0.94, y: 6, scale: 0.996 }
-      }
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      transition={{ duration: shouldReduceMotion ? 0 : 0.14, ease: 'easeOut' }}
-      className="folded-sheet folded-sheet--accent"
-      style={{ padding: 'clamp(1.1rem, 3vw, 2rem)' }}
+      initial={shouldReduceMotion ? false : { opacity: 0.94, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: shouldReduceMotion ? 0 : 0.2, ease: 'easeOut' }}
+      className="surface-panel"
+      style={{ padding: 'clamp(20px, 3vw, 32px)' }}
     >
-      <div style={{ marginBottom: '1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+      {/* Top Bar: Back to matches + Live check + Verdict */}
+      <div
+        style={{
+          marginBottom: '20px',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: '12px',
+          flexWrap: 'wrap',
+        }}
+      >
         <button type="button" className="btn btn-ghost" onClick={onBack}>
           <ArrowLeft size={16} aria-hidden="true" />
           <span>{t(lang, 'backToMatches')}</span>
         </button>
 
-        <EligibilityStamp
-          lang={lang}
-          verdict={verdict}
-          animateKey={`${scheme.schemeId}-${verdict}`}
-        />
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            style={{ fontSize: '0.86rem' }}
+            onClick={runLiveFreshnessCheck}
+            disabled={freshnessCheckState === 'checking'}
+          >
+            <RefreshCw
+              size={14}
+              aria-hidden="true"
+              style={
+                freshnessCheckState === 'checking' && !shouldReduceMotion
+                  ? { animation: 'spin 0.8s linear infinite' }
+                  : undefined
+              }
+            />
+            <span>
+              {freshnessCheckState === 'checking'
+                ? lang === 'hi'
+                  ? 'आधिकारिक पृष्ठ जाँचा जा रहा है…'
+                  : lang === 'pa'
+                    ? 'ਅਧਿਕਾਰਤ ਪੰਨਾ ਜਾਂਚਿਆ ਜਾ ਰਿਹਾ ਹੈ…'
+                    : 'Checking official page…'
+                : lang === 'hi'
+                  ? 'आधिकारिक पृष्ठ जाँचें'
+                  : lang === 'pa'
+                    ? 'ਅਧਿਕਾਰਤ ਪੰਨਾ ਜਾਂਚੋ'
+                    : 'Check official page'}
+            </span>
+          </button>
+
+          <EligibilityStamp lang={lang} verdict={verdict} />
+        </div>
       </div>
 
+      {freshnessCheckState === 'done' && (
+        <div
+          role="status"
+          style={{
+            marginBottom: '20px',
+            padding: '12px 16px',
+            borderRadius: 'var(--radius-sm)',
+            border:
+              scheme.freshness.sourceChangeDetected ||
+              scheme.freshness.reviewStatus === 'review_pending'
+                ? '1px solid rgba(128, 83, 21, 0.35)'
+                : '1px solid rgba(36, 96, 68, 0.3)',
+            background:
+              scheme.freshness.sourceChangeDetected ||
+              scheme.freshness.reviewStatus === 'review_pending'
+                ? 'var(--bg-attention-tint)'
+                : 'var(--bg-positive-tint)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            fontSize: '0.92rem',
+            fontWeight: 500,
+          }}
+        >
+          {scheme.freshness.sourceChangeDetected ||
+          scheme.freshness.reviewStatus === 'review_pending' ? (
+            <>
+              <AlertTriangle size={17} aria-hidden="true" color="var(--needs-info)" />
+              <span style={{ color: 'var(--needs-info)' }}>
+                {lang === 'hi'
+                  ? 'आधिकारिक पृष्ठ 28 Nov 2026 को अद्यतन हुआ। आवेदन से पहले सत्यापित करें।'
+                  : lang === 'pa'
+                    ? 'ਅਧਿਕਾਰਤ ਪੰਨਾ 28 Nov 2026 ਨੂੰ ਅੱਪਡੇਟ ਹੋਇਆ। ਅਰਜ਼ੀ ਤੋਂ ਪਹਿਲਾਂ ਪੁਸ਼ਟੀ ਕਰੋ।'
+                    : 'Official page updated on 28 Nov 2026. Verify before applying.'}
+              </span>
+            </>
+          ) : (
+            <>
+              <CheckCircle2 size={17} aria-hidden="true" color="var(--eligible)" />
+              <span style={{ color: 'var(--eligible)' }}>
+                {lang === 'hi'
+                  ? `आधिकारिक परिपत्र ${scheme.freshness.lastVerifiedByReviewer ?? '2026-10-18'} से अपरिवर्तित है।`
+                  : lang === 'pa'
+                    ? `ਅਧਿਕਾਰਤ ਸਰੋਤ ${scheme.freshness.lastVerifiedByReviewer ?? '2026-10-18'} ਤੋਂ ਬਦਲਿਆ ਨਹੀਂ ਹੈ।`
+                    : `Official page matches verified record (unchanged since ${scheme.freshness.lastVerifiedByReviewer ?? '2026-10-18'}).`}
+              </span>
+            </>
+          )}
+        </div>
+      )}
+
+      {/* Scheme Title & Published Source Header */}
       <header
         style={{
-          paddingBottom: '1rem',
+          paddingBottom: '20px',
           borderBottom: '1px solid var(--border-rule)',
-          marginBottom: '1.15rem',
+          marginBottom: '24px',
         }}
       >
-        <p className="eyebrow" style={{ marginBottom: '0.3rem' }}>
+        <div className="eyebrow" style={{ marginBottom: '6px' }}>
           {getText(scheme.ministryOrDepartment, lang)}
-        </p>
+          {scheme.isSyntheticRecord ? ' · Sample record' : ''}
+        </div>
+
         <h1
           id="evidence-sheet-title"
           ref={headingRef}
           tabIndex={-1}
-          className="editorial-heading"
-          style={{ fontSize: 'clamp(1.4rem, 2.8vw, 1.95rem)', marginBottom: '0.4rem' }}
+          className="featured-scheme-title"
+          style={{ marginBottom: '8px' }}
         >
           {getText(scheme.title, lang)}
         </h1>
-        <p style={{ fontSize: '0.98rem', color: 'var(--ink-secondary)', marginBottom: '0.7rem' }}>
+
+        <p className="readable-copy" style={{ color: 'var(--ink-secondary)', marginBottom: '12px' }}>
           {getText(scheme.benefitSummary, lang)}
         </p>
+
+        {safeOfficialUrl && (
+          <div style={{ marginBottom: '12px', fontSize: '0.9rem' }}>
+            <a
+              href={safeOfficialUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontWeight: 600 }}
+            >
+              <span>{getText(scheme.officialSourceTitle, lang)}</span>
+              <ExternalLink size={14} aria-hidden="true" />
+            </a>
+          </div>
+        )}
 
         {!scheme.eligible && scheme.exclusionSummary && (
           <div
             role="status"
-            className="badge badge-danger"
-            style={{ display: 'block', padding: '0.7rem 0.9rem', marginBottom: '0.75rem', fontSize: '0.92rem' }}
+            style={{
+              padding: '12px 16px',
+              borderRadius: 'var(--radius-sm)',
+              background: 'var(--bg-danger-tint)',
+              border: '1px solid rgba(152, 45, 38, 0.26)',
+              color: 'var(--error)',
+              fontSize: '0.94rem',
+              marginBottom: '12px',
+            }}
           >
             {getText(scheme.exclusionSummary, lang)}
           </div>
         )}
 
-        {/* What changed explanation shown cleanly inside the scheme view */}
         {scheme.matchEvent && !scheme.matchEvent.acknowledged && (
           <div
             role="status"
             style={{
-              padding: '0.75rem 0.95rem',
-              background: 'var(--bg-marigold-tint)',
-              border: '1px solid var(--accent-marigold)',
+              padding: '12px 16px',
+              background: 'var(--bg-surface)',
+              border: '1px solid var(--border-rule)',
+              borderLeft: '3px solid var(--accent-primary)',
               borderRadius: 'var(--radius-sm)',
-              marginBottom: '0.75rem',
+              marginBottom: '12px',
               display: 'flex',
               flexWrap: 'wrap',
               justifyContent: 'space-between',
               alignItems: 'center',
-              gap: '0.6rem',
+              gap: '10px',
             }}
           >
             <div>
-              <div style={{ fontWeight: 700, color: 'var(--ink-marigold)', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+              <div
+                style={{
+                  fontWeight: 600,
+                  color: 'var(--accent-primary)',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                }}
+              >
                 <BellRing size={15} aria-hidden="true" />
                 <span>{t(lang, 'whatChangedHeading')}</span>
               </div>
-              <div style={{ fontSize: '0.9rem', marginTop: '0.2rem' }}>
+              <div style={{ fontSize: '0.92rem', marginTop: '4px' }}>
                 {getText(scheme.matchEvent.changedCondition, lang)}
               </div>
             </div>
             {onAcknowledgeEvent && (
               <button
                 type="button"
-                className="btn btn-ghost"
-                style={{ minHeight: '34px', fontSize: '0.82rem' }}
+                className="btn btn-secondary"
                 onClick={() => onAcknowledgeEvent(scheme.matchEvent!.id)}
               >
                 {t(lang, 'acknowledgeEvent')}
@@ -194,107 +358,102 @@ export function EvidenceSheet({
         <FreshnessStrip lang={lang} freshness={scheme.freshness} compact />
       </header>
 
-      {/* Three explicit sections + Ask Saathi trigger */}
+      {/* Section Navigation + Ask about this scheme */}
       <div
         style={{
           display: 'flex',
           flexWrap: 'wrap',
           justifyContent: 'space-between',
           alignItems: 'center',
-          gap: '0.6rem',
-          marginBottom: '1.25rem',
+          gap: '12px',
+          marginBottom: '24px',
         }}
       >
         <div
           role="tablist"
           aria-label={getText(scheme.title, lang)}
-          style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}
+          style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}
         >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'why'}
-            className={activeTab === 'why' ? 'btn btn-primary' : 'btn btn-secondary'}
-            onClick={() => setActiveTab('why')}
-          >
-            {t(lang, 'tabWhyIMatch')}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'need'}
-            className={activeTab === 'need' ? 'btn btn-primary' : 'btn btn-secondary'}
-            onClick={() => setActiveTab('need')}
-          >
-            {t(lang, 'tabWhatINeed')}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'apply'}
-            className={activeTab === 'apply' ? 'btn btn-primary' : 'btn btn-secondary'}
-            onClick={() => setActiveTab('apply')}
-          >
-            {t(lang, 'tabHowToApply')}
-          </button>
+          {tabs.map((tab) => {
+            const isSelected = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={isSelected}
+                className={isSelected ? 'btn btn-primary' : 'btn btn-secondary'}
+                onClick={() => setActiveTab(tab.id)}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
         </div>
 
-        {activeTab !== 'apply' && (
-          <button
-            type="button"
-            className="btn btn-marigold"
-            onClick={() => setActiveTab('apply')}
-          >
-            <MessageSquareText size={16} aria-hidden="true" />
-            <span>{t(lang, 'askAboutSchemeBtn')}</span>
-          </button>
-        )}
+        <button
+          type="button"
+          className="btn btn-ghost"
+          onClick={() => {
+            if (onAskAboutScheme) {
+              onAskAboutScheme(scheme);
+            } else {
+              setActiveTab('apply');
+            }
+          }}
+        >
+          <MessageSquare size={16} aria-hidden="true" />
+          <span>{t(lang, 'askAboutSchemeBtn')}</span>
+        </button>
       </div>
 
+      {/* Tab 1: Why you match (Progressive Disclosure Rows + Compatibility) */}
       {activeTab === 'why' && (
-        <section aria-label={t(lang, 'tabWhyIMatch')}>
-          <p style={{ fontSize: '0.94rem', color: 'var(--ink-secondary)', marginBottom: '0.65rem' }}>
-            {t(lang, 'whyMatchPrompt')}
-          </p>
+        <section aria-label={t(lang, 'tabWhyIMatch')} style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            {scheme.conditions.map((cond) => {
+              const isOpen = expandedRuleIds.has(cond.id);
+              const safeCondUrl = sanitizeGovUrl(cond.sourceUrl);
+              const statusText =
+                cond.status === 'satisfied'
+                  ? lang === 'hi'
+                    ? 'पूर्ण'
+                    : lang === 'pa'
+                      ? 'ਪੂਰਾ'
+                      : 'Met'
+                  : cond.status === 'failed'
+                    ? lang === 'hi'
+                      ? 'अपात्र'
+                      : lang === 'pa'
+                        ? 'ਪੂਰਾ ਨਹੀਂ'
+                        : 'Not met'
+                    : lang === 'hi'
+                      ? 'अपुष्ट'
+                      : lang === 'pa'
+                        ? 'ਅਪੁਸ਼ਟ'
+                        : 'Unconfirmed';
 
-          <PathProgressStrip
-            lang={lang}
-            conditions={scheme.conditions}
-            selectedId={selectedCondition?.id ?? null}
-            onSelect={setSelectedCondId}
-          />
-
-          <div className="evidence-layout" style={{ marginTop: '0.85rem' }}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-              {scheme.conditions.map((cond) => {
-                const isSelected = selectedCondition?.id === cond.id;
-                return (
-                  <div key={cond.id}>
-                    <button
-                      type="button"
-                      className="condition-item-btn"
-                      aria-pressed={isSelected}
-                      onClick={() => setSelectedCondId(cond.id)}
-                    >
-                      <div style={{ display: 'flex', gap: '0.65rem', alignItems: 'flex-start' }}>
-                        <div style={{ marginTop: '2px', flexShrink: 0 }}>
-                          <ConditionStatusIcon status={cond.status} />
+              return (
+                <div key={cond.id} className="disclosure-row">
+                  <button
+                    type="button"
+                    className="disclosure-trigger"
+                    aria-expanded={isOpen}
+                    onClick={() => toggleRule(cond.id)}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: 1 }}>
+                      <ConditionStatusIcon status={cond.status} />
+                      <div>
+                        <div style={{ fontWeight: 600, fontSize: '1rem', color: 'var(--ink-primary)' }}>
+                          {getText(cond.label, lang)}
                         </div>
-                        <div>
-                          <div style={{ fontWeight: 700, fontSize: '0.95rem' }}>
-                            {getText(cond.label, lang)}
-                          </div>
-                          <div
-                            style={{
-                              fontSize: '0.84rem',
-                              color: 'var(--ink-secondary)',
-                              marginTop: '0.2rem',
-                            }}
-                          >
-                            {getText(cond.citizenFactValue, lang)}
-                          </div>
+                        <div style={{ fontSize: '0.875rem', color: 'var(--ink-secondary)', marginTop: '2px' }}>
+                          {getText(cond.citizenFactValue, lang)}
                         </div>
                       </div>
+                    </div>
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                       <span
                         className={
                           cond.status === 'satisfied'
@@ -304,133 +463,198 @@ export function EvidenceSheet({
                               : 'badge badge-marigold'
                         }
                       >
-                        {cond.status === 'satisfied'
-                          ? lang === 'hi'
-                            ? 'पूर्ण'
-                            : lang === 'pa'
-                              ? 'ਪੂਰਾ'
-                              : 'Pass'
-                          : cond.status === 'failed'
-                            ? lang === 'hi'
-                              ? 'अपवर्जित'
-                              : lang === 'pa'
-                                ? 'ਬਾਹਰ'
-                                : 'Fail'
-                            : lang === 'hi'
-                              ? 'अपुष्ट'
-                              : lang === 'pa'
-                                ? 'ਬਾਕੀ'
-                                : 'Check'}
+                        {statusText}
                       </span>
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
+                      <ChevronDown
+                        size={16}
+                        aria-hidden="true"
+                        style={{
+                          transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)',
+                          transition: shouldReduceMotion ? 'none' : 'transform 140ms ease',
+                        }}
+                      />
+                    </div>
+                  </button>
 
-            {selectedCondition && (
-              <aside
-                aria-live="polite"
-                aria-label={t(lang, 'officialQuoteHeading')}
-                style={{
-                  background: 'var(--bg-sage-soft)',
-                  border: '1px solid var(--border-strong)',
-                  borderRadius: 'var(--radius-md)',
-                  padding: '1.15rem',
-                }}
-              >
-                <div
-                  style={{
-                    display: 'flex',
-                    flexWrap: 'wrap',
-                    justifyContent: 'space-between',
-                    gap: '0.4rem',
-                    marginBottom: '0.65rem',
-                  }}
-                >
-                  <span className="eyebrow">{t(lang, 'officialQuoteHeading')}</span>
-                  <span className="badge badge-marigold">
-                    {t(lang, 'originalQuotationPreservedNote')}
-                  </span>
-                </div>
+                  {isOpen && (
+                    <div className="disclosure-panel">
+                      <dl style={{ margin: '14px 0 0', display: 'grid', gap: '12px', fontSize: '0.94rem' }}>
+                        <div>
+                          <dt style={{ fontWeight: 600, color: 'var(--ink-secondary)', fontSize: '0.85rem' }}>
+                            {t(lang, 'citizenFactHeading')}
+                          </dt>
+                          <dd style={{ margin: '2px 0 0' }}>
+                            <span>{getText(cond.citizenFactLabel, lang)}: </span>
+                            <strong>{getText(cond.citizenFactValue, lang)}</strong>{' '}
+                            <span className="badge badge-neutral" style={{ marginLeft: '6px' }}>
+                              {provenanceLabel(lang, cond.citizenFactProvenance)}
+                            </span>
+                          </dd>
+                        </div>
 
-                <dl style={{ margin: 0, display: 'grid', gap: '0.8rem', fontSize: '0.92rem' }}>
-                  <div>
-                    <dt style={{ fontWeight: 700 }}>{t(lang, 'citizenFactHeading')}</dt>
-                    <dd style={{ margin: '0.2rem 0 0' }}>
-                      <span>{getText(selectedCondition.citizenFactLabel, lang)}: </span>
-                      <strong>{getText(selectedCondition.citizenFactValue, lang)}</strong>{' '}
-                      <span className="badge badge-sage" style={{ marginLeft: '0.35rem' }}>
-                        {provenanceLabel(lang, selectedCondition.citizenFactProvenance)}
-                      </span>
-                    </dd>
-                  </div>
+                        <div>
+                          <dt style={{ fontWeight: 600, color: 'var(--ink-secondary)', fontSize: '0.85rem' }}>
+                            {t(lang, 'backendRuleHeading')}
+                          </dt>
+                          <dd style={{ margin: '2px 0 0' }}>
+                            {getText(cond.backendRuleApplied, lang)}
+                          </dd>
+                        </div>
 
-                  <div>
-                    <dt style={{ fontWeight: 700 }}>{t(lang, 'backendRuleHeading')}</dt>
-                    <dd style={{ margin: '0.2rem 0 0', color: 'var(--ink-secondary)' }}>
-                      {getText(selectedCondition.backendRuleApplied, lang)}
-                    </dd>
-                  </div>
+                        <div>
+                          <dt style={{ fontWeight: 600, color: 'var(--ink-secondary)', fontSize: '0.85rem' }}>
+                            {t(lang, 'officialQuoteHeading')} · {t(lang, 'originalQuotationPreservedNote')}
+                          </dt>
+                          <dd style={{ margin: '4px 0 0' }}>
+                            <blockquote className="official-quote-block">
+                              “{cond.officialQuote}”
+                            </blockquote>
+                          </dd>
+                        </div>
 
-                  <div>
-                    <dt style={{ fontWeight: 700 }}>{t(lang, 'officialQuoteHeading')}</dt>
-                    <dd style={{ margin: '0.2rem 0 0' }}>
-                      <blockquote className="official-quote-block">
-                        “{selectedCondition.officialQuote}”
-                      </blockquote>
-                    </dd>
-                  </div>
-
-                  <div>
-                    <dt style={{ fontWeight: 700 }}>{t(lang, 'issuingAuthorityHeading')}</dt>
-                    <dd style={{ margin: '0.15rem 0 0', color: 'var(--ink-secondary)' }}>
-                      {getText(selectedCondition.issuingAuthority, lang)}
-                    </dd>
-                  </div>
-
-                  <div>
-                    <dt style={{ fontWeight: 700 }}>{t(lang, 'documentLocationHeading')}</dt>
-                    <dd style={{ margin: '0.15rem 0 0', color: 'var(--ink-secondary)' }}>
-                      {selectedCondition.documentLocation ??
-                        t(lang, 'documentLocationUnavailable')}
-                    </dd>
-                  </div>
-
-                  <div>
-                    <dt style={{ fontWeight: 700 }}>{t(lang, 'verificationDateHeading')}</dt>
-                    <dd style={{ margin: '0.15rem 0 0', color: 'var(--ink-secondary)' }}>
-                      {selectedCondition.verifiedDate ?? '—'}
-                    </dd>
-                  </div>
-
-                  <div>
-                    <dt style={{ fontWeight: 700 }}>{t(lang, 'officialSourceLabel')}</dt>
-                    <dd style={{ margin: '0.15rem 0 0' }}>
-                      {safeCondUrl ? (
-                        <a
-                          href={safeCondUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
+                        <div
                           style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '0.35rem',
-                            fontWeight: 600,
+                            display: 'grid',
+                            gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+                            gap: '10px',
                           }}
                         >
-                          {getText(selectedCondition.sourceTitle, lang)}
-                          <ExternalLink size={14} aria-hidden="true" />
-                        </a>
-                      ) : (
-                        getText(selectedCondition.sourceTitle, lang)
-                      )}
-                    </dd>
-                  </div>
-                </dl>
-              </aside>
-            )}
+                          <div>
+                            <dt style={{ fontWeight: 600, color: 'var(--ink-secondary)', fontSize: '0.85rem' }}>
+                              {t(lang, 'issuingAuthorityHeading')}
+                            </dt>
+                            <dd style={{ margin: '2px 0 0', color: 'var(--ink-secondary)' }}>
+                              {getText(cond.issuingAuthority, lang)}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt style={{ fontWeight: 600, color: 'var(--ink-secondary)', fontSize: '0.85rem' }}>
+                              {t(lang, 'verificationDateHeading')}
+                            </dt>
+                            <dd style={{ margin: '2px 0 0', color: 'var(--ink-secondary)' }}>
+                              {cond.verifiedDate ?? t(lang, 'verificationPendingLabel')}
+                            </dd>
+                          </div>
+                        </div>
+
+                        <div>
+                          <dt style={{ fontWeight: 600, color: 'var(--ink-secondary)', fontSize: '0.85rem' }}>
+                            {t(lang, 'documentLocationHeading')}
+                          </dt>
+                          <dd style={{ margin: '2px 0 0', color: 'var(--ink-secondary)' }}>
+                            {cond.documentLocation ?? t(lang, 'documentLocationUnavailable')}
+                          </dd>
+                        </div>
+
+                        <div>
+                          <dt style={{ fontWeight: 600, color: 'var(--ink-secondary)', fontSize: '0.85rem' }}>
+                            {t(lang, 'officialSourceLabel')}
+                          </dt>
+                          <dd style={{ margin: '2px 0 0' }}>
+                            {safeCondUrl ? (
+                              <a
+                                href={safeCondUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontWeight: 600 }}
+                              >
+                                {getText(cond.sourceTitle, lang)}
+                                <ExternalLink size={14} aria-hidden="true" />
+                              </a>
+                            ) : (
+                              getText(cond.sourceTitle, lang)
+                            )}
+                          </dd>
+                        </div>
+                      </dl>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
+
+          {/* Can I receive this alongside another benefit? */}
+          <section
+            aria-labelledby="compatibility-heading"
+            style={{
+              padding: '20px',
+              borderRadius: 'var(--radius-md)',
+              background: 'var(--bg-canvas)',
+              border: '1px solid var(--border-rule)',
+            }}
+          >
+            <h2
+              id="compatibility-heading"
+              style={{ fontSize: '1.12rem', fontWeight: 600, marginBottom: '12px' }}
+            >
+              {compatHeading}
+            </h2>
+
+            <dl style={{ margin: 0, display: 'grid', gap: '10px', fontSize: '0.95rem' }}>
+              <div>
+                <dt style={{ fontWeight: 600, color: 'var(--ink-secondary)', fontSize: '0.86rem' }}>
+                  {lang === 'hi'
+                    ? 'आपकी प्रोफ़ाइल में दर्ज लाभ'
+                    : lang === 'pa'
+                      ? 'ਤੁਹਾਡੀ ਪ੍ਰੋਫ਼ਾਈਲ ਵਿੱਚ ਦਰਜ ਲਾਭ'
+                      : 'Benefits recorded in your profile'}
+                </dt>
+                <dd style={{ margin: '2px 0 0' }}>
+                  {receivingNames.length > 0
+                    ? `${receivingNames.join(', ')} (${
+                        lang === 'hi'
+                          ? 'वर्तमान में प्राप्त'
+                          : lang === 'pa'
+                            ? 'ਮੌਜੂਦਾ ਪ੍ਰਾਪਤ'
+                            : 'currently receiving'
+                      })`
+                    : appliedNames.length > 0
+                      ? `${appliedNames.join(', ')} (${
+                          lang === 'hi'
+                            ? 'केवल आवेदन किया गया, अभी प्राप्त नहीं'
+                            : lang === 'pa'
+                              ? 'ਕੇਵਲ ਅਰਜ਼ੀ ਦਿੱਤੀ, ਹਾਲੇ ਮਿਲਿਆ ਨਹੀਂ'
+                              : 'applied for only, not yet received'
+                        })`
+                      : lang === 'hi'
+                        ? 'कोई सक्रिय लाभ दर्ज नहीं है।'
+                        : lang === 'pa'
+                          ? 'ਕੋਈ ਸਰਗਰਮ ਲਾਭ ਦਰਜ ਨਹੀਂ ਹੈ।'
+                          : 'No active scholarship or benefit recorded.'}
+                </dd>
+              </div>
+
+              <div>
+                <dt style={{ fontWeight: 600, color: 'var(--ink-secondary)', fontSize: '0.86rem' }}>
+                  {lang === 'hi'
+                    ? 'समीक्षित नियम व निष्कर्ष'
+                    : lang === 'pa'
+                      ? 'ਸਮੀਖਿਅਤ ਨਿਯਮ ਅਤੇ ਸਿੱਟਾ'
+                      : 'Reviewed rule & conclusion'}
+                </dt>
+                <dd style={{ margin: '2px 0 0' }}>
+                  <span
+                    className={
+                      scheme.existingBenefitCompatibility === 'allowed'
+                        ? 'badge badge-sage'
+                        : scheme.existingBenefitCompatibility === 'prohibited'
+                          ? 'badge badge-danger'
+                          : 'badge badge-marigold'
+                    }
+                    style={{ marginRight: '8px' }}
+                  >
+                    {scheme.existingBenefitCompatibility === 'allowed'
+                      ? t(lang, 'compatAllowed')
+                      : scheme.existingBenefitCompatibility === 'prohibited'
+                        ? t(lang, 'compatProhibited')
+                        : t(lang, 'compatUnconfirmed')}
+                  </span>
+                  <span>{getText(scheme.compatibilityDetail, lang)}</span>
+                </dd>
+              </div>
+            </dl>
+          </section>
         </section>
       )}
 

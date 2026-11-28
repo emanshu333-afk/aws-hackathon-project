@@ -79,14 +79,14 @@ export function RuleReviewView({ lang, initialQueue }: RuleReviewViewProps) {
       {selected && (
         <div className="evidence-layout">
           {/* Left: Official source text with highlighted clause */}
-          <section className="folded-sheet" style={{ padding: '1.2rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.65rem', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <section className="surface-panel" style={{ padding: '20px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', gap: '8px', flexWrap: 'wrap' }}>
               <span className="eyebrow">Official portal source excerpt</span>
               <span className="badge badge-sage">
-                Confidence: {selected.confidencePercent}%
+                Confidence: <span className="mono">{selected.confidencePercent}%</span>
               </span>
             </div>
-            <h2 style={{ fontSize: '1.08rem', marginBottom: '0.55rem' }}>
+            <h2 style={{ fontSize: '1.08rem', fontWeight: 600, marginBottom: '8px' }}>
               {getText(selected.schemeName, lang)}
             </h2>
             <p style={{ fontSize: '0.94rem', color: 'var(--ink-secondary)' }}>
@@ -100,7 +100,8 @@ export function RuleReviewView({ lang, initialQueue }: RuleReviewViewProps) {
                 href={safeUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontWeight: 600, fontSize: '0.88rem' }}
+                className="mono"
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: 500, fontSize: '0.84rem' }}
               >
                 {selected.sourceUrl}
                 <ExternalLink size={14} aria-hidden="true" />
@@ -109,8 +110,8 @@ export function RuleReviewView({ lang, initialQueue }: RuleReviewViewProps) {
           </section>
 
           {/* Right: Editable rule fields + Approve/Reject */}
-          <section className="folded-sheet folded-sheet--accent" style={{ padding: '1.2rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
+          <section className="surface-panel" style={{ padding: '20px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
               <span className="eyebrow">Extracted rule parameters</span>
               <span
                 className={
@@ -132,7 +133,7 @@ export function RuleReviewView({ lang, initialQueue }: RuleReviewViewProps) {
               <input
                 id="review-threshold"
                 type="text"
-                className="field-input"
+                className="field-input mono"
                 value={thresholdDraft}
                 onChange={(e) => setThresholdDraft(e.target.value)}
               />

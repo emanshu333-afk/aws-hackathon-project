@@ -1,22 +1,28 @@
 import { useRef, useState } from 'react';
-import { HelpCircle, Users } from 'lucide-react';
+import { Cake, HelpCircle, Users } from 'lucide-react';
 import { BENEFIT_OPTIONS, DEMO_PROFILES, WHY_WE_ASK } from '../data/fixtures';
-import type { CitizenProfile, Language } from '../types/yojana';
+import type { CitizenProfile, DataMode, Language } from '../types/yojana';
 import { getText } from '../types/yojana';
 import { t } from '../i18n/translations';
 
 interface ProfileDrawerProps {
   lang: Language;
+  mode?: DataMode;
   profile: CitizenProfile;
   isTemporaryProfile: boolean;
+  birthdaySimulationActive?: boolean;
+  onToggleBirthdaySimulation?: () => void;
   onSaveProfile: (updated: CitizenProfile) => void;
   onLoadScenario: (scenarioKey: string) => void;
 }
 
 export function ProfileDrawer({
   lang,
+  mode = 'demo',
   profile,
   isTemporaryProfile,
+  birthdaySimulationActive = false,
+  onToggleBirthdaySimulation,
   onSaveProfile,
   onLoadScenario,
 }: ProfileDrawerProps) {
@@ -98,8 +104,8 @@ export function ProfileDrawer({
       {isTemporaryProfile && (
         <section
           aria-labelledby="scenario-presets-heading"
-          className="folded-sheet"
-          style={{ padding: '1rem 1.15rem', marginBottom: '1.4rem', background: 'var(--bg-sage)' }}
+          className="surface-panel"
+          style={{ padding: '16px 20px', marginBottom: '20px', background: 'var(--bg-surface-subtle)' }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', marginBottom: '0.5rem' }}>
             <Users size={17} aria-hidden="true" />
@@ -130,8 +136,8 @@ export function ProfileDrawer({
       <form
         onSubmit={handleSubmit}
         noValidate
-        className="folded-sheet"
-        style={{ padding: 'clamp(1.1rem, 3vw, 1.8rem)' }}
+        className="surface-panel"
+        style={{ padding: 'clamp(18px, 3vw, 28px)' }}
       >
         <div className="field-group">
           <label htmlFor="profile-fullname" className="field-label">
@@ -518,6 +524,46 @@ export function ProfileDrawer({
           {t(lang, 'saveProfileBtn')}
         </button>
       </form>
+
+      {/* Demo Workspace: Birthday Age-Transition Simulator (only for synthetic demo profile) */}
+      {mode === 'demo' && onToggleBirthdaySimulation && (
+        <section
+          aria-labelledby="demo-birthday-heading"
+          className="surface-panel"
+          style={{ padding: '20px', marginTop: '24px' }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
+            <Cake size={17} aria-hidden="true" color="var(--needs-info)" />
+            <h2 id="demo-birthday-heading" style={{ fontSize: '1rem', fontWeight: 600, marginBottom: 0 }}>
+              {lang === 'hi'
+                ? 'डेमो कार्यक्षेत्र: आयु-सीमा पात्रता सिमुलेशन'
+                : lang === 'pa'
+                  ? 'ਡੈਮੋ ਵਰਕਸਪੇਸ: ਉਮਰ-ਸੀਮਾ ਯੋਗਤਾ ਸਿਮੂਲੇਸ਼ਨ'
+                  : 'Demo Workspace: Age-Reference Transition Simulator'}
+            </h2>
+          </div>
+          <p className="readable-copy" style={{ fontSize: '0.92rem', color: 'var(--ink-secondary)', marginBottom: '14px' }}>
+            {lang === 'hi'
+              ? 'यह सिमुलेशन केवल कृत्रिम डेमो प्रोफ़ाइल पर यह दिखाता है कि संदर्भ तिथि पर 18 वर्ष पूर्ण होने और अन्य सभी शर्तें पूरी होने पर नई योजना की सूचना कैसे दिखती है।'
+              : lang === 'pa'
+                ? 'ਇਹ ਸਿਮੂਲੇਸ਼ਨ ਕੇਵਲ ਨਮੂਨਾ ਪ੍ਰੋਫ਼ਾਈਲ ਤੇ ਦਿਖਾਉਂਦਾ ਹੈ ਕਿ 18 ਸਾਲ ਦੀ ਉਮਰ ਅਤੇ ਹੋਰ ਸਾਰੀਆਂ ਸ਼ਰਤਾਂ ਪੂਰੀਆਂ ਹੋਣ ਤੇ ਨਵੀਂ ਯੋਜਨਾ ਦੀ ਸੂਚਨਾ ਕਿਵੇਂ ਦਿਸਦੀ ਹੈ।'
+                : 'Synthetic demo control: simulates the backend confirming age 18+ on the reference date alongside all other material conditions for NAPS-2.'}
+          </p>
+          <button
+            type="button"
+            className={birthdaySimulationActive ? 'btn btn-primary' : 'btn btn-secondary'}
+            aria-pressed={birthdaySimulationActive}
+            onClick={onToggleBirthdaySimulation}
+          >
+            <Cake size={15} aria-hidden="true" />
+            <span>
+              {birthdaySimulationActive
+                ? t(lang, 'birthdaySimActiveLabel')
+                : t(lang, 'simulateBirthdayBtn')}
+            </span>
+          </button>
+        </section>
+      )}
     </div>
   );
 }

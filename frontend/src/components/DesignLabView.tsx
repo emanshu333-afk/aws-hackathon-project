@@ -60,14 +60,14 @@ const SAMPLE_CONDITIONS: EligibilityCondition[] = [
 ];
 
 const SWATCHES = [
-  { name: 'Paper (--paper)', hex: '#F7F5EE', ink: '#173C32', ratio: '11.8:1 with Ink' },
-  { name: 'Sage (--paper-2)', hex: '#E4ECE4', ink: '#173C32', ratio: '9.9:1 with Ink' },
-  { name: 'Ink (--ink)', hex: '#173C32', ink: '#F7F5EE', ratio: '11.8:1 with Paper' },
-  { name: 'Gold Accent (--accent)', hex: '#C98923', ink: '#173C32', ratio: '4.4:1 Ink on Gold (ornament/fill only)' },
-  { name: 'Eligible (--eligible)', hex: '#23684A', ink: '#F7F5EE', ratio: '6.1:1 with Paper' },
-  { name: 'Needs Info (--needs-info)', hex: '#B7791F', ink: '#173C32', ratio: 'Use #7A4E08 text (6.6:1)' },
-  { name: 'Not Eligible (--not-eligible)', hex: '#51605D', ink: '#F7F5EE', ratio: '6.0:1 Neutral slate' },
-  { name: 'Error (--error)', hex: '#B3402F', ink: '#F7F5EE', ratio: '5.3:1 with Paper' },
+  { name: 'Warm Ivory Canvas (--bg-canvas)', hex: '#FBF8F2', ink: '#1A1715', ratio: '16.8:1 with Charcoal Ink' },
+  { name: 'Header Bone (--bg-header)', hex: '#FAF7F1', ink: '#1A1715', ratio: '16.5:1 with Charcoal Ink' },
+  { name: 'Press Sheet (--bg-surface)', hex: '#FFFFFF', ink: '#1A1715', ratio: '17.8:1 with Charcoal Ink' },
+  { name: 'Travertine Card (--bg-surface-subtle)', hex: '#EFE7D8', ink: '#1A1715', ratio: '14.5:1 with Charcoal Ink' },
+  { name: 'Burnt Terracotta (--accent-primary)', hex: '#B8431B', ink: '#FFFFFF', ratio: '5.4:1 White on Terracotta' },
+  { name: 'Positive Outcome (--eligible)', hex: '#1A6343', ink: '#FFFFFF', ratio: '7.1:1 with White' },
+  { name: 'Attention (--needs-info)', hex: '#855208', ink: '#FFFFFF', ratio: '5.8:1 on Canvas' },
+  { name: 'Blocking Error (--error)', hex: '#982D26', ink: '#FFFFFF', ratio: '6.9:1 on Canvas' },
 ];
 
 export function DesignLabView({
@@ -92,7 +92,7 @@ export function DesignLabView({
       </header>
 
       {/* Brand Mark + Language/Text Scale controls */}
-      <section className="folded-sheet" style={{ padding: '1.25rem', display: 'flex', flexWrap: 'wrap', gap: '1rem', justifyContent: 'space-between', alignItems: 'center' }}>
+      <section className="surface-panel" style={{ padding: '1.25rem', display: 'flex', flexWrap: 'wrap', gap: '1rem', justifyContent: 'space-between', alignItems: 'center' }}>
         <BrandMark lang={lang} animated />
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', alignItems: 'center' }}>
           <div className="lang-toggle" role="group" aria-label="Specimen language">
@@ -116,13 +116,13 @@ export function DesignLabView({
       </section>
 
       {/* Tri-Script Specimen: Latin + Devanagari + Gurmukhi */}
-      <section className="folded-sheet" style={{ padding: '1.25rem' }}>
+      <section className="surface-panel" style={{ padding: '1.25rem' }}>
         <h2 style={{ fontSize: '1.15rem', marginBottom: '0.85rem' }}>
-          1. Multi-Script Typography Specimen (16px Base, Line-Height 1.55 / 1.72)
+          1. Multi-Script Typography Specimen (Source Serif 4, Plus Jakarta Sans, Instrument Serif, Noto Indic)
         </h2>
         <div style={{ display: 'grid', gap: '1rem' }}>
-          <div lang="en" style={{ padding: '0.85rem', background: 'var(--bg-sage-soft)', borderRadius: 'var(--radius-sm)' }}>
-            <div className="eyebrow">English · Newsreader + Noto Sans</div>
+          <div lang="en" style={{ padding: '0.85rem', background: 'var(--bg-surface-subtle)', borderRadius: 'var(--radius-sm)' }}>
+            <div className="eyebrow">English · Source Serif 4 &amp; Plus Jakarta Sans</div>
             <div className="editorial-heading" style={{ fontSize: '1.35rem', margin: '0.2rem 0' }}>
               Public schemes, explained with official proof.
             </div>
@@ -154,7 +154,7 @@ export function DesignLabView({
       </section>
 
       {/* Colour Swatches */}
-      <section className="folded-sheet" style={{ padding: '1.25rem' }}>
+      <section className="surface-panel" style={{ padding: '1.25rem' }}>
         <h2 style={{ fontSize: '1.15rem', marginBottom: '0.85rem' }}>
           2. Colour Tokens & Contrast Guardrails
         </h2>
@@ -188,11 +188,11 @@ export function DesignLabView({
         </div>
       </section>
 
-      {/* Interactive States, Folded Sheet, Path Strip, & Stamp */}
-      <section className="folded-sheet folded-sheet--accent" style={{ padding: '1.25rem' }}>
+      {/* Interactive States, Path Strip, & Verdict Stamp */}
+      <section className="surface-panel" style={{ padding: '1.25rem' }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', marginBottom: '0.85rem' }}>
           <h2 style={{ fontSize: '1.15rem', marginBottom: 0 }}>
-            3. Signature Motifs: Folded Page, Path Strip, & Stamp
+            3. Signature Motifs: Paired-Leaf Mark, Path Strip, &amp; Stamp
           </h2>
           <button
             type="button"

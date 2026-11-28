@@ -1,49 +1,79 @@
 :root {
-  /* Core FairShare Paper-and-Ink Palette — quiet warm paper, dark ink, restrained gold */
-  --paper: #f7f5ee;
-  --paper-2: #efece3;
-  --ink: #173c32;
-  --ink-2: #35544b;
-  --accent: #c98923;
+  /* FairShare Monochrome Sunlit Lime-Plaster Palette (from user reference texture) */
+  --bg-header: #ebc897;
+  --bg-canvas: #ddb584;
+  --bg-surface: rgba(246, 215, 168, 0.88);
+  --bg-surface-subtle: rgba(216, 175, 123, 0.86);
+  --bg-pill: rgba(236, 198, 146, 0.88);
+  --bg-niche-frame: #c89d68;
+  --bg-niche-shadow: #a47b4d;
+  --bg-new-match: rgba(248, 218, 172, 0.90);
+  --bg-positive-tint: rgba(242, 209, 158, 0.90);
+  --bg-attention-tint: rgba(229, 189, 134, 0.92);
+  --bg-danger-tint: rgba(220, 178, 126, 0.92);
 
-  --bg-canvas: var(--paper);
-  --bg-surface: #fdfcf8;
-  --bg-sage: #edf2ed;
-  --bg-sage-soft: #f3f6f2;
-  --bg-marigold-tint: #fbf3e2;
-  --bg-danger-tint: #f9ecea;
+  /* Ink & Hierarchy — Crisp Walnut Espresso Text on Sunlit Plaster */
+  --ink-primary: #221409;
+  --ink-secondary: #472f1b;
+  --ink-muted: #634529;
+  --ink-on-primary: #fde6c4;
 
-  --ink-primary: var(--ink);
-  --ink-secondary: var(--ink-2);
-  --ink-muted: #526861;
-  --ink-on-primary: #f7f5ee;
-  --ink-marigold: #7a4e08;
-  --ink-danger: #7f2920;
+  /* Deep Terracotta Clay Accent */
+  --accent-primary: #8b3614;
+  --accent-primary-hover: #6c270c;
+  --accent-ink-btn: #2d1b0e;
+  --accent-ink-btn-hover: #442b19;
 
-  /* Semantic Status Colours (paired with icon & label, WCAG AA >= 4.5:1) */
-  --eligible: #23684a;
-  --needs-info: #8a570a;
-  --not-eligible: #51605d;
-  --error: #b3402f;
+  /* Plaster Dividers & Hairlines */
+  --border-card: rgba(116, 77, 37, 0.34);
+  --border-rule: rgba(116, 77, 37, 0.24);
+  --border-strong: rgba(116, 77, 37, 0.48);
+  --border-ink: #382111;
 
-  --accent-marigold: var(--accent);
-  --accent-green: var(--ink);
-  --border-rule: #dde2d9;
-  --border-strong: #b6c4b9;
+  /* Semantic Status Ink (kept clear for accessibility while surfaces remain plaster-toned) */
+  --eligible: #185738;
+  --needs-info: #6e4106;
+  --not-eligible: #472f1b;
+  --error: #87241d;
 
-  /* Typography */
-  --font-sans: 'Noto Sans', 'Noto Sans Devanagari', 'Noto Sans Gurmukhi', system-ui, -apple-system, sans-serif;
-  --font-hi: 'Noto Sans', 'Noto Sans Devanagari', system-ui, -apple-system, sans-serif;
-  --font-pa: 'Noto Sans', 'Noto Sans Gurmukhi', system-ui, -apple-system, sans-serif;
-  --font-serif: 'Newsreader', 'Noto Sans Devanagari', 'Noto Sans Gurmukhi', Georgia, serif;
-  --line-height-en: 1.5;
-  --line-height-indic: 1.68;
+  /* Legacy aliases for secondary views */
+  --paper: var(--bg-canvas);
+  --paper-2: var(--bg-surface-subtle);
+  --bg-surface-warm: var(--bg-surface-subtle);
+  --ink: var(--ink-primary);
+  --ink-2: var(--ink-secondary);
+  --accent: var(--accent-primary);
+  --bg-sage: var(--bg-positive-tint);
+  --bg-sage-soft: rgba(242, 211, 162, 0.88);
+  --bg-marigold-tint: var(--bg-attention-tint);
+  --ink-marigold: var(--needs-info);
+  --ink-danger: var(--error);
+  --accent-marigold: var(--needs-info);
 
-  /* Geometry & Elevation */
+  /* Editorial Multi-Script Typography */
+  --font-display: 'Source Serif 4', 'Noto Sans Devanagari', 'Noto Sans Gurmukhi', Georgia, serif;
+  --font-sans: 'Plus Jakarta Sans', 'Noto Sans Devanagari', 'Noto Sans Gurmukhi', system-ui, -apple-system, sans-serif;
+  --font-serif: 'Instrument Serif', 'Noto Sans Devanagari', 'Noto Sans Gurmukhi', Georgia, serif;
+  --font-hi: 'Noto Sans Devanagari', 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-pa: 'Noto Sans Gurmukhi', 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+  /* Spacing Scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* Architectural Geometry */
   --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
-  --fold-size: 20px;
-  --shadow-paper: 0 1px 2px rgba(23, 60, 50, 0.04), 0 6px 18px rgba(23, 60, 50, 0.04);
-  --focus-ring: 0 0 0 3px #f7f5ee, 0 0 0 5px #c98923;
+  --radius-btn: 999px;
+  --radius-md: 12px;
+  --radius-featured: 14px;
+  --shadow-elevated:
+    0 12px 28px -8px rgba(48, 29, 13, 0.22),
+    0 2px 6px rgba(48, 29, 13, 0.1);
 }

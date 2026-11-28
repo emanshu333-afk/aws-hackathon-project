@@ -1,15 +1,18 @@
-# FairShare Frontend Research Log
+# FairShare Frontend Research Log (§07)
 
-- **Time-box:** Completed within 20 minutes across initial scaffold and FairShare §0A upgrade.
-- **Note on `ui-ux-pro-max-cli` (§2.2):** Not globally pre-installed on this machine; per §2.2 ("Ask me to install anything on my machine; do not install global software yourself"), we did not install global packages and instead synthesized the `nextlevelbuilder/ui-ux-pro-max-skill` design-system principles retrieved earlier via web research alongside §0A + §3 specifications.
+- **UI/UX Pro Max CLI Check:** Checked `Get-Command uipro, ui-ux-pro-max`; CLI not installed locally. Design decisions were grounded directly in the §01–§08 FairShare specification and the applied references below.
 
-## Applied References
+## Applied Reference Decisions
 
-1. **UI/UX Pro Max Skill (`https://github.com/nextlevelbuilder/ui-ux-pro-max-skill`)**
-   - *Influence:* Enforced >= 4.5:1 text contrast (requiring `#7A4E08` dark-gold or `#173C32` deep-green text rather than `#C98923` gold text on `#F7F5EE`), semantic token structure, Lucide SVG iconography without decorative sparkles, `:focus-visible` outlines, and `prefers-reduced-motion` static fallbacks.
-2. **Motion Primitives (`https://motion-primitives.com/`) via `motion/react`**
-   - *Influence:* Restrained folded-page sheet enter motion (`duration: 0.14s`), SVG `pathLength` line drawing on the FairShare brand mark / rule progress strip, and SVG Eligibility Stamp landing (`180ms`, `1.5°` rotation) gated by `useReducedMotion()`.
-3. **Modern Web Guidance (`dialog`, `forms`, `accordion`, `motion`, `persistent-app-tours`)**
-   - *Influence:* Native `<dialog>` (`showModal()`) with `overscroll-behavior: contain` for the Newly Eligible dialog and `⌘K` Command Palette; blur/submit form validation; and non-modal anchored tour positioning keeping mobile targets above the tour card.
-4. **Google Fonts Indic Readability (`Noto Sans`, `Noto Sans Devanagari`, `Noto Sans Gurmukhi`, `Newsreader`)**
-   - *Influence:* Dedicated `lang`-scoped font stacks (`en`, `hi`, `pa`) with `line-height: 1.72` for Devanagari and Gurmukhi so upper/lower matras (`ि`, `ी`, `ੁ`, `ੂ`, `ਿ`, `ੀ`) never clip at 16px or 200% zoom, tested live in `/design-lab`.
+1. **Linear UI Redesign (`https://linear.app/now/how-we-redesigned-the-linear-ui`)**
+   - *Decision taken:* Removed the boxed navigation tray, noisy badges, and competing dashboard panels; switched to a quiet ~68px header with simple active underline indicators and crisp alignment so primary content reads first.
+2. **Nielsen Norman Group — Progressive Disclosure (`https://www.nngroup.com/articles/progressive-disclosure/`)**
+   - *Decision taken:* Replaced dense side-by-side rule dumps on the homepage with a single personal reason per scheme, moving full rule traces, verbatim official quotations, and compatibility clauses into expandable disclosure rows (`aria-expanded`) inside `EvidenceSheet`.
+3. **Adobe Spectrum — Status Light (`https://spectrum.adobe.com/page/status-light/`)**
+   - *Decision taken:* Assigned one consistent meaning per status color paired with explicit text (`#246044` for open/positive, `#805315` for unconfirmed dates or pending rule updates, neutral `#57515B` for closed windows, `#923D46` for blocking errors).
+4. **GOV.UK Design System — Complete Multiple Tasks & Summary Lists (`https://design-system.service.gov.uk/patterns/complete-multiple-tasks/`, `https://design-system.service.gov.uk/components/summary-list/`)**
+   - *Decision taken:* Organized `DocumentPathView` into task states (`Still needed`, `You have this`, `Accepted alternative`) with a concrete completion count naming missing proofs, and paired each recorded citizen fact with its provenance and source in `EvidenceSheet`.
+5. **W3C Design System Typography & Reflow (`https://design-system.w3.org/styles/typography.html`, `https://www.w3.org/WAI/WCAG22/Understanding/reflow.html`)**
+   - *Decision taken:* Implemented fluid `clamp()` headings (`42px` desktop / `30px` mobile `h1`), `64ch` readable line lengths, proportional numerals, and verified zero horizontal overflow across `1440px`, `1366px`, `390px`, and `320px`.
+6. **Radix Dialog & Motion `useReducedMotion` (`https://www.radix-ui.com/primitives/docs/components/dialog`, `https://motion.dev/docs/react-use-reduced-motion`)**
+   - *Decision taken:* Reused installed Radix Dropdown/Dialog primitives and `motion/react` `useReducedMotion()`, removing animated counters, sweeping progress fills, and entrance delays while keeping a crisp 140–200ms transition into scheme evidence.

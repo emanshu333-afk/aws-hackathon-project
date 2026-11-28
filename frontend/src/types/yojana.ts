@@ -35,6 +35,14 @@ export type ExistingBenefitCompatibility = 'allowed' | 'prohibited' | 'unconfirm
 
 export type ReviewStatus = 'verified' | 'review_pending' | 'suspended';
 
+export type SchemeDomainCategory =
+  | 'education'
+  | 'employment'
+  | 'farming'
+  | 'housing'
+  | 'healthcare'
+  | 'social_welfare';
+
 export interface FreshnessState {
   lastVerifiedByReviewer: string | null;
   lastChecked: string | null;
@@ -145,7 +153,13 @@ export interface MatchTransitionEvent {
 
 export interface SchemeRecommendation {
   schemeId: string;
+  category?: SchemeDomainCategory;
+  shortCode?: string;
   title: LocalizedText;
+  shortTitle?: LocalizedText;
+  subtitle?: LocalizedText;
+  homeReasonOneLine?: LocalizedText;
+  isSyntheticRecord?: boolean;
   ministryOrDepartment: LocalizedText;
   benefitSummary: LocalizedText;
   eligible: boolean;

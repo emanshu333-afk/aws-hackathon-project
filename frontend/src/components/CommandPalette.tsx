@@ -119,37 +119,39 @@ export function CommandPalette({
         />
       </div>
 
-      <div style={{ maxHeight: '320px', overflowY: 'auto', display: 'grid', gap: '0.35rem' }}>
-        {filteredRoutes.map((r) => (
-          <button
-            key={r.id}
-            type="button"
-            className="btn btn-ghost"
-            style={{ justifyContent: 'flex-start', width: '100%' }}
-            onClick={() => {
-              dialogRef.current?.close();
-              onSelectRoute(r.id);
-            }}
-          >
-            {r.label}
-          </button>
-        ))}
+      {open && (
+        <div style={{ maxHeight: '320px', overflowY: 'auto', display: 'grid', gap: '0.35rem' }}>
+          {filteredRoutes.map((r) => (
+            <button
+              key={r.id}
+              type="button"
+              className="btn btn-ghost"
+              style={{ justifyContent: 'flex-start', width: '100%' }}
+              onClick={() => {
+                dialogRef.current?.close();
+                onSelectRoute(r.id);
+              }}
+            >
+              {r.label}
+            </button>
+          ))}
 
-        {filteredSchemes.map((s) => (
-          <button
-            key={s.schemeId}
-            type="button"
-            className="btn btn-secondary"
-            style={{ justifyContent: 'flex-start', width: '100%', textAlign: 'left' }}
-            onClick={() => {
-              dialogRef.current?.close();
-              onSelectScheme(s.schemeId);
-            }}
-          >
-            {getText(s.title, lang)}
-          </button>
-        ))}
-      </div>
+          {filteredSchemes.map((s) => (
+            <button
+              key={s.schemeId}
+              type="button"
+              className="btn btn-secondary"
+              style={{ justifyContent: 'flex-start', width: '100%', textAlign: 'left' }}
+              onClick={() => {
+                dialogRef.current?.close();
+                onSelectScheme(s.schemeId);
+              }}
+            >
+              {getText(s.title, lang)}
+            </button>
+          ))}
+        </div>
+      )}
     </dialog>
   );
 }

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
-import { Download, HelpCircle, Shield, Trash2 } from 'lucide-react';
-import type { CitizenProfile, Language, TextScale } from '../types/yojana';
+import { Database, Download, HelpCircle, Shield, Trash2 } from 'lucide-react';
+import type { CitizenProfile, Language, SystemMeta, TextScale } from '../types/yojana';
 import { t } from '../i18n/translations';
 
 interface SettingsViewProps {
@@ -10,6 +10,7 @@ interface SettingsViewProps {
   onChangeTextScale: (scale: TextScale) => void;
   activeProfile: CitizenProfile;
   readyDocIds: Set<string>;
+  meta?: SystemMeta;
   onReplayTour: (triggerEl: HTMLElement | null) => void;
   onDeleteSessionData: () => void;
 }
@@ -21,6 +22,7 @@ export function SettingsView({
   onChangeTextScale,
   activeProfile,
   readyDocIds,
+  meta,
   onReplayTour,
   onDeleteSessionData,
 }: SettingsViewProps) {
@@ -74,17 +76,17 @@ export function SettingsView({
   };
 
   return (
-    <div style={{ maxWidth: '780px', display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+    <div style={{ maxWidth: '780px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
       <header>
-        <h1 className="editorial-heading" style={{ fontSize: '1.75rem', marginBottom: '0.3rem' }}>
+        <h1 className="page-heading" style={{ marginBottom: '4px' }}>
           {t(lang, 'settingsHeading')}
         </h1>
       </header>
 
       {/* Language & Text Size */}
-      <section className="folded-sheet" style={{ padding: '1.25rem', display: 'grid', gap: '1.1rem' }}>
+      <section className="surface-panel" style={{ padding: '20px', display: 'grid', gap: '18px' }}>
         <div>
-          <div className="field-label" style={{ marginBottom: '0.45rem' }}>
+          <div className="field-label" style={{ marginBottom: '8px' }}>
             {t(lang, 'chooseLanguageLabel')}
           </div>
           <div className="lang-toggle" role="group" aria-label={t(lang, 'chooseLanguageLabel')}>
@@ -101,7 +103,7 @@ export function SettingsView({
         </div>
 
         <div>
-          <div className="field-label" style={{ marginBottom: '0.45rem' }}>
+          <div className="field-label" style={{ marginBottom: '8px' }}>
             {t(lang, 'settingsTextSizeLabel')}
           </div>
           <div className="lang-toggle" role="group" aria-label={t(lang, 'settingsTextSizeLabel')}>
@@ -125,36 +127,35 @@ export function SettingsView({
             onClick={(e) => onReplayTour(e.currentTarget)}
           >
             <HelpCircle size={17} aria-hidden="true" />
-            {t(lang, 'replayTour')}
+            <span>{t(lang, 'replayTour')}</span>
           </button>
         </div>
       </section>
 
       {/* What we store + Export + Hold/Keyboard Delete */}
-      <section className="folded-sheet" style={{ padding: '1.25rem', display: 'grid', gap: '1rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+      <section className="surface-panel" style={{ padding: '20px', display: 'grid', gap: '16px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <Shield size={18} aria-hidden="true" />
-          <h2 style={{ fontSize: '1.08rem', marginBottom: 0 }}>
+          <h2 style={{ fontSize: '1.1rem', fontWeight: 600, marginBottom: 0 }}>
             {t(lang, 'settingsWhatWeStoreTitle')}
           </h2>
         </div>
-        <p style={{ fontSize: '0.94rem', color: 'var(--ink-secondary)', marginBottom: 0 }}>
+        <p className="readable-copy" style={{ fontSize: '0.94rem', color: 'var(--ink-secondary)', marginBottom: 0 }}>
           {t(lang, 'settingsWhatWeStoreBody')}
         </p>
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', alignItems: 'center' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', alignItems: 'center' }}>
           <button type="button" className="btn btn-secondary" onClick={handleExport}>
             <Download size={16} aria-hidden="true" />
-            {t(lang, 'settingsExportBtn')}
+            <span>{t(lang, 'settingsExportBtn')}</span>
           </button>
 
-          {/* Hold-to-confirm button + accessible keyboard alternative */}
           <button
             type="button"
-            className="btn btn-ghost"
+            className="btn btn-secondary"
             style={{
               borderColor: 'var(--error)',
-              color: 'var(--ink-danger)',
+              color: 'var(--error)',
               background: `linear-gradient(90deg, var(--bg-danger-tint) ${holdProgress}%, transparent ${holdProgress}%)`,
             }}
             onPointerDown={startHold}
@@ -163,13 +164,13 @@ export function SettingsView({
             onPointerCancel={stopHold}
           >
             <Trash2 size={16} aria-hidden="true" />
-            {t(lang, 'settingsDeleteBtn')}
+            <span>{t(lang, 'settingsDeleteBtn')}</span>
           </button>
 
           <button
             type="button"
             className="btn btn-ghost"
-            style={{ borderColor: 'var(--error)', color: 'var(--ink-danger)' }}
+            style={{ color: 'var(--error)' }}
             onClick={() => {
               onDeleteSessionData();
               setDeletedBanner(true);
@@ -180,10 +181,42 @@ export function SettingsView({
         </div>
 
         {deletedBanner && (
-          <div role="status" className="badge badge-sage" style={{ padding: '0.55rem 0.75rem' }}>
+          <div role="status" className="badge badge-sage" style={{ padding: '8px 12px' }}>
             {t(lang, 'settingsDeletedNotice')}
           </div>
         )}
+      </section>
+
+      {/* About Data & Source Diagnostics (Moved off citizen homepage footer) */}
+      <section className="surface-panel" style={{ padding: '20px', display: 'grid', gap: '12px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <Database size={18} aria-hidden="true" />
+          <h2 style={{ fontSize: '1.1rem', fontWeight: 600, marginBottom: 0 }}>
+            {lang === 'hi'
+              ? 'डेटा स्रोत एवं प्रणाली विवरण'
+              : lang === 'pa'
+                ? 'ਡਾਟਾ ਸਰੋਤ ਅਤੇ ਸਿਸਟਮ ਵੇਰਵਾ'
+                : 'About data & source policy'}
+          </h2>
+        </div>
+        <dl style={{ margin: 0, display: 'grid', gap: '10px', fontSize: '0.92rem' }}>
+          <div>
+            <dt style={{ fontWeight: 600, color: 'var(--ink-secondary)' }}>Official domain allowlist</dt>
+            <dd style={{ margin: '2px 0 0' }}>HTTPS `.gov.in` and `.nic.in` portals only</dd>
+          </div>
+          {meta && (
+            <>
+              <div>
+                <dt style={{ fontWeight: 600, color: 'var(--ink-secondary)' }}>Verified schemes in catalogue</dt>
+                <dd style={{ margin: '2px 0 0' }}>{meta.totalVerifiedSchemes} schemes</dd>
+              </div>
+              <div>
+                <dt style={{ fontWeight: 600, color: 'var(--ink-secondary)' }}>Last catalogue sync</dt>
+                <dd style={{ margin: '2px 0 0' }}>{meta.lastSyncIso.slice(0, 10)}</dd>
+              </div>
+            </>
+          )}
+        </dl>
       </section>
     </div>
   );

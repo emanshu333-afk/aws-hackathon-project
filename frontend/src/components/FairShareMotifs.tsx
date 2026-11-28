@@ -1,4 +1,3 @@
-import { motion, useReducedMotion } from 'motion/react';
 import { Check, HelpCircle, X } from 'lucide-react';
 import type { EligibilityCondition, Language } from '../types/yojana';
 import { getText } from '../types/yojana';
@@ -10,17 +9,10 @@ interface EligibilityStampProps {
   animateKey?: string;
 }
 
-/**
- * FairShare SVG rubber-stamp motif: lands with a 180ms thud and 1.5 deg tilt
- * when a verdict is revealed; renders statically under prefers-reduced-motion.
- */
 export function EligibilityStamp({
   lang,
   verdict,
-  animateKey,
 }: EligibilityStampProps) {
-  const shouldReduceMotion = useReducedMotion();
-
   const label =
     verdict === 'eligible'
       ? t(lang, 'stampEligible')
@@ -36,25 +28,16 @@ export function EligibilityStamp({
         : 'eligibility-stamp eligibility-stamp--not';
 
   return (
-    <motion.div
-      key={animateKey ?? verdict}
-      className={cls}
-      initial={
-        shouldReduceMotion ? false : { scale: 1.18, rotate: -4 }
-      }
-      animate={{ scale: 1, rotate: -1.5 }}
-      transition={{ duration: shouldReduceMotion ? 0 : 0.18, ease: 'easeOut' }}
-      aria-label={label}
-    >
+    <div className={cls} aria-label={label}>
       {verdict === 'eligible' ? (
-        <Check size={14} strokeWidth={2.5} aria-hidden="true" />
+        <Check size={14} strokeWidth={2.2} aria-hidden="true" />
       ) : verdict === 'needs_info' ? (
-        <HelpCircle size={14} strokeWidth={2.5} aria-hidden="true" />
+        <HelpCircle size={14} strokeWidth={2.2} aria-hidden="true" />
       ) : (
-        <X size={14} strokeWidth={2.5} aria-hidden="true" />
+        <X size={14} strokeWidth={2.2} aria-hidden="true" />
       )}
       <span>{label}</span>
-    </motion.div>
+    </div>
   );
 }
 
@@ -65,10 +48,6 @@ interface PathProgressStripProps {
   onSelect: (id: string) => void;
 }
 
-/**
- * FairShare "The Path" rule strip: solid connectors for satisfied rules,
- * dotted gold connectors for unconfirmed rules, muted dashed for failed rules.
- */
 export function PathProgressStrip({
   lang,
   conditions,

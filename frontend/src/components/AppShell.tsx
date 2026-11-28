@@ -1,21 +1,21 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
+import { motion, useReducedMotion } from 'motion/react';
 import {
   ChevronDown,
-  ClipboardCheck,
   FileCheck2,
   Globe,
   HelpCircle,
   LayoutList,
   LogOut,
-  Palette,
   RotateCcw,
   SearchCheck,
   Settings,
   UserCog,
   UserPlus,
+  Users,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
-import type { CitizenProfile, DataMode, Language, SystemMeta } from '../types/yojana';
+import type { CitizenProfile, DataMode, Language } from '../types/yojana';
 import { t } from '../i18n/translations';
 import { BrandMark } from './BrandMark';
 
@@ -23,6 +23,7 @@ export type ActiveRoute =
   | 'matches'
   | 'documents'
   | 'lookup'
+  | 'scam-detector'
   | 'profile'
   | 'settings'
   | 'design-lab'
@@ -34,13 +35,16 @@ interface AppShellProps {
   mode: DataMode;
   onChangeMode: (mode: DataMode) => void;
   activeRoute: ActiveRoute;
+  fullBleedStage?: boolean;
   onNavigate: (route: ActiveRoute) => void;
   activeProfile: CitizenProfile;
   isTemporaryProfile: boolean;
-  meta: SystemMeta;
   onStartSomeoneElse: () => void;
   onReturnToMyself: () => void;
+  onSwitchDemoCitizen?: (scenarioKey: 'meera_household' | 'aarav_myself') => void;
   onReplayTour: (triggerEl: HTMLElement | null) => void;
+  onOpenCommandPalette: () => void;
+  onOpenSaathi: () => void;
   onSignOut: () => void;
   children: ReactNode;
 }
@@ -57,42 +61,54 @@ export function AppShell({
   mode,
   onChangeMode,
   activeRoute,
+  fullBleedStage = false,
   onNavigate,
   activeProfile,
   isTemporaryProfile,
-  meta,
   onStartSomeoneElse,
   onReturnToMyself,
+  onSwitchDemoCitizen,
   onReplayTour,
+  onOpenCommandPalette,
+  onOpenSaathi,
   onSignOut,
   children,
 }: AppShellProps) {
+  const shouldReduceMotion = useReducedMotion();
+  void onChangeMode;
+  void onOpenCommandPalette;
+  void onOpenSaathi;
+
   const primaryNav: Array<{
     id: ActiveRoute;
     label: string;
+    mobileLabel: string;
     icon: ReactNode;
     tourAnchor?: string;
   }> = [
     {
       id: 'matches',
       label: t(lang, 'navMatches'),
+      mobileLabel: t(lang, 'navMatchesMobile'),
       icon: <LayoutList size={18} aria-hidden="true" />,
       tourAnchor: 'matches',
     },
     {
       id: 'documents',
       label: t(lang, 'navDocuments'),
+      mobileLabel: t(lang, 'navDocumentsMobile'),
       icon: <FileCheck2 size={18} aria-hidden="true" />,
       tourAnchor: 'documents',
     },
     {
       id: 'lookup',
       label: t(lang, 'navLookup'),
+      mobileLabel: t(lang, 'navLookupMobile'),
       icon: <SearchCheck size={18} aria-hidden="true" />,
     },
   ];
 
-  const firstName = activeProfile.fullName.split(' ')[0] || activeProfile.fullName;
+  const firstName = activeProfile.fullName.split("'")[0]?.split(' ')[0] || activeProfile.fullName;
 
   return (
     <div className="app-shell">
@@ -100,60 +116,74 @@ export function AppShell({
         {t(lang, 'skipToContent')}
       </a>
 
-      {/* Single Horizontal Header */}
       <header className="top-nav-header">
         <div className="top-nav-inner">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem' }}>
-            <button
-              type="button"
-              onClick={() => onNavigate('matches')}
-              style={{
-                background: 'none',
-                border: 'none',
-                padding: 0,
-                textAlign: 'left',
-              }}
-              aria-label="FairShare"
-            >
-              <BrandMark lang={lang} compact />
-            </button>
+          <button
+            type="button"
+            onClick={() => onNavigate('matches')}
+            style={{
+              background: 'none',
+              border: 'none',
+              padding: '4px 0',
+              minHeight: '44px',
+              display: 'inline-flex',
+              alignItems: 'center',
+              textAlign: 'left',
+              flexShrink: 0,
+            }}
+            aria-label="FairShare"
+          >
+            <BrandMark lang={lang} compact />
+          </button>
 
-            <nav
-              className="top-nav-links"
-              aria-label={
-                lang === 'hi'
-                  ? 'मुख्य नेविगेशन'
-                  : lang === 'pa'
-                    ? 'ਮੁੱਖ ਨੇਵੀਗੇਸ਼ਨ'
-                    : 'Primary navigation'
-              }
-            >
-              {primaryNav.map((item) => (
+          <nav
+            className="top-nav-links"
+            aria-label={
+              lang === 'hi'
+                ? 'मुख्य नेविगेशन'
+                : lang === 'pa'
+                  ? 'ਮੁੱਖ ਨੇਵੀਗੇਸ਼ਨ'
+                  : 'Primary navigation'
+            }
+          >
+            {primaryNav.map((item) => {
+              const isActive = activeRoute === item.id;
+              return (
                 <button
                   key={item.id}
                   type="button"
                   className="top-nav-link"
                   data-tour-anchor={item.tourAnchor}
-                  aria-current={activeRoute === item.id ? 'page' : undefined}
+                  aria-current={isActive ? 'page' : undefined}
                   onClick={() => onNavigate(item.id)}
                 >
-                  {item.label}
+                  <span>{item.label}</span>
+                  {isActive && (
+                    <motion.span
+                      layoutId="nav-active-underline"
+                      className="top-nav-underline"
+                      transition={
+                        shouldReduceMotion
+                          ? { duration: 0 }
+                          : { duration: 0.16, ease: 'easeOut' }
+                      }
+                    />
+                  )}
                 </button>
-              ))}
-            </nav>
-          </div>
+              );
+            })}
+          </nav>
 
           <div className="top-nav-utilities">
-            {/* Language Switcher showing current language in its own script */}
+            {/* Language Pill Switcher */}
             <DropdownMenu.Root>
               <DropdownMenu.Trigger asChild>
                 <button
                   type="button"
-                  className="btn btn-ghost"
-                  style={{ minHeight: '40px', padding: '0.35rem 0.7rem', fontSize: '0.9rem' }}
+                  className="nav-pill-btn"
                   title={t(lang, 'chooseLanguageLabel')}
                 >
-                  <Globe size={15} aria-hidden="true" />
+                  <Globe size={14} className="mobile-hide-icon" aria-hidden="true" />
                   <span>{LANG_NATIVE_LABELS[lang]}</span>
                   <ChevronDown size={14} aria-hidden="true" />
                 </button>
@@ -174,23 +204,12 @@ export function AppShell({
               </DropdownMenu.Portal>
             </DropdownMenu.Root>
 
-            {/* Help / Replay Tour */}
-            <button
-              type="button"
-              className="btn btn-ghost desktop-only"
-              style={{ minHeight: '40px', padding: '0.35rem 0.7rem', fontSize: '0.9rem' }}
-              onClick={(e) => onReplayTour(e.currentTarget)}
-            >
-              <HelpCircle size={15} aria-hidden="true" />
-              <span>{t(lang, 'navHelp')}</span>
-            </button>
-
-            {/* Persistent Return-to-me control ONLY when a temporary profile is active */}
+            {/* Persistent Return-to-me ONLY when temporary profile is active */}
             {isTemporaryProfile && (
               <button
                 type="button"
                 className="btn btn-primary"
-                style={{ minHeight: '40px', padding: '0.35rem 0.8rem', fontSize: '0.88rem' }}
+                style={{ padding: '0.4rem 0.9rem', fontSize: '0.88rem' }}
                 onClick={onReturnToMyself}
               >
                 <RotateCcw size={14} aria-hidden="true" />
@@ -198,15 +217,13 @@ export function AppShell({
               </button>
             )}
 
-            {/* Profile Switcher Dropdown (Aarav ▾) */}
+            {/* Profile & Workspace Pill Dropdown */}
             <DropdownMenu.Root>
               <DropdownMenu.Trigger asChild>
                 <button
                   type="button"
-                  className={
-                    isTemporaryProfile ? 'btn btn-marigold' : 'btn btn-secondary'
-                  }
-                  style={{ minHeight: '40px', padding: '0.35rem 0.75rem', fontSize: '0.9rem' }}
+                  className="nav-pill-btn"
+                  style={{ whiteSpace: 'nowrap' }}
                 >
                   <span>
                     {isTemporaryProfile
@@ -214,8 +231,15 @@ export function AppShell({
                       : firstName}
                   </span>
                   {mode === 'demo' && !isTemporaryProfile && (
-                    <span className="desktop-only badge badge-marigold" style={{ fontSize: '0.72rem', padding: '0.1rem 0.4rem' }}>
-                      {t(lang, 'demoProfileTag')}
+                    <span
+                      className="desktop-only"
+                      style={{
+                        fontSize: '0.84rem',
+                        color: 'var(--ink-secondary)',
+                        fontWeight: 500,
+                      }}
+                    >
+                      · {t(lang, 'demoProfileTag')}
                     </span>
                   )}
                   <ChevronDown size={14} aria-hidden="true" />
@@ -224,7 +248,13 @@ export function AppShell({
 
               <DropdownMenu.Portal>
                 <DropdownMenu.Content className="dropdown-content" align="end" sideOffset={6}>
-                  <div style={{ padding: '0.4rem 0.75rem', fontSize: '0.8rem', color: 'var(--ink-muted)' }}>
+                  <div
+                    style={{
+                      padding: '0.4rem 0.75rem',
+                      fontSize: '0.82rem',
+                      color: 'var(--ink-muted)',
+                    }}
+                  >
                     {activeProfile.fullName} ·{' '}
                     {mode === 'demo' ? t(lang, 'demoProfileTag') : t(lang, 'modeApi')}
                   </div>
@@ -234,9 +264,35 @@ export function AppShell({
                       className="dropdown-item"
                       onSelect={onReturnToMyself}
                     >
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', fontWeight: 700 }}>
+                      <span
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '0.45rem',
+                          fontWeight: 600,
+                        }}
+                      >
                         <RotateCcw size={15} aria-hidden="true" />
                         {t(lang, 'returnToMyProfile')}
+                      </span>
+                    </DropdownMenu.Item>
+                  )}
+                  {onSwitchDemoCitizen && !isTemporaryProfile && (
+                    <DropdownMenu.Item
+                      className="dropdown-item"
+                      onSelect={() =>
+                        onSwitchDemoCitizen(
+                          activeProfile.scenarioId === 'meera_household'
+                            ? 'aarav_myself'
+                            : 'meera_household'
+                        )
+                      }
+                    >
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
+                        <Users size={15} aria-hidden="true" />
+                        {activeProfile.scenarioId === 'meera_household'
+                          ? t(lang, 'switchDemoStudent')
+                          : t(lang, 'switchDemoHousehold')}
                       </span>
                     </DropdownMenu.Item>
                   )}
@@ -260,15 +316,6 @@ export function AppShell({
                   </DropdownMenu.Item>
                   <DropdownMenu.Item
                     className="dropdown-item"
-                    onSelect={() => onNavigate('settings')}
-                  >
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
-                      <Settings size={15} aria-hidden="true" />
-                      {t(lang, 'navSettings')}
-                    </span>
-                  </DropdownMenu.Item>
-                  <DropdownMenu.Item
-                    className="dropdown-item"
                     onSelect={(e) => onReplayTour(e.target as HTMLElement)}
                   >
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
@@ -276,38 +323,17 @@ export function AppShell({
                       {t(lang, 'replayTour')}
                     </span>
                   </DropdownMenu.Item>
-                  <DropdownMenu.Separator className="dropdown-separator" />
                   <DropdownMenu.Item
                     className="dropdown-item"
-                    onSelect={() => onNavigate('design-lab')}
+                    onSelect={() => onNavigate('settings')}
                   >
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
-                      <Palette size={15} aria-hidden="true" />
-                      {t(lang, 'navDesignLab')}
-                    </span>
-                  </DropdownMenu.Item>
-                  <DropdownMenu.Item
-                    className="dropdown-item"
-                    onSelect={() => onNavigate('review')}
-                  >
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
-                      <ClipboardCheck size={15} aria-hidden="true" />
-                      {t(lang, 'navReview')}
-                    </span>
-                  </DropdownMenu.Item>
-                  <DropdownMenu.Item
-                    className="dropdown-item"
-                    onSelect={() => onChangeMode(mode === 'demo' ? 'api' : 'demo')}
-                  >
-                    <span>
-                      {mode === 'demo' ? t(lang, 'switchToApi') : t(lang, 'switchToDemo')}
+                      <Settings size={15} aria-hidden="true" />
+                      {t(lang, 'navSettings')}
                     </span>
                   </DropdownMenu.Item>
                   <DropdownMenu.Separator className="dropdown-separator" />
-                  <DropdownMenu.Item
-                    className="dropdown-item"
-                    onSelect={onSignOut}
-                  >
+                  <DropdownMenu.Item className="dropdown-item" onSelect={onSignOut}>
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
                       <LogOut size={15} aria-hidden="true" />
                       {t(lang, 'signOut')}
@@ -320,21 +346,37 @@ export function AppShell({
         </div>
       </header>
 
-      <main id="main-content" className="content-stage" tabIndex={-1}>
+      <main
+        id="main-content"
+        className={fullBleedStage ? 'content-stage content-stage--fullbleed' : 'content-stage'}
+        tabIndex={-1}
+      >
         {children}
       </main>
 
-      <footer className="app-footer">
-        <span>
-          FairShare · {meta.totalVerifiedSchemes} schemes verified · sync{' '}
-          {meta.lastSyncIso.slice(0, 10)}
-        </span>
-        <span>
-          {mode === 'demo' ? t(lang, 'modeDemo') : t(lang, 'modeApi')}
-        </span>
-      </footer>
+      {!fullBleedStage && (
+        <footer className="app-footer">
+          <span>
+            {mode === 'demo'
+              ? `${t(lang, 'demoProfileTag')} · ${t(lang, 'modeDemo')}`
+              : t(lang, 'modeApi')}
+          </span>
+          <button
+            type="button"
+            className="btn-quiet-link"
+            style={{ minHeight: '44px', fontSize: '0.875rem', color: 'var(--ink-secondary)' }}
+            onClick={() => onNavigate('settings')}
+          >
+            {lang === 'hi'
+              ? 'डेटा व स्रोत विवरण'
+              : lang === 'pa'
+                ? 'ਡਾਟਾ ਅਤੇ ਸਰੋਤ ਵੇਰਵਾ'
+                : 'About data & sources'}
+          </button>
+        </footer>
+      )}
 
-      {/* Mobile 3-Tab Bottom Navigation */}
+      {/* Mobile 3-Destination Bottom Navigation */}
       <nav
         className="mobile-bottom-nav"
         aria-label={
@@ -353,7 +395,7 @@ export function AppShell({
             onClick={() => onNavigate(item.id)}
           >
             {item.icon}
-            <span>{item.label}</span>
+            <span>{item.mobileLabel}</span>
           </button>
         ))}
       </nav>

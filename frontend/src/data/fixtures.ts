@@ -11,7 +11,7 @@ import type {
 } from '../types/yojana';
 
 export const SYSTEM_META_FIXTURE: SystemMeta = {
-  totalVerifiedSchemes: 3,
+  totalVerifiedSchemes: 6,
   lastSyncIso: '2026-11-28T17:55+05:30',
 };
 
@@ -104,6 +104,36 @@ export const WHY_WE_ASK: Record<string, LocalizedText> = {
 };
 
 export const DEMO_PROFILES: Record<string, CitizenProfile> = {
+  meera_household: {
+    id: 'citizen-meera-01',
+    label: {
+      en: "Meera's household (Demo profile)",
+      hi: 'मीरा का परिवार (डेमो प्रोफ़ाइल)',
+      pa: 'ਮੀਰਾ ਦਾ ਪਰਿਵਾਰ (ਡੈਮੋ ਪ੍ਰੋਫ਼ਾਈਲ)',
+    },
+    isTemporary: false,
+    scenarioId: 'meera_household',
+    fullName: "Meera's household",
+    ageYears: 38,
+    dateOfBirth: '1988-05-12',
+    stateCode: 'UP',
+    annualFamilyIncomeInr: 140000,
+    educationStage: 'none',
+    courseMode: 'not_enrolled',
+    class12Percentile: null,
+    category: 'obc',
+    occupationOrStatus: 'farmer',
+    currentBenefitsReceived: [],
+    benefitsAppliedFor: [],
+    hasGapYearAfter12: null,
+    isHosteller: false,
+    factProvenance: {
+      ageYears: 'officially_verified',
+      annualFamilyIncomeInr: 'self_reported',
+      occupationOrStatus: 'extracted_confirmed',
+      currentBenefitsReceived: 'self_reported',
+    },
+  },
   aarav_myself: {
     id: 'citizen-aarav-01',
     label: {
@@ -200,8 +230,11 @@ export const DEMO_PROFILES: Record<string, CitizenProfile> = {
 };
 
 export const CATALOGUE_COVERAGE: CatalogueCoverageInfo = {
-  totalReviewedSchemes: 5,
+  totalReviewedSchemes: 6,
   coveredCategories: [
+    { en: 'Rural Housing & Basic Shelter (PMAY-G)', hi: 'ग्रामीण आवास सहायता (PMAY-G)' },
+    { en: 'Farmer Income Support (PM-KISAN)', hi: 'किसान आय सहायता (PM-KISAN)' },
+    { en: 'Hospitalisation Coverage (Ayushman Bharat PM-JAY)', hi: 'स्वास्थ्य बीमा कवरेज (PM-JAY)' },
     { en: 'Central Sector Higher Education Scholarships', hi: 'केंद्रीय उच्च शिक्षा छात्रवृत्तियाँ' },
     { en: 'Post-Matric & Merit-cum-Means Student Support', hi: 'पोस्ट-मैट्रिक एवं मेरिट-कम-मीन्स सहायता' },
     { en: 'Youth Apprenticeship & Vocational Stipends', hi: 'युवा प्रशिक्षुता एवं कौशल वजीफा' },
@@ -214,6 +247,9 @@ const EDUCATION_GOV_URL = 'https://www.education.gov.in/scholarships-education-l
 const SERVICES_INDIA_URL = 'https://services.india.gov.in/';
 const NAPS_URL = 'https://www.apprenticeshipindia.gov.in/';
 const MYSCHEME_URL = 'https://www.myscheme.gov.in/';
+const PMAYG_URL = 'https://pmayg.nic.in/';
+const PMKISAN_URL = 'https://pmkisan.gov.in/';
+const PMJAY_URL = 'https://pmjay.gov.in/';
 
 function formatInr(amount: number | null): LocalizedText {
   if (amount === null) {
@@ -591,10 +627,27 @@ function buildPmUspScheme(
 
   return {
     schemeId: 'pm-usp-csss',
+    category: 'education',
+    shortCode: 'PM-USP CSSS',
     title: {
       en: 'PM-USP Central Sector Scheme of Scholarship (CSSS)',
       hi: 'पीएम-उच्चतर शिक्षा प्रोत्साहन (PM-USP) केंद्रीय छात्रवृत्ति योजना',
       pa: 'PM-USP ਕੇਂਦਰੀ ਖੇਤਰ ਵਜ਼ੀਫ਼ਾ ਯੋਜਨਾ (CSSS)',
+    },
+    shortTitle: {
+      en: 'College and university scholarship',
+      hi: 'कॉलेज एवं विश्वविद्यालय छात्रवृत्ति',
+      pa: 'ਕਾਲਜ ਅਤੇ ਯੂਨੀਵਰਸਿਟੀ ਵਜ਼ੀਫ਼ਾ',
+    },
+    subtitle: {
+      en: 'PM-USP CSSS · Ministry of Education',
+      hi: 'PM-USP CSSS · शिक्षा मंत्रालय',
+      pa: 'PM-USP CSSS · ਸਿੱਖਿਆ ਮੰਤਰਾਲਾ',
+    },
+    homeReasonOneLine: {
+      en: 'Your Class XII result is above the scholarship’s percentile cutoff.',
+      hi: 'आपका कक्षा 12 परिणाम इस छात्रवृत्ति की पर्सेंटाइल सीमा से ऊपर है।',
+      pa: 'ਤੁਹਾਡਾ ਜਮਾਤ 12 ਦਾ ਨਤੀਜਾ ਇਸ ਵਜ਼ੀਫ਼ੇ ਦੀ ਪਰਸੈਂਟਾਈਲ ਸੀਮਾ ਤੋਂ ਉੱਪਰ ਹੈ।',
     },
     ministryOrDepartment: {
       en: 'Ministry of Education, Government of India',
@@ -798,10 +851,29 @@ function buildCompatibilityUnconfirmedScheme(
 
   return {
     schemeId: 'institutional-book-grant',
+    category: 'education',
+    shortCode: 'State Book Grant',
     title: {
-      en: 'State Technical Book & Equipment Assistance (Reviewed Sample)',
-      hi: 'राज्य तकनीकी पुस्तक एवं उपकरण सहायता योजना (समीक्षित नमूना)',
+      en: 'State Technical Book & Equipment Assistance (Sample Record)',
+      hi: 'राज्य तकनीकी पुस्तक एवं उपकरण सहायता योजना (नमूना रिकॉर्ड)',
+      pa: 'ਰਾਜ ਤਕਨੀਕੀ ਪੁਸਤਕ ਅਤੇ ਉਪਕਰਣ ਸਹਾਇਤਾ (ਨਮੂਨਾ ਰਿਕਾਰਡ)',
     },
+    shortTitle: {
+      en: 'Technical book and equipment grant',
+      hi: 'तकनीकी पुस्तक एवं उपकरण सहायता',
+      pa: 'ਤਕਨੀਕੀ ਪੁਸਤਕ ਅਤੇ ਉਪਕਰਣ ਸਹਾਇਤਾ',
+    },
+    subtitle: {
+      en: 'Department of Technical Education · Sample record',
+      hi: 'प्राविधिक शिक्षा विभाग · नमूना रिकॉर्ड',
+      pa: 'ਤਕਨੀਕੀ ਸਿੱਖਿਆ ਵਿਭਾਗ · ਨਮੂਨਾ ਰਿਕਾਰਡ',
+    },
+    homeReasonOneLine: {
+      en: 'Matches your regular undergraduate technical enrollment and family income.',
+      hi: 'आपके नियमित स्नातक तकनीकी नामांकन और पारिवारिक आय से मेल खाता है।',
+      pa: 'ਤੁਹਾਡੇ ਨਿਯਮਤ ਅੰਡਰਗ੍ਰੈਜੂਏਟ ਤਕਨੀਕੀ ਦਾਖ਼ਲੇ ਅਤੇ ਪਰਿਵਾਰਕ ਆਮਦਨ ਨਾਲ ਮੇਲ ਖਾਂਦਾ ਹੈ।',
+    },
+    isSyntheticRecord: true,
     ministryOrDepartment: {
       en: 'Department of Technical Education (State Portal)',
       hi: 'प्राविधिक शिक्षा विभाग (राज्य पोर्टल)',
@@ -953,9 +1025,27 @@ function buildBirthdayYouthScheme(
 
   return {
     schemeId: 'naps-youth-apprenticeship',
+    category: 'employment',
+    shortCode: 'NAPS-2',
     title: {
       en: 'National Apprenticeship Promotion Scheme (NAPS-2)',
       hi: 'राष्ट्रीय शिक्षुता प्रोत्साहन योजना (NAPS-2)',
+      pa: 'ਰਾਸ਼ਟਰੀ ਅਪ੍ਰੈਂਟਿਸਸ਼ਿਪ ਪ੍ਰੋਤਸਾਹਨ ਯੋਜਨਾ (NAPS-2)',
+    },
+    shortTitle: {
+      en: 'Apprenticeship stipend support',
+      hi: 'प्रशिक्षुता वजीफा सहायता',
+      pa: 'ਅਪ੍ਰੈਂਟਿਸਸ਼ਿਪ ਵਜ਼ੀਫ਼ਾ ਸਹਾਇਤਾ',
+    },
+    subtitle: {
+      en: 'NAPS-2 · Ministry of Skill Development',
+      hi: 'NAPS-2 · कौशल विकास मंत्रालय',
+      pa: 'NAPS-2 · ਹੁਨਰ ਵਿਕਾਸ ਮੰਤਰਾਲਾ',
+    },
+    homeReasonOneLine: {
+      en: 'Your age on the reference date and enrolled technical study meet the eligibility rules.',
+      hi: 'संदर्भ तिथि पर आपकी आयु और तकनीकी अध्ययन प्रशिक्षुता की शर्तों से मेल खाते हैं।',
+      pa: 'ਤੁਹਾਡੀ ਉਮਰ ਅਤੇ ਤਕਨੀਕੀ ਪੜ੍ਹਾਈ ਅਪ੍ਰੈਂਟਿਸਸ਼ਿਪ ਦੀਆਂ ਸ਼ਰਤਾਂ ਪੂਰੀਆਂ ਕਰਦੇ ਹਨ।',
     },
     ministryOrDepartment: {
       en: 'Ministry of Skill Development and Entrepreneurship',
@@ -1079,6 +1169,571 @@ function buildBirthdayYouthScheme(
   };
 }
 
+function buildPmaygScheme(
+  profile: CitizenProfile,
+  readyDocIds: Set<string>
+): SchemeRecommendation {
+  const isHouseholdEligible =
+    profile.occupationOrStatus === 'farmer' &&
+    profile.annualFamilyIncomeInr !== null &&
+    profile.annualFamilyIncomeInr <= 300000;
+
+  const docs: DocumentRequirement[] = [
+    {
+      id: 'doc-pmayg-secc',
+      name: {
+        en: 'SECC-2011 / Awaas+ Household Registration ID or Job Card',
+        hi: 'SECC-2011 / आवास+ परिवार पंजीकरण आईडी या जॉब कार्ड',
+        pa: 'SECC-2011 / ਆਵਾਸ+ ਪਰਿਵਾਰ ਰਜਿਸਟ੍ਰੇਸ਼ਨ ID ਜਾਂ ਜੌਬ ਕਾਰਡ',
+      },
+      purpose: {
+        en: 'Confirms Gram Sabha verified permanent waitlist eligibility.',
+        hi: 'ग्राम सभा द्वारा सत्यापित स्थायी प्रतीक्षा सूची पात्रता की पुष्टि करता है।',
+        pa: 'ਗ੍ਰਾਮ ਸਭਾ ਵੱਲੋਂ ਪੁਸ਼ਟ ਸਥਾਈ ਉਡੀਕ ਸੂਚੀ ਯੋਗਤਾ ਦੀ ਪੁਸ਼ਟੀ ਕਰਦਾ ਹੈ।',
+      },
+      status: readyDocIds.has('doc-pmayg-secc') ? 'have' : 'needed',
+      provenance: 'officially_verified',
+      issuingAuthority: {
+        en: 'Gram Panchayat / Block Development Office (Rural Development)',
+        hi: 'ग्राम पंचायत / विकास खंड कार्यालय',
+        pa: 'ਗ੍ਰਾਮ ਪੰਚਾਇਤ / ਬਲਾਕ ਵਿਕਾਸ ਦਫ਼ਤਰ',
+      },
+      prerequisites: [
+        {
+          en: 'Family listed in Gram Sabha priority list with no existing pucca dwelling',
+          hi: 'परिवार ग्राम सभा प्राथमिकता सूची में हो और पहले से पक्का मकान न हो',
+        },
+      ],
+      officialSteps: [
+        {
+          en: 'Verify household name in the Gram Panchayat Permanent Wait List (PWL) on pmayg.nic.in.',
+          hi: 'pmayg.nic.in पर ग्राम पंचायत की स्थायी प्रतीक्षा सूची (PWL) में नाम सत्यापित करें।',
+        },
+      ],
+      destinationName: {
+        en: 'Gram Panchayat Secretary & PMAY-G AwaasSoft',
+        hi: 'ग्राम पंचायत सचिव एवं PMAY-G पोर्टल',
+      },
+      destinationUrl: PMAYG_URL,
+      sourceTitle: {
+        en: 'PMAY-G Framework for Implementation',
+        hi: 'PMAY-G कार्यान्वयन रूपरेखा',
+      },
+      sourceUrl: PMAYG_URL,
+    },
+    {
+      id: 'doc-pmayg-bank',
+      name: {
+        en: 'DBT-Enabled Household Bank Passbook',
+        hi: 'DBT सक्रिय बैंक पासबुक',
+        pa: 'DBT ਚਾਲੂ ਬੈਂਕ ਪਾਸਬੁੱਕ',
+      },
+      purpose: {
+        en: 'Used by state Rural Development authorities to release construction installments.',
+        hi: 'आवास निर्माण किस्तों के प्रत्यक्ष बैंक अंतरण (DBT) हेतु आवश्यक।',
+      },
+      status: readyDocIds.has('doc-pmayg-bank') ? 'have' : 'needed',
+      provenance: 'self_reported',
+      issuingAuthority: {
+        en: 'Public / Regional Rural Bank Branch',
+        hi: 'सार्वजनिक / क्षेत्रीय ग्रामीण बैंक शाखा',
+      },
+      prerequisites: [
+        { en: 'Active savings account in beneficiary household name', hi: 'लाभार्थी परिवार के नाम सक्रिय बचत खाता' },
+      ],
+      officialSteps: [
+        {
+          en: 'Provide bank passbook copy and signed beneficiary consent at the Gram Panchayat Awaas+ counter.',
+          hi: 'ग्राम पंचायत आवास+ काउंटर पर पासबुक प्रति और सहमति पत्र जमा करें।',
+        },
+      ],
+      destinationName: {
+        en: 'Block PMAY-G Facilitation Desk',
+        hi: 'विकास खंड PMAY-G सहायता केंद्र',
+      },
+      destinationUrl: PMAYG_URL,
+      sourceTitle: {
+        en: 'PMAY-G Beneficiary Verification Rules',
+        hi: 'PMAY-G लाभार्थी सत्यापन नियम',
+      },
+      sourceUrl: PMAYG_URL,
+    },
+  ];
+
+  const missing = docs.filter((d) => d.status === 'needed').length;
+
+  return {
+    schemeId: 'pmayg-rural-housing',
+    category: 'housing',
+    shortCode: 'PMAY-G',
+    title: {
+      en: 'Pradhan Mantri Awaas Yojana – Gramin (PMAY-G)',
+      hi: 'प्रधानमंत्री आवास योजना – ग्रामीण (PMAY-G)',
+      pa: 'ਪ੍ਰਧਾਨ ਮੰਤਰੀ ਆਵਾਸ ਯੋਜਨਾ – ਗ੍ਰਾਮੀਣ (PMAY-G)',
+    },
+    shortTitle: {
+      en: 'Rural housing assistance',
+      hi: 'ग्रामीण आवास सहायता',
+      pa: 'ਗ੍ਰਾਮੀਣ ਰਿਹਾਇਸ਼ ਸਹਾਇਤਾ',
+    },
+    subtitle: {
+      en: 'PMAY-G · Ministry of Rural Development',
+      hi: 'PMAY-G · ग्रामीण विकास मंत्रालय',
+      pa: 'PMAY-G · ਪੇਂਡੂ ਵਿਕਾਸ ਮੰਤਰਾਲਾ',
+    },
+    homeReasonOneLine: {
+      en: 'Review the household criteria and official process.',
+      hi: 'परिवार की पात्रता शर्तें और आधिकारिक आवेदन प्रक्रिया देखें।',
+      pa: 'ਪਰਿਵਾਰ ਦੀਆਂ ਸ਼ਰਤਾਂ ਅਤੇ ਅਧਿਕਾਰਤ ਪ੍ਰਕਿਰਿਆ ਦੇਖੋ।',
+    },
+    ministryOrDepartment: {
+      en: 'Ministry of Rural Development, Government of India',
+      hi: 'ग्रामीण विकास मंत्रालय, भारत सरकार',
+      pa: 'ਪੇਂਡੂ ਵਿਕਾਸ ਮੰਤਰਾਲਾ, ਭਾਰਤ ਸਰਕਾਰ',
+    },
+    benefitSummary: {
+      en: 'Financial assistance of ₹1,20,000 in plain areas (₹1,30,000 in hilly/difficult areas) for building a pucca house',
+      hi: 'मैदानी क्षेत्रों में ₹1,20,000 (पहाड़ी/कठिन क्षेत्रों में ₹1,30,000) की पक्का आवास सहायता',
+    },
+    eligible: isHouseholdEligible,
+    recommendable: isHouseholdEligible,
+    whyMatchedOneLine: {
+      en: 'Rural household income and non-student livelihood track satisfy primary housing priority screening.',
+      hi: 'ग्रामीण परिवार आय एवं आजीविका विवरण आवास प्राथमिकता मानदंडों से मेल खाते हैं।',
+      pa: 'ਪੇਂਡੂ ਪਰਿਵਾਰਕ ਆਮਦਨ ਅਤੇ ਰੁਜ਼ਗਾਰ ਵੇਰਵੇ ਰਿਹਾਇਸ਼ ਤਰਜੀਹ ਸ਼ਰਤਾਂ ਪੂਰੀਆਂ ਕਰਦੇ ਹਨ।',
+    },
+    exclusionSummary: !isHouseholdEligible
+      ? {
+          en: 'Applies to rural households identified for kutcha-to-pucca housing support.',
+          hi: 'केवल पात्र ग्रामीण आवासहीन / कच्चा आवास परिवारों के लिए लागू।',
+        }
+      : undefined,
+    windowStatus: 'open',
+    windowDetail: {
+      en: 'Beneficiary lists and Gram Sabha priority updates remain managed through pmayg.nic.in.',
+      hi: 'पात्र सूची एवं ग्राम सभा अद्यतन pmayg.nic.in के माध्यम से संचालित होते हैं।',
+    },
+    documentReadiness: missing === 0 ? 'all_ready' : 'missing_some',
+    existingBenefitCompatibility: 'allowed',
+    compatibilityDetail: {
+      en: 'Compatible with PM-KISAN income support and Ayushman Bharat PM-JAY health coverage.',
+      hi: 'PM-KISAN किसान सहायता और आयुष्मान भारत PM-JAY स्वास्थ्य कवर के साथ संगत।',
+    },
+    officialSourceTitle: {
+      en: 'Ministry of Rural Development — PMAY-G Official Portal',
+      hi: 'ग्रामीण विकास मंत्रालय — PMAY-G पोर्टल',
+    },
+    officialSourceUrl: PMAYG_URL,
+    applyDestinationName: {
+      en: 'pmayg.nic.in / Gram Panchayat Awaas+',
+      hi: 'pmayg.nic.in / ग्राम पंचायत आवास+',
+    },
+    applyDestinationUrl: PMAYG_URL,
+    freshness: {
+      lastVerifiedByReviewer: '2026-10-18',
+      lastChecked: '2026-11-28',
+      sourceChangeDetected: false,
+      latestCheckUnavailable: false,
+      reviewStatus: 'verified',
+    },
+    conditions: [
+      {
+        id: 'pmayg-shelter',
+        label: {
+          en: 'Rural houseless or kutcha-dwelling deprivation category',
+          hi: 'ग्रामीण आवासहीन या कच्चे घर की श्रेणी में पात्रता',
+          pa: 'ਪੇਂਡੂ ਬੇਘਰੇ ਜਾਂ ਕੱਚੇ ਘਰ ਦੀ ਸ਼੍ਰੇਣੀ ਵਿੱਚ ਯੋਗਤਾ',
+        },
+        status: isHouseholdEligible ? 'satisfied' : 'failed',
+        citizenFactLabel: { en: 'Household Profile Status', hi: 'परिवार की स्थिति' },
+        citizenFactValue: {
+          en: `${profile.fullName} · ${formatInr(profile.annualFamilyIncomeInr).en}`,
+          hi: `${profile.fullName} · ${formatInr(profile.annualFamilyIncomeInr).hi}`,
+        },
+        citizenFactProvenance: 'self_reported',
+        backendRuleApplied: {
+          en: 'Verified household livelihood profile without existing pucca house.',
+          hi: 'पक्का मकान न होने वाले ग्रामीण परिवार प्रोफ़ाइल की पुष्टि।',
+        },
+        officialQuote:
+          'All houseless households and households living in zero, one or two room houses with kutcha wall and kutcha roof (as per SECC data) are eligible under PMAY-G.',
+        officialQuoteLanguage: 'en',
+        issuingAuthority: {
+          en: 'Ministry of Rural Development, Government of India',
+          hi: 'ग्रामीण विकास मंत्रालय, भारत सरकार',
+        },
+        sourceTitle: {
+          en: 'PMAY-G Framework for Implementation',
+          hi: 'PMAY-G कार्यान्वयन रूपरेखा',
+        },
+        sourceUrl: PMAYG_URL,
+        documentLocation: 'Chapter 3 · Identification & Prioritisation of Beneficiaries',
+        verifiedDate: '2026-10-18',
+      },
+    ],
+    documents: docs,
+    guideAnswers: [
+      {
+        questionId: 'where-apply',
+        question: { en: 'Where do I apply?', hi: 'मैं आवेदन कहाँ करूँ?' },
+        partialAnswer: false,
+        steps: [
+          {
+            text: {
+              en: 'Check your family registration in the Gram Panchayat Awaas+ / Permanent Wait List on pmayg.nic.in and submit consent documents through the Gram Rozgar Sahayak or Panchayat office.',
+              hi: 'pmayg.nic.in पर ग्राम पंचायत आवास+ प्रतीक्षा सूची में नाम जाँचें और पंचायत कार्यालय में दस्तावेज़ जमा करें।',
+            },
+            citation: {
+              label: { en: 'PMAY-G Official Portal', hi: 'PMAY-G आधिकारिक पोर्टल' },
+              url: PMAYG_URL,
+            },
+          },
+        ],
+      },
+      {
+        questionId: 'what-take',
+        question: { en: 'What should I take?', hi: 'मुझे कौन-से दस्तावेज़ साथ रखने चाहिए?' },
+        partialAnswer: false,
+        steps: [
+          {
+            text: {
+              en: 'Carry SECC/Awaas+ household ID or MGNREGA Job Card, beneficiary DBT bank passbook, and signed consent form.',
+              hi: 'SECC/आवास+ आईडी या जॉब कार्ड, बैंक पासबुक और हस्ताक्षरित सहमति पत्र साथ ले जाएँ।',
+            },
+            citation: {
+              label: { en: 'PMAY-G Document Verification Guide', hi: 'PMAY-G दस्तावेज़ मार्गदर्शिका' },
+              url: PMAYG_URL,
+            },
+          },
+        ],
+      },
+    ],
+  };
+}
+
+function buildPmKisanScheme(
+  profile: CitizenProfile,
+  readyDocIds: Set<string>
+): SchemeRecommendation {
+  const isFarmer =
+    profile.occupationOrStatus === 'farmer' &&
+    profile.annualFamilyIncomeInr !== null &&
+    profile.annualFamilyIncomeInr <= 300000;
+
+  return {
+    schemeId: 'pm-kisan-income-support',
+    category: 'farming',
+    shortCode: 'PM-KISAN',
+    title: {
+      en: 'Pradhan Mantri Kisan Samman Nidhi (PM-KISAN)',
+      hi: 'प्रधानमंत्री किसान सम्मान निधि (PM-KISAN)',
+      pa: 'ਪ੍ਰਧਾਨ ਮੰਤਰੀ ਕਿਸਾਨ ਸਨਮਾਨ ਨਿਧੀ (PM-KISAN)',
+    },
+    shortTitle: {
+      en: 'Farmer income support',
+      hi: 'किसान आय सहायता',
+      pa: 'ਕਿਸਾਨ ਆਮਦਨ ਸਹਾਇਤਾ',
+    },
+    subtitle: {
+      en: 'PM-KISAN · Ministry of Agriculture',
+      hi: 'PM-KISAN · कृषि एवं किसान कल्याण मंत्रालय',
+      pa: 'PM-KISAN · ਖੇਤੀਬਾੜੀ ਮੰਤਰਾਲਾ',
+    },
+    homeReasonOneLine: {
+      en: 'Annual income support of ₹6,000 paid in three equal installments for landholding farmer families.',
+      hi: 'भूमिधारक किसान परिवारों को तीन समान किस्तों में ₹6,000 प्रति वर्ष प्रत्यक्ष आय सहायता।',
+      pa: 'ਜ਼ਮੀਨ ਮਾਲਕ ਕਿਸਾਨ ਪਰਿਵਾਰਾਂ ਨੂੰ ਤਿੰਨ ਬਰਾਬਰ ਕਿਸ਼ਤਾਂ ਵਿੱਚ ₹6,000 ਸਾਲਾਨਾ ਸਹਾਇਤਾ।',
+    },
+    ministryOrDepartment: {
+      en: 'Ministry of Agriculture & Farmers Welfare, Government of India',
+      hi: 'कृषि एवं किसान कल्याण मंत्रालय, भारत सरकार',
+    },
+    benefitSummary: {
+      en: '₹6,000 per year transferred in three four-monthly installments of ₹2,000 via DBT',
+      hi: 'प्रति वर्ष ₹6,000 तीन चार-मासिक ₹2,000 किस्तों में सीधे बैंक खाते में',
+    },
+    eligible: isFarmer,
+    recommendable: isFarmer,
+    whyMatchedOneLine: {
+      en: 'Household cultivation/farmer status meets small landholding income-support guidelines without exclusion triggers.',
+      hi: 'परिवार की कृषि आजीविका बिना अपवर्जन श्रेणी के PM-KISAN शर्तों को पूरा करती है।',
+    },
+    windowStatus: 'open',
+    windowDetail: {
+      en: 'New farmer registration and mandatory eKYC remain open continuously on pmkisan.gov.in.',
+      hi: 'नया किसान पंजीकरण और eKYC pmkisan.gov.in पर निरंतर खुला है।',
+    },
+    documentReadiness: readyDocIds.has('doc-pmkisan-land') ? 'all_ready' : 'missing_some',
+    existingBenefitCompatibility: 'allowed',
+    compatibilityDetail: {
+      en: 'Can be received alongside PMAY-G housing assistance and PM-JAY health coverage.',
+      hi: 'PMAY-G और PM-JAY स्वास्थ्य कवर के साथ प्राप्त किया जा सकता है।',
+    },
+    officialSourceTitle: {
+      en: 'PM-KISAN Portal — Ministry of Agriculture',
+      hi: 'PM-KISAN पोर्टल — कृषि मंत्रालय',
+    },
+    officialSourceUrl: PMKISAN_URL,
+    applyDestinationName: {
+      en: 'pmkisan.gov.in (New Farmer Registration)',
+      hi: 'pmkisan.gov.in (नया किसान पंजीकरण)',
+    },
+    applyDestinationUrl: PMKISAN_URL,
+    freshness: {
+      lastVerifiedByReviewer: '2026-10-18',
+      lastChecked: '2026-11-28',
+      sourceChangeDetected: false,
+      latestCheckUnavailable: false,
+      reviewStatus: 'verified',
+    },
+    conditions: [
+      {
+        id: 'pmkisan-family',
+        label: {
+          en: 'Cultivable landholding farmer family without institutional/income-tax exclusion',
+          hi: 'आयकर या संवैधानिक अपवर्जन से मुक्त कृषक परिवार',
+        },
+        status: isFarmer ? 'satisfied' : 'failed',
+        citizenFactLabel: { en: 'Livelihood & Income', hi: 'आजीविका एवं आय' },
+        citizenFactValue: {
+          en: `${profile.occupationOrStatus} · ${formatInr(profile.annualFamilyIncomeInr).en}`,
+          hi: `${profile.occupationOrStatus} · ${formatInr(profile.annualFamilyIncomeInr).hi}`,
+        },
+        citizenFactProvenance: 'extracted_confirmed',
+        backendRuleApplied: {
+          en: 'Farmer family status verified with income under exclusion thresholds.',
+          hi: 'कृषक परिवार स्थिति एवं अपवर्जन सीमा की पुष्टि।',
+        },
+        officialQuote:
+          'Under the Scheme, an income support of Rs. 6,000/- per year in three equal installments will be provided to all land holding farmer families.',
+        officialQuoteLanguage: 'en',
+        issuingAuthority: {
+          en: 'Ministry of Agriculture & Farmers Welfare, Government of India',
+          hi: 'कृषि एवं किसान कल्याण मंत्रालय, भारत सरकार',
+        },
+        sourceTitle: {
+          en: 'PM-KISAN Operational Guidelines',
+          hi: 'PM-KISAN परिचालन दिशानिर्देश',
+        },
+        sourceUrl: PMKISAN_URL,
+        verifiedDate: '2026-10-18',
+      },
+    ],
+    documents: [
+      {
+        id: 'doc-pmkisan-land',
+        name: {
+          en: 'Land Ownership Record (Khatauni / ROR Extract)',
+          hi: 'भूमि स्वामित्व अभिलेख (खतौनी / ROR)',
+          pa: 'ਜ਼ਮੀਨ ਮਾਲਕੀ ਰਿਕਾਰਡ (ਖਤੌਨੀ / ROR)',
+        },
+        purpose: {
+          en: 'Verifies cultivable agricultural land held in family member names.',
+          hi: 'परिवार के नाम कृषि भूमि स्वामित्व की पुष्टि करता है।',
+        },
+        status: readyDocIds.has('doc-pmkisan-land') ? 'have' : 'needed',
+        provenance: 'officially_verified',
+        issuingAuthority: {
+          en: 'State Revenue / Patwari Land Records Office',
+          hi: 'राज्य राजस्व / पटवारी भूमि अभिलेख कार्यालय',
+        },
+        prerequisites: [
+          { en: 'Khata / Khasra number from state Bhulekh portal', hi: 'भूलेख पोर्टल से खाता / खसरा संख्या' },
+        ],
+        officialSteps: [
+          {
+            en: 'Download certified land extract (Bhulekh) and complete Farmer eKYC on pmkisan.gov.in or nearest CSC.',
+            hi: 'भूलेख से खतौनी प्राप्त कर pmkisan.gov.in या CSC पर eKYC पूर्ण करें।',
+          },
+        ],
+        destinationName: { en: 'pmkisan.gov.in / State Agriculture Nodal Office', hi: 'pmkisan.gov.in / राज्य कृषि नोडल कार्यालय' },
+        destinationUrl: PMKISAN_URL,
+        sourceTitle: { en: 'PM-KISAN Guidelines', hi: 'PM-KISAN दिशानिर्देश' },
+        sourceUrl: PMKISAN_URL,
+      },
+    ],
+    guideAnswers: [
+      {
+        questionId: 'where-apply',
+        question: { en: 'Where do I apply?', hi: 'मैं आवेदन कहाँ करूँ?' },
+        partialAnswer: false,
+        steps: [
+          {
+            text: {
+              en: 'Register under “New Farmer Registration” on pmkisan.gov.in or via a Common Service Centre (CSC) with land records.',
+              hi: 'pmkisan.gov.in पर “New Farmer Registration” या जन सेवा केंद्र (CSC) के माध्यम से आवेदन करें।',
+            },
+            citation: {
+              label: { en: 'PM-KISAN Portal', hi: 'PM-KISAN पोर्टल' },
+              url: PMKISAN_URL,
+            },
+          },
+        ],
+      },
+    ],
+  };
+}
+
+function buildPmJayScheme(
+  profile: CitizenProfile,
+  readyDocIds: Set<string>
+): SchemeRecommendation {
+  const isHealthEligible =
+    profile.occupationOrStatus === 'farmer' &&
+    profile.annualFamilyIncomeInr !== null &&
+    profile.annualFamilyIncomeInr <= 300000;
+
+  return {
+    schemeId: 'ab-pmjay-health-cover',
+    category: 'healthcare',
+    shortCode: 'Ayushman Bharat PM-JAY',
+    title: {
+      en: 'Ayushman Bharat — Pradhan Mantri Jan Arogya Yojana (PM-JAY)',
+      hi: 'आयुष्मान भारत — प्रधानमंत्री जन आरोग्य योजना (PM-JAY)',
+      pa: 'ਆਯੁਸ਼ਮਾਨ ਭਾਰਤ — ਪ੍ਰਧਾਨ ਮੰਤਰੀ ਜਨ ਅਰੋਗਿਆ ਯੋਜਨਾ (PM-JAY)',
+    },
+    shortTitle: {
+      en: 'Health coverage',
+      hi: 'स्वास्थ्य बीमा कवरेज',
+      pa: 'ਸਿਹਤ ਬੀਮਾ ਕਵਰੇਜ',
+    },
+    subtitle: {
+      en: 'Ayushman Bharat PM-JAY · National Health Authority',
+      hi: 'आयुष्मान भारत PM-JAY · राष्ट्रीय स्वास्थ्य प्राधिकरण',
+      pa: 'ਆਯੁਸ਼ਮਾਨ ਭਾਰਤ PM-JAY · ਰਾਸ਼ਟਰੀ ਸਿਹਤ ਅਥਾਰਟੀ',
+    },
+    homeReasonOneLine: {
+      en: 'Cashless hospitalisation coverage up to ₹5 lakh per family per year across empanelled hospitals.',
+      hi: 'सूचीबद्ध अस्पतालों में प्रति परिवार ₹5 लाख/वर्ष तक कैशलेस उपचार सुविधा।',
+      pa: 'ਸੂਚੀਬੱਧ ਹਸਪਤਾਲਾਂ ਵਿੱਚ ਪ੍ਰਤੀ ਪਰਿਵਾਰ ₹5 ਲੱਖ/ਸਾਲ ਤੱਕ ਨਕਦ-ਰਹਿਤ ਇਲਾਜ।',
+    },
+    ministryOrDepartment: {
+      en: 'National Health Authority, Ministry of Health & Family Welfare',
+      hi: 'राष्ट्रीय स्वास्थ्य प्राधिकरण, स्वास्थ्य एवं परिवार कल्याण मंत्रालय',
+    },
+    benefitSummary: {
+      en: '₹5,00,000 per family per year for secondary and tertiary inpatient hospitalisation',
+      hi: 'प्रति परिवार ₹5,00,000 प्रति वर्ष द्वितीयक एवं तृतीयक अस्पताल उपचार हेतु',
+    },
+    eligible: isHealthEligible,
+    recommendable: isHealthEligible,
+    whyMatchedOneLine: {
+      en: 'Household socioeconomic profile falls inside SECC/state-extended family eligibility criteria.',
+      hi: 'परिवार की सामाजिक-आर्थिक स्थिति PM-JAY पात्र सूची मानदंडों में आती है।',
+    },
+    windowStatus: 'open',
+    windowDetail: {
+      en: 'Beneficiary e-Card verification and hospital coverage operate year-round through pmjay.gov.in.',
+      hi: 'लाभार्थी आयुष्मान कार्ड सत्यापन और उपचार सुविधा पूरे वर्ष चालू रहती है।',
+    },
+    documentReadiness: readyDocIds.has('doc-pmjay-familyid') ? 'all_ready' : 'missing_some',
+    existingBenefitCompatibility: 'allowed',
+    compatibilityDetail: {
+      en: 'Non-conflicting health assurance compatible with PMAY-G and PM-KISAN.',
+      hi: 'PMAY-G और PM-KISAN के साथ पूरी तरह संगत।',
+    },
+    officialSourceTitle: {
+      en: 'National Health Authority — PM-JAY Official Portal',
+      hi: 'राष्ट्रीय स्वास्थ्य प्राधिकरण — PM-JAY पोर्टल',
+    },
+    officialSourceUrl: PMJAY_URL,
+    applyDestinationName: {
+      en: 'pmjay.gov.in / Empanelled Ayushman Mitra Desk',
+      hi: 'pmjay.gov.in / अस्पताल आयुष्मान मित्र डेस्क',
+    },
+    applyDestinationUrl: PMJAY_URL,
+    freshness: {
+      lastVerifiedByReviewer: '2026-10-18',
+      lastChecked: '2026-11-28',
+      sourceChangeDetected: false,
+      latestCheckUnavailable: false,
+      reviewStatus: 'verified',
+    },
+    conditions: [
+      {
+        id: 'pmjay-family',
+        label: {
+          en: 'Eligible SECC rural household / state ration-family linkage',
+          hi: 'SECC ग्रामीण पात्र परिवार / राशन कार्ड परिवार लिंकेज',
+        },
+        status: isHealthEligible ? 'satisfied' : 'failed',
+        citizenFactLabel: { en: 'Household Record', hi: 'परिवार विवरण' },
+        citizenFactValue: {
+          en: `${profile.fullName} · ${profile.stateCode}`,
+          hi: `${profile.fullName} · ${profile.stateCode}`,
+        },
+        citizenFactProvenance: 'officially_verified',
+        backendRuleApplied: {
+          en: 'Household entitlement verified against PM-JAY SECC rural deprivation list.',
+          hi: 'PM-JAY ग्रामीण पात्रता सूची के अंतर्गत परिवार अधिकार सत्यापित।',
+        },
+        officialQuote:
+          'AB PM-JAY provides health cover of Rs. 5 lakhs per family per year for secondary and tertiary care hospitalization across public and empanelled private hospitals in India.',
+        officialQuoteLanguage: 'en',
+        issuingAuthority: {
+          en: 'National Health Authority, Government of India',
+          hi: 'राष्ट्रीय स्वास्थ्य प्राधिकरण, भारत सरकार',
+        },
+        sourceTitle: { en: 'About PM-JAY — Official Guidelines', hi: 'PM-JAY आधिकारिक दिशानिर्देश' },
+        sourceUrl: PMJAY_URL,
+        verifiedDate: '2026-10-18',
+      },
+    ],
+    documents: [
+      {
+        id: 'doc-pmjay-familyid',
+        name: {
+          en: 'Ration Card / SECC Family Identification & Ayushman Card',
+          hi: 'राशन कार्ड / SECC परिवार पहचान एवं आयुष्मान कार्ड',
+          pa: 'ਰਾਸ਼ਨ ਕਾਰਡ / SECC ਪਰਿਵਾਰਕ ID ਅਤੇ ਆਯੁਸ਼ਮਾਨ ਕਾਰਡ',
+        },
+        purpose: {
+          en: 'Links family members for cashless admission at empanelled hospitals.',
+          hi: 'सूचीबद्ध अस्पतालों में कैशलेस भर्ती हेतु परिवार के सदस्यों की पहचान करता है।',
+        },
+        status: readyDocIds.has('doc-pmjay-familyid') ? 'have' : 'needed',
+        provenance: 'officially_verified',
+        issuingAuthority: {
+          en: 'National Health Authority / State Health Agency (Ayushman App)',
+          hi: 'राष्ट्रीय स्वास्थ्य प्राधिकरण / राज्य स्वास्थ्य एजेंसी',
+        },
+        prerequisites: [
+          { en: 'Verified household ID in Beneficiary Portal', hi: 'बेनिफिशियरी पोर्टल में सत्यापित परिवार आईडी' },
+        ],
+        officialSteps: [
+          {
+            en: 'Verify eligibility by family ID at pmjay.gov.in and download the Ayushman Card after eKYC.',
+            hi: 'pmjay.gov.in पर परिवार आईडी से पात्रता जाँचें और eKYC के बाद आयुष्मान कार्ड डाउनलोड करें।',
+          },
+        ],
+        destinationName: { en: 'pmjay.gov.in / Hospital Ayushman Mitra', hi: 'pmjay.gov.in / आयुष्मान मित्र डेस्क' },
+        destinationUrl: PMJAY_URL,
+        sourceTitle: { en: 'NHA Beneficiary Verification Guide', hi: 'NHA लाभार्थी सत्यापन गाइड' },
+        sourceUrl: PMJAY_URL,
+      },
+    ],
+    guideAnswers: [
+      {
+        questionId: 'where-apply',
+        question: { en: 'Where do I apply?', hi: 'मैं आवेदन कहाँ करूँ?' },
+        partialAnswer: false,
+        steps: [
+          {
+            text: {
+              en: 'Check family eligibility on pmjay.gov.in or visit the Ayushman Mitra desk at any empanelled hospital with your Ration Card / Family ID.',
+              hi: 'pmjay.gov.in पर पात्रता जाँचें या सूचीबद्ध अस्पताल के आयुष्मान मित्र डेस्क पर राशन कार्ड लेकर जाएँ।',
+            },
+            citation: {
+              label: { en: 'Ayushman Bharat PM-JAY Portal', hi: 'आयुष्मान भारत PM-JAY पोर्टल' },
+              url: PMJAY_URL,
+            },
+          },
+        ],
+      },
+    ],
+  };
+}
+
 export function evaluateDemoRecommendations(
   profile: CitizenProfile,
   readyDocIds: Set<string>,
@@ -1086,6 +1741,9 @@ export function evaluateDemoRecommendations(
   birthdaySimulationActive: boolean
 ): RecommendationsResponse {
   const allSchemes = [
+    buildPmaygScheme(profile, readyDocIds),
+    buildPmKisanScheme(profile, readyDocIds),
+    buildPmJayScheme(profile, readyDocIds),
     buildPmUspScheme(profile, readyDocIds, acknowledgedEvents),
     buildCompatibilityUnconfirmedScheme(profile, readyDocIds),
     buildBirthdayYouthScheme(profile, birthdaySimulationActive, acknowledgedEvents),

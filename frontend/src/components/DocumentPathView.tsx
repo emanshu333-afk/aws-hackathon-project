@@ -1,9 +1,12 @@
 import { useState } from 'react';
 import {
+  Building2,
   CheckCircle2,
+  Clock,
   ExternalLink,
   FileText,
   FileWarning,
+  IndianRupee,
   ScanText,
   Undo2,
 } from 'lucide-react';
@@ -55,7 +58,7 @@ export function DocumentPathView({
     null;
 
   const [selectedDocId, setSelectedDocId] = useState<string | null>(
-    defaultDoc?.id ?? null
+    initialSelectedDocId ? defaultDoc?.id ?? null : null
   );
   const [ocrScannedDocId, setOcrScannedDocId] = useState<string | null>(null);
   const [ocrConfirmedDocId, setOcrConfirmedDocId] = useState<string | null>(null);
@@ -80,111 +83,119 @@ export function DocumentPathView({
   const sourceSafeUrl = selectedDoc ? sanitizeGovUrl(selectedDoc.sourceUrl) : null;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-      <div
-        role="note"
-        style={{
-          padding: '0.75rem 1rem',
-          background: 'var(--bg-sage-soft)',
-          border: '1px solid var(--border-rule)',
-          borderRadius: 'var(--radius-sm)',
-          fontSize: '0.9rem',
-          color: 'var(--ink-secondary)',
-        }}
-      >
-        {t(lang, 'docIndependenceNote')}
-      </div>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      <p role="status" style={{ margin: 0, color: 'var(--ink-secondary)', fontSize: '0.875rem' }}>
+        {`${haveDocs.length} of ${documents.length} `}
+        {lang === 'hi'
+          ? 'तैयार'
+          : lang === 'pa'
+            ? 'ਤਿਆਰ'
+            : 'ready'}
+      </p>
 
       <div className="evidence-layout">
-        {/* Left: Organized Document Buckets */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
+        {/* Left: Task List (Still needed, You have this, Accepted alternative) */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
           <section aria-labelledby="docs-needed-heading">
             <h3
               id="docs-needed-heading"
               style={{
-                fontSize: '1rem',
+                fontSize: '1.05rem',
+                fontWeight: 600,
                 display: 'flex',
                 alignItems: 'center',
-                gap: '0.45rem',
-                marginBottom: '0.6rem',
+                gap: '8px',
+                marginBottom: '12px',
               }}
             >
-              <FileWarning size={18} aria-hidden="true" color="var(--ink-marigold)" />
+              <FileWarning size={18} aria-hidden="true" color="var(--needs-info)" />
               {t(lang, 'docsNeededHeading')} ({neededDocs.length})
             </h3>
             {neededDocs.length === 0 ? (
-              <p style={{ fontSize: '0.9rem', color: 'var(--ink-muted)' }}>
+              <div
+                style={{
+                  padding: '14px 16px',
+                  borderRadius: 'var(--radius-sm)',
+                  background: 'var(--bg-positive-tint)',
+                  border: '1px solid rgba(36, 96, 68, 0.25)',
+                  fontSize: '0.94rem',
+                  fontWeight: 500,
+                  color: 'var(--eligible)',
+                }}
+              >
                 {lang === 'hi'
                   ? 'इस योजना के सभी सूचीबद्ध दस्तावेज़ तैयार चिह्नित हैं।'
                   : lang === 'pa'
                     ? 'ਇਸ ਯੋਜਨਾ ਦੇ ਸਾਰੇ ਸੂਚੀਬੱਧ ਦਸਤਾਵੇਜ਼ ਤਿਆਰ ਨਿਸ਼ਾਨਬੱਧ ਹਨ।'
                     : 'All listed documents for this scheme are marked ready.'}
-              </p>
+              </div>
             ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-                {neededDocs.map((doc) => (
-                  <div
-                    key={doc.id}
-                    style={{
-                      border:
-                        selectedDoc?.id === doc.id
-                          ? '1.5px solid var(--ink-primary)'
-                          : '1px solid var(--border-rule)',
-                      borderRadius: 'var(--radius-sm)',
-                      background: 'var(--bg-surface)',
-                      padding: '0.85rem',
-                    }}
-                  >
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                {neededDocs.map((doc) => {
+                  const isFocused = selectedDoc?.id === doc.id;
+                  return (
                     <div
+                      key={doc.id}
+                      className="surface-panel"
                       style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        gap: '0.5rem',
-                        alignItems: 'flex-start',
-                        flexWrap: 'wrap',
+                        borderColor: isFocused ? 'var(--accent-primary)' : 'var(--border-rule)',
+                        padding: '16px',
                       }}
                     >
-                      <div>
-                        <div style={{ fontWeight: 700 }}>{getText(doc.name, lang)}</div>
-                        <div
-                          style={{
-                            fontSize: '0.86rem',
-                            color: 'var(--ink-secondary)',
-                            marginTop: '0.2rem',
-                          }}
-                        >
-                          {getText(doc.purpose, lang)}
+                      <div
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          gap: '8px',
+                          alignItems: 'flex-start',
+                          flexWrap: 'wrap',
+                        }}
+                      >
+                        <div>
+                          <div style={{ fontWeight: 600, fontSize: '1rem' }}>
+                            {getText(doc.name, lang)}
+                          </div>
+                          <div
+                            style={{
+                              fontSize: '0.9rem',
+                              color: 'var(--ink-secondary)',
+                              marginTop: '4px',
+                            }}
+                          >
+                            {getText(doc.purpose, lang)}
+                          </div>
                         </div>
                       </div>
-                      <span className="badge badge-marigold">
-                        {t(lang, 'statusDocsNeeded')}
-                      </span>
-                    </div>
-                    <div
-                      style={{
-                        display: 'flex',
-                        flexWrap: 'wrap',
-                        gap: '0.5rem',
-                        marginTop: '0.75rem',
-                      }}
-                    >
-                      <button
-                        type="button"
-                        className="btn btn-secondary"
-                        onClick={() => setSelectedDocId(doc.id)}
+                      <div
+                        style={{
+                          display: 'flex',
+                          flexWrap: 'wrap',
+                          gap: '8px',
+                          marginTop: '14px',
+                        }}
                       >
-                        {t(lang, 'howToGetDocBtn')}
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-primary"
-                        onClick={() => onToggleDocReady(doc.id)}
-                      >
-                        {t(lang, 'markReadyBtn')}
-                      </button>
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          onClick={() => setSelectedDocId(doc.id)}
+                        >
+                          {lang === 'hi'
+                            ? 'इसे कैसे प्राप्त करें'
+                            : lang === 'pa'
+                              ? 'ਇਸਨੂੰ ਕਿਵੇਂ ਪ੍ਰਾਪਤ ਕਰਨਾ ਹੈ'
+                              : 'How to get it'}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-primary"
+                          onClick={() => onToggleDocReady(doc.id)}
+                        >
+                          {t(lang, 'markReadyBtn')}
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </section>
@@ -193,83 +204,92 @@ export function DocumentPathView({
             <h3
               id="docs-have-heading"
               style={{
-                fontSize: '1rem',
+                fontSize: '1.05rem',
+                fontWeight: 600,
                 display: 'flex',
                 alignItems: 'center',
-                gap: '0.45rem',
-                marginBottom: '0.6rem',
+                gap: '8px',
+                marginBottom: '12px',
               }}
             >
-              <CheckCircle2 size={18} aria-hidden="true" color="var(--ink-primary)" />
+              <CheckCircle2 size={18} aria-hidden="true" color="var(--eligible)" />
               {t(lang, 'docsHaveHeading')} ({haveDocs.length})
             </h3>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-              {haveDocs.map((doc) => (
-                <div
-                  key={doc.id}
-                  style={{
-                    border:
-                      selectedDoc?.id === doc.id
-                        ? '1.5px solid var(--ink-primary)'
-                        : '1px solid var(--border-rule)',
-                    borderRadius: 'var(--radius-sm)',
-                    background: 'var(--bg-sage-soft)',
-                    padding: '0.85rem',
-                  }}
-                >
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              {haveDocs.map((doc) => {
+                const isFocused = selectedDoc?.id === doc.id;
+                return (
                   <div
+                    key={doc.id}
+                    className="surface-panel"
                     style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      gap: '0.5rem',
-                      alignItems: 'flex-start',
-                      flexWrap: 'wrap',
+                      borderColor: isFocused ? 'var(--accent-primary)' : 'var(--border-rule)',
+                      background: 'var(--bg-sage-soft)',
+                      padding: '16px',
                     }}
                   >
-                    <div>
-                      <div style={{ fontWeight: 700 }}>{getText(doc.name, lang)}</div>
-                      <div style={{ fontSize: '0.82rem', color: 'var(--ink-muted)' }}>
-                        {provenanceLabel(lang, doc.provenance)}
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        gap: '8px',
+                        alignItems: 'flex-start',
+                        flexWrap: 'wrap',
+                      }}
+                    >
+                      <div>
+                        <div style={{ fontWeight: 600, fontSize: '1rem' }}>
+                          {getText(doc.name, lang)}
+                        </div>
+                        <div style={{ fontSize: '0.86rem', color: 'var(--ink-muted)', marginTop: '3px' }}>
+                          {provenanceLabel(lang, doc.provenance)}
+                        </div>
                       </div>
+                      <span className="badge badge-sage">{t(lang, 'statusDocsReady')}</span>
                     </div>
-                    <span className="badge badge-sage">{t(lang, 'statusDocsReady')}</span>
+                    <div style={{ display: 'flex', gap: '8px', marginTop: '12px', flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        onClick={() => setSelectedDocId(doc.id)}
+                      >
+                        <FileText size={15} aria-hidden="true" />
+                        <span>
+                          {lang === 'hi'
+                            ? 'विवरण देखें'
+                            : lang === 'pa'
+                              ? 'ਵੇਰਵਾ ਦੇਖੋ'
+                              : 'View instructions'}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-ghost"
+                        onClick={() => onToggleDocReady(doc.id)}
+                      >
+                        <Undo2 size={15} aria-hidden="true" />
+                        <span>{t(lang, 'undoReadyBtn')}</span>
+                      </button>
+                    </div>
                   </div>
-                  <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.65rem', flexWrap: 'wrap' }}>
-                    <button
-                      type="button"
-                      className="btn btn-ghost"
-                      onClick={() => setSelectedDocId(doc.id)}
-                    >
-                      <FileText size={15} aria-hidden="true" />
-                      {lang === 'hi'
-                        ? 'विवरण देखें'
-                        : lang === 'pa'
-                          ? 'ਵੇਰਵਾ ਦੇਖੋ'
-                          : 'View details'}
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-ghost"
-                      onClick={() => onToggleDocReady(doc.id)}
-                    >
-                      <Undo2 size={15} aria-hidden="true" />
-                      {t(lang, 'undoReadyBtn')}
-                    </button>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </section>
 
           {altDocs.length > 0 && (
-            <section aria-labelledby="docs-alts-heading">
-              <h3 id="docs-alts-heading" style={{ fontSize: '1rem', marginBottom: '0.5rem' }}>
+            <section
+              aria-labelledby="docs-alts-heading"
+              className="surface-panel"
+              style={{ padding: '16px' }}
+            >
+              <h3 id="docs-alts-heading" style={{ fontSize: '1rem', fontWeight: 600, marginBottom: '8px' }}>
                 {t(lang, 'docsAlternativesHeading')}
               </h3>
-              <ul style={{ paddingLeft: '1.2rem', margin: 0, fontSize: '0.9rem', color: 'var(--ink-secondary)' }}>
+              <ul style={{ paddingLeft: '1.2rem', margin: 0, fontSize: '0.92rem', color: 'var(--ink-secondary)' }}>
                 {altDocs.map((doc) =>
                   doc.acceptedAlternatives?.map((alt, i) => (
-                    <li key={`${doc.id}-alt-${i}`} style={{ marginBottom: '0.35rem' }}>
+                    <li key={`${doc.id}-alt-${i}`} style={{ marginBottom: '6px' }}>
                       <strong>{getText(doc.name, lang)}:</strong> {getText(alt, lang)}
                     </li>
                   ))
@@ -279,64 +299,90 @@ export function DocumentPathView({
           )}
         </div>
 
-        {/* Right: Document Path Finder Guide */}
+        {/* Right: On-demand document instructions */}
         {selectedDoc && (
           <aside
             aria-label={t(lang, 'docGuideHeading')}
-            className="folded-sheet"
-            style={{ padding: '1.2rem' }}
+            className="surface-panel"
+            style={{ padding: '20px' }}
           >
-            <p className="eyebrow" style={{ marginBottom: '0.3rem' }}>
-              {t(lang, 'docGuideHeading')}
+            <p className="eyebrow" style={{ marginBottom: '4px' }}>
+              {lang === 'hi'
+                ? 'इसे कैसे प्राप्त करें'
+                : lang === 'pa'
+                  ? 'ਇਸਨੂੰ ਕਿਵੇਂ ਪ੍ਰਾਪਤ ਕਰਨਾ ਹੈ'
+                  : 'How to get it'}
             </p>
-            <h3 style={{ fontSize: '1.15rem', marginBottom: '0.35rem' }}>
+            <h3 className="standard-scheme-title" style={{ marginBottom: '6px' }}>
               {getText(selectedDoc.name, lang)}
             </h3>
-            <p style={{ fontSize: '0.9rem', color: 'var(--ink-secondary)', marginBottom: '0.9rem' }}>
+            <p style={{ fontSize: '0.94rem', color: 'var(--ink-secondary)', marginBottom: '16px' }}>
               {getText(selectedDoc.purpose, lang)}
             </p>
 
-            <dl style={{ margin: 0, display: 'grid', gap: '0.75rem', fontSize: '0.92rem' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '16px' }}>
+              <span className="badge badge-neutral">
+                <Building2 size={12} aria-hidden="true" />
+                {getText(selectedDoc.issuingAuthority, lang)}
+              </span>
+              {selectedDoc.feeInfo && (
+                <span className="badge badge-neutral">
+                  <IndianRupee size={12} aria-hidden="true" />
+                  {getText(selectedDoc.feeInfo, lang)}
+                </span>
+              )}
+              {selectedDoc.processingTime && (
+                <span className="badge badge-neutral">
+                  <Clock size={12} aria-hidden="true" />
+                  {getText(selectedDoc.processingTime, lang)}
+                </span>
+              )}
+            </div>
+
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '14px',
+                paddingLeft: '14px',
+                borderLeft: '2px solid var(--border-rule)',
+              }}
+            >
               <div>
-                <dt style={{ fontWeight: 700 }}>{t(lang, 'issuingAuthorityHeading')}</dt>
-                <dd style={{ margin: '0.15rem 0 0', color: 'var(--ink-secondary)' }}>
-                  {getText(selectedDoc.issuingAuthority, lang)}
-                </dd>
+                <div style={{ fontWeight: 600, fontSize: '0.88rem', color: 'var(--ink-secondary)' }}>
+                  1. {t(lang, 'docPrerequisites')}
+                </div>
+                <ul style={{ paddingLeft: '1.15rem', margin: '4px 0 0', fontSize: '0.94rem' }}>
+                  {selectedDoc.prerequisites.map((p, idx) => (
+                    <li key={idx}>{getText(p, lang)}</li>
+                  ))}
+                </ul>
               </div>
 
               <div>
-                <dt style={{ fontWeight: 700 }}>{t(lang, 'docPrerequisites')}</dt>
-                <dd style={{ margin: '0.2rem 0 0' }}>
-                  <ul style={{ paddingLeft: '1.15rem', margin: 0 }}>
-                    {selectedDoc.prerequisites.map((p, idx) => (
-                      <li key={idx}>{getText(p, lang)}</li>
-                    ))}
-                  </ul>
-                </dd>
+                <div style={{ fontWeight: 600, fontSize: '0.88rem', color: 'var(--ink-secondary)' }}>
+                  2. {t(lang, 'docOfficialSteps')}
+                </div>
+                <ol style={{ paddingLeft: '1.2rem', margin: '4px 0 0', fontSize: '0.94rem' }}>
+                  {selectedDoc.officialSteps.map((step, idx) => (
+                    <li key={idx} style={{ marginBottom: '6px' }}>
+                      {getText(step, lang)}
+                    </li>
+                  ))}
+                </ol>
               </div>
 
               <div>
-                <dt style={{ fontWeight: 700 }}>{t(lang, 'docOfficialSteps')}</dt>
-                <dd style={{ margin: '0.2rem 0 0' }}>
-                  <ol style={{ paddingLeft: '1.2rem', margin: 0 }}>
-                    {selectedDoc.officialSteps.map((step, idx) => (
-                      <li key={idx} style={{ marginBottom: '0.35rem' }}>
-                        {getText(step, lang)}
-                      </li>
-                    ))}
-                  </ol>
-                </dd>
-              </div>
-
-              <div>
-                <dt style={{ fontWeight: 700 }}>{t(lang, 'docDestination')}</dt>
-                <dd style={{ margin: '0.15rem 0 0' }}>
+                <div style={{ fontWeight: 600, fontSize: '0.88rem', color: 'var(--ink-secondary)' }}>
+                  3. {t(lang, 'docDestination')}
+                </div>
+                <div style={{ marginTop: '4px', fontSize: '0.94rem' }}>
                   {destinationSafeUrl ? (
                     <a
                       href={destinationSafeUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontWeight: 600 }}
+                      style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontWeight: 600 }}
                     >
                       {getText(selectedDoc.destinationName, lang)}
                       <ExternalLink size={14} aria-hidden="true" />
@@ -344,67 +390,36 @@ export function DocumentPathView({
                   ) : (
                     <span>{getText(selectedDoc.destinationName, lang)}</span>
                   )}
-                </dd>
+                </div>
               </div>
 
-              {selectedDoc.feeInfo && (
-                <div>
-                  <dt style={{ fontWeight: 700 }}>{t(lang, 'docFeeLabel')}</dt>
-                  <dd style={{ margin: '0.15rem 0 0', color: 'var(--ink-secondary)' }}>
-                    {getText(selectedDoc.feeInfo, lang)}
-                  </dd>
-                </div>
-              )}
-              {selectedDoc.openingHours && (
-                <div>
-                  <dt style={{ fontWeight: 700 }}>{t(lang, 'docHoursLabel')}</dt>
-                  <dd style={{ margin: '0.15rem 0 0', color: 'var(--ink-secondary)' }}>
-                    {getText(selectedDoc.openingHours, lang)}
-                  </dd>
-                </div>
-              )}
-              {selectedDoc.appointmentInfo && (
-                <div>
-                  <dt style={{ fontWeight: 700 }}>{t(lang, 'docAppointmentLabel')}</dt>
-                  <dd style={{ margin: '0.15rem 0 0', color: 'var(--ink-secondary)' }}>
-                    {getText(selectedDoc.appointmentInfo, lang)}
-                  </dd>
-                </div>
-              )}
-              {selectedDoc.processingTime && (
-                <div>
-                  <dt style={{ fontWeight: 700 }}>{t(lang, 'docProcessingLabel')}</dt>
-                  <dd style={{ margin: '0.15rem 0 0', color: 'var(--ink-secondary)' }}>
-                    {getText(selectedDoc.processingTime, lang)}
-                  </dd>
-                </div>
-              )}
-
               <div>
-                <dt style={{ fontWeight: 700 }}>{t(lang, 'officialSourceLabel')}</dt>
-                <dd style={{ margin: '0.15rem 0 0' }}>
+                <div style={{ fontWeight: 600, fontSize: '0.88rem', color: 'var(--ink-secondary)' }}>
+                  {t(lang, 'officialSourceLabel')}
+                </div>
+                <div style={{ marginTop: '4px', fontSize: '0.9rem' }}>
                   {sourceSafeUrl ? (
                     <a
                       href={sourceSafeUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
+                      style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontWeight: 600 }}
                     >
                       {getText(selectedDoc.sourceTitle, lang)}
-                      <ExternalLink size={14} aria-hidden="true" />
+                      <ExternalLink size={13} aria-hidden="true" />
                     </a>
                   ) : (
                     getText(selectedDoc.sourceTitle, lang)
                   )}
-                </dd>
+                </div>
               </div>
-            </dl>
+            </div>
 
             {selectedDoc.ocrDemoSupported && selectedDoc.ocrMockSample && (
               <div
                 style={{
-                  marginTop: '1.15rem',
-                  paddingTop: '1rem',
+                  marginTop: '20px',
+                  paddingTop: '16px',
                   borderTop: '1px dashed var(--border-strong)',
                 }}
               >
@@ -412,25 +427,26 @@ export function DocumentPathView({
                   style={{
                     display: 'flex',
                     alignItems: 'center',
-                    gap: '0.45rem',
-                    fontWeight: 700,
-                    marginBottom: '0.3rem',
+                    gap: '6px',
+                    fontWeight: 600,
+                    marginBottom: '6px',
                   }}
                 >
                   <ScanText size={17} aria-hidden="true" />
                   <span>{t(lang, 'ocrDemoTitle')}</span>
                 </div>
-                <p style={{ fontSize: '0.84rem', color: 'var(--ink-secondary)', marginBottom: '0.65rem' }}>
+                <p style={{ fontSize: '0.875rem', color: 'var(--ink-secondary)', marginBottom: '12px' }}>
                   {t(lang, 'ocrDemoDesc')}
                 </p>
 
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.75rem' }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '12px' }}>
                   <button
                     type="button"
                     className="btn btn-secondary"
                     onClick={() => setOcrScannedDocId(selectedDoc.id)}
                   >
-                    {t(lang, 'ocrRunBtn')}
+                    <ScanText size={15} aria-hidden="true" />
+                    <span>{t(lang, 'ocrRunBtn')}</span>
                   </button>
                 </div>
 
@@ -438,21 +454,21 @@ export function DocumentPathView({
                   <div
                     role="status"
                     style={{
-                      padding: '0.75rem',
-                      background: 'var(--bg-marigold-tint)',
-                      border: '1px solid var(--accent-marigold)',
+                      padding: '12px 14px',
+                      background: 'var(--bg-attention-tint)',
+                      border: '1px solid rgba(128, 83, 21, 0.3)',
                       borderRadius: 'var(--radius-sm)',
-                      marginBottom: '0.75rem',
+                      marginBottom: '12px',
                     }}
                   >
-                    <div style={{ fontSize: '0.84rem', fontWeight: 700 }}>
+                    <div style={{ fontSize: '0.86rem', fontWeight: 600 }}>
                       {getText(selectedDoc.ocrMockSample.fieldLabel, lang)}
                     </div>
-                    <div style={{ fontSize: '1.05rem', fontWeight: 700, margin: '0.25rem 0 0.55rem' }}>
+                    <div style={{ fontSize: '1.08rem', fontWeight: 600, margin: '4px 0 8px' }}>
                       {getText(selectedDoc.ocrMockSample.displayValue, lang)}
                     </div>
                     {ocrConfirmedDocId === selectedDoc.id ? (
-                      <div style={{ fontSize: '0.84rem', color: 'var(--ink-primary)', fontWeight: 600 }}>
+                      <div style={{ fontSize: '0.88rem', color: 'var(--eligible)', fontWeight: 600 }}>
                         {t(lang, 'ocrConfirmedNotice')}
                       </div>
                     ) : (
@@ -475,11 +491,11 @@ export function DocumentPathView({
                   </div>
                 )}
 
-                <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'flex-end', flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', gap: '8px', alignItems: 'flex-end', flexWrap: 'wrap' }}>
                   <div style={{ flex: '1 1 160px' }}>
                     <label
                       htmlFor={`manual-${selectedDoc.id}`}
-                      style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, marginBottom: '0.25rem' }}
+                      style={{ display: 'block', fontSize: '0.86rem', fontWeight: 600, marginBottom: '4px' }}
                     >
                       {t(lang, 'fieldIncome')}
                     </label>
@@ -488,15 +504,14 @@ export function DocumentPathView({
                       type="text"
                       inputMode="numeric"
                       className="field-input"
-                      style={{ width: '100%', minHeight: '42px', padding: '0.4rem 0.65rem' }}
+                      style={{ width: '100%' }}
                       value={manualIncomeInput}
                       onChange={(e) => setManualIncomeInput(e.target.value)}
                     />
                   </div>
                   <button
                     type="button"
-                    className="btn btn-ghost"
-                    style={{ minHeight: '42px' }}
+                    className="btn btn-secondary"
                     onClick={() => {
                       const n = Number(manualIncomeInput.replace(/[^0-9]/g, ''));
                       if (!Number.isNaN(n) && manualIncomeInput.trim() !== '') {

@@ -1,80 +1,82 @@
-import { motion, useReducedMotion } from 'motion/react';
 import type { Language } from '../types/yojana';
 import { t } from '../i18n/translations';
 
 interface BrandMarkProps {
   lang: Language;
   compact?: boolean;
-  animated?: boolean;
   showTagline?: boolean;
+  animated?: boolean;
 }
 
 /**
- * Original FairShare path emblem: one continuous stroke splitting into
- * two equal shares, rejoining into a verification tick, and ending at a gold dot.
- * Wordmark remains "FairShare" in Latin script across every language.
+ * FairShare Architectural Emblem: perspective concentric sandstone arches
+ * in Burnt Terracotta (#B8431B), echoing the 4-stage citizen journey.
  */
+export function FairShareEmblem({ size = 34 }: { size?: number }) {
+  const height = Math.round(size * 0.84);
+  return (
+    <svg
+      width={size}
+      height={height}
+      viewBox="0 0 40 34"
+      fill="none"
+      aria-hidden="true"
+      style={{ flexShrink: 0 }}
+    >
+      {/* Outer Portal Arch */}
+      <path
+        d="M3 31V17C3 8.716 9.716 2 18 2C26.284 2 33 8.716 33 17V31H3Z"
+        stroke="#B8431B"
+        strokeWidth="1.5"
+      />
+      {/* Perspective Depth Arch Ribs */}
+      <path
+        d="M8.5 31V17.5C8.5 11.701 12.753 7 18 7C23.247 7 27.5 11.701 27.5 17.5V31"
+        stroke="#B8431B"
+        strokeWidth="1.35"
+      />
+      <path
+        d="M13 31V18C13 14.41 15.239 11.5 18 11.5C20.761 11.5 23 14.41 23 18V31"
+        stroke="#B8431B"
+        strokeWidth="1.25"
+      />
+      <path
+        d="M16.2 31V19.5C16.2 17.6 17.0 16.2 18 16.2C19.0 16.2 19.8 17.6 19.8 19.5V31"
+        stroke="#B8431B"
+        strokeWidth="1.15"
+      />
+      {/* Perspective Threshold Radiating Lines */}
+      <line x1="18" y1="2" x2="18" y2="16.2" stroke="#B8431B" strokeWidth="1" opacity="0.65" />
+      <line x1="7.5" y1="6.5" x2="16.2" y2="19.5" stroke="#B8431B" strokeWidth="1" opacity="0.55" />
+      <line x1="28.5" y1="6.5" x2="19.8" y2="19.5" stroke="#B8431B" strokeWidth="1" opacity="0.55" />
+      <line x1="2" y1="31" x2="36" y2="31" stroke="#B8431B" strokeWidth="1.5" />
+    </svg>
+  );
+}
+
 export function BrandMark({
   lang,
   compact = false,
-  animated = false,
   showTagline = false,
 }: BrandMarkProps) {
-  const shouldReduceMotion = useReducedMotion();
-  const animatePath = animated && !shouldReduceMotion;
-
   return (
     <div
       style={{
         display: 'inline-flex',
         alignItems: 'center',
-        gap: '0.55rem',
+        gap: '0.62rem',
       }}
     >
-      <svg
-        width={compact ? 28 : 34}
-        height={compact ? 28 : 34}
-        viewBox="0 0 64 64"
-        fill="none"
-        aria-hidden="true"
-      >
-        <rect
-          x="2"
-          y="2"
-          width="60"
-          height="60"
-          rx="13"
-          fill="#FDFCF8"
-          stroke="#B6C4B9"
-          strokeWidth="2"
-        />
-        <motion.path
-          d="M11 32H21C24 22 30 22 33 32M21 32C24 42 30 42 33 32L39 38L49 23"
-          stroke="#173C32"
-          strokeWidth="3.6"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          initial={animatePath ? { pathLength: 0 } : false}
-          animate={{ pathLength: 1 }}
-          transition={{ duration: animatePath ? 0.55 : 0, ease: 'easeOut' }}
-        />
-        <motion.circle
-          cx="51"
-          cy="21"
-          r="4.2"
-          fill="#C98923"
-          initial={animatePath ? { scale: 0, opacity: 0 } : false}
-          animate={{ scale: 1, opacity: 1 }}
-          transition={{ duration: animatePath ? 0.2 : 0, delay: animatePath ? 0.4 : 0 }}
-        />
-      </svg>
+      <FairShareEmblem size={compact ? 34 : 38} />
       <div>
         <div
-          className="editorial-heading"
           style={{
-            fontSize: compact ? '1.08rem' : '1.22rem',
-            lineHeight: 1.15,
-            fontFamily: 'var(--font-serif)',
+            fontFamily: 'var(--font-display)',
+            fontSize: compact ? '1.46rem' : '1.62rem',
+            fontWeight: 700,
+            lineHeight: 1.05,
+            letterSpacing: '-0.028em',
+            color: 'var(--ink-primary)',
           }}
         >
           FairShare
@@ -82,10 +84,10 @@ export function BrandMark({
         {showTagline && (
           <div
             style={{
-              fontSize: '0.76rem',
+              fontSize: '0.82rem',
               color: 'var(--ink-secondary)',
-              lineHeight: 1.3,
-              marginTop: '0.1rem',
+              lineHeight: 1.35,
+              marginTop: '0.12rem',
             }}
           >
             {t(lang, 'brandTagline')}
