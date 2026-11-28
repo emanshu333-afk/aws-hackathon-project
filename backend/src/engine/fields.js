@@ -113,8 +113,11 @@ export function ageOn(dateOfBirth, on = new Date()) {
   if (today.m < m || (today.m === m && today.d < d)) age--;
   return age;
 }
+// Constructing Intl.DateTimeFormat costs ~0.1 ms; the engine calls this thousands of times per
+// dashboard (what-if simulations), so one shared formatter is reused.
+const IST_FORMAT = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" });
 export function istDate(on = new Date()) {
-  const s = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(on);
+  const s = IST_FORMAT.format(on);
   const [y, m, d] = s.split("-").map(Number);
   return { y, m, d, iso: s };
 }
