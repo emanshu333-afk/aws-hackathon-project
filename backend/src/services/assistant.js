@@ -67,8 +67,9 @@ export const ALIASES = {
 };
 
 export function detectSchemes(message, schemes) {
-  const m = message.toLowerCase();
-  return schemes.filter((s) => (ALIASES[s.id] ?? []).some((a) => m.includes(a)) || m.includes(s.name.toLowerCase().split(" (")[0])).map((s) => s.id);
+  const words=text=>text.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu," ").trim();
+  const m=" "+words(message)+" ";
+  return schemes.filter(s=>[s.id,s.name.split(" (")[0],...(ALIASES[s.id]??[])].some(alias=>m.includes(" "+words(alias)+" "))).map(s=>s.id);
 }
 
 /** Build numbered, citation-backed context. Contains rule outcomes, never raw personal values. */
@@ -176,11 +177,11 @@ export function makeAssistant({ ai, translator, store }) {
       if (!n) n = cites.push({ url: c.url, quote: c.quote });
       return ` [${n}]`;
     };
-    const english = []; // scheme texts to localise (non-personal)
-    const E = (t) => (english.push(t), `\u0000${english.length - 1}\u0000`);
+    // Keep the original public wording alongside localized template frames.
     if (intent === "GOAL") {
       const words = message.toLowerCase();
-      const matches = evaluations.filter(({scheme,result}) => classify(scheme,result)==="ELIGIBLE_CONFIRMED" && scheme.categories.some(c=>words.includes(c.toLowerCase())));
+      const goals = [["housing",/housing|आवास|ਰਿਹਾਇਸ਼/u],["education",/education|शिक्षा|ਸਿੱਖਿਆ/u],["insurance",/insurance|बीमा|ਬੀਮਾ/u],["pension",/pension|पेंशन|ਪੈਨਸ਼ਨ/u],["employment",/employment|रोजगार|ਰੁਜ਼ਗਾਰ/u],["entrepreneurship",/business|व्यवसाय|ਕਾਰੋਬਾਰ/u]].filter(([,pattern])=>pattern.test(words)).map(([category])=>category);
+      const matches = evaluations.filter(({scheme,result}) => classify(scheme,result)==="ELIGIBLE_CONFIRMED" && scheme.categories.some(c=>words.includes(c.toLowerCase()) || goals.includes(c.toLowerCase())));
       lines.push(matches.length ? fill(L.summary,{list:matches.map(e=>e.scheme.name).join(", ")}) : L.none);
     } else if (intent === "HELP" || (!focus.length && intent !== "ELIGIBILITY")) {
       if (intent === "HELP") lines.push(L.help);
@@ -192,7 +193,7 @@ export function makeAssistant({ ai, translator, store }) {
       const [a, b] = focus;
       const entries = [...(a.scheme.version.compatibility ?? []).filter((c) => c.with === b.scheme.id), ...(b.scheme.version.compatibility ?? []).filter((c) => c.with === a.scheme.id)];
       lines.push(fill(L.compat, { a: a.scheme.name, b: b.scheme.name }));
-      if (entries.length) for (const e of entries) lines.push(`- ${e.type}: ${E(e.note)}${cite(e.citation)}`);
+      if (entries.some(e=>e.citation?.quote)) for (const e of entries.filter(e=>e.citation?.quote)) lines.push(`- ${e.type}: ${e.citation.quote}${cite(e.citation)}`);
       else lines.push(`- UNKNOWN: ${L.unknownCompat}`);
     } else {
       for (const { scheme, result } of focus) {
@@ -203,15 +204,15 @@ export function makeAssistant({ ai, translator, store }) {
           if (!benefits.length) lines.push(L.unknownFact);
         } else if (intent === "HOW_TO_APPLY") {
           lines.push(fill(L.apply, { s }));
-          scheme.version.procedure.filter(p=>p.citation?.quote).forEach((p, i) => lines.push(`${i + 1}. ${E(p.step)}${cite(p.citation)}`));
-          if (!scheme.version.procedure.length) lines.push(`- ${scheme.applicationUrl ?? scheme.sourceUrl}`);
+          scheme.version.procedure.filter(p=>p.citation?.quote).forEach((p, i) => lines.push(`${i + 1}. ${p.citation.quote}${cite(p.citation)}`));
+          if (!scheme.version.procedure.some(p=>p.citation?.quote)) lines.push(`- ${scheme.applicationUrl ?? scheme.sourceUrl}`);
         } else if (intent === "DOCUMENTS" || intent === "GET_DOCUMENT") {
           lines.push(fill(L.docs, { s }));
           if (!result.documentReadiness.items.length) lines.push(fill(L.noDocs, { s }));
           for (const d of result.documentReadiness.items) {
             if (intent === "GET_DOCUMENT" && d.status !== "AVAILABLE") lines.push(L.guidance, ...(DOCUMENTS[d.docType]?.howToGet ?? []));
             const names = [d.docType, ...(d.alternatives ?? [])].map((x) => DOCUMENTS[x]?.name ?? x);
-            lines.push(`- ${names.map(E).join(` ${L.alt} `)} — ${d.status === "AVAILABLE" ? L.have : L.missing}${d.citation ? cite(d.citation) : " ("+L.guidance+")"}`);
+            lines.push(`- ${names.join(` ${L.alt} `)} — ${d.status === "AVAILABLE" ? L.have : L.missing}${d.citation ? cite(d.citation) : " ("+L.guidance+")"}`);
           }
         } else if (intent === "DEADLINE") {
           const w = scheme.version.assurance?.applicationWindow;
@@ -221,23 +222,16 @@ export function makeAssistant({ ai, translator, store }) {
           if (result.status === ELIGIBLE) { lines.push(fill(result.assurance.completeness === "PARTIAL" ? L.partial : L.eligible, { s })); for (const l of result.rules.filter(l=>l.citation && !l.negated && l.result==="PASS")) lines.push(`- ${l.label}${cite(l.citation)}`); }
           else if (result.status === NEEDS_INFO) {
             lines.push(fill(L.needs, { s }));
-            result.missingInformation.forEach((q) => lines.push(`- ${E(q.question)}`));
+            result.missingInformation.forEach((q) => lines.push(`- ${q.question}`));
           } else {
             lines.push(fill(L.not, { s }));
-            result.failed.forEach((l) => lines.push(`- ${E(l.label)}${cite(l.citation)}`));
+            result.failed.forEach((l) => lines.push(`- ${l.label}${cite(l.citation)}`));
           }
         }
       }
     }
     lines.push(L.approval);
-    let translated = language === "en";
-    if (english.length) {
-      const t = { texts: english, translated: language === "en" }; // Keep official wording until translations receive review.
-      translated = t.translated;
-      // These NUL pairs delimit internal translation slots, not citizen input.
-      for (let i = 0; i < lines.length; i++) lines[i] = lines[i].split("\0").map((part, index) => index % 2 ? t.texts[Number(part)] : part).join("");
-    }
-    return { answer: lines.join("\n"), citations: cites.map((c, i) => ({ n: i + 1, ...c })), schemeTextTranslated: translated };
+    return { answer: lines.join("\n"), citations: cites.map((c, i) => ({ n: i + 1, ...c })), schemeTextTranslated: language === "en" };
   }
 
   async function chat({ message, language = "en", profile, history = [], now = new Date() }) {
@@ -249,7 +243,8 @@ export function makeAssistant({ ai, translator, store }) {
     mark("schemesMs", t);
     t = performance.now();
     const evaluations = evaluateAll(schemes, profile ?? {}, { now });
-    const focusIds = detectSchemes(message + " " + history.slice(-2).map((h) => h.text).join(" "), schemes);
+    const directIds=detectSchemes(message,schemes);
+    const focusIds = directIds.length || !detectIntent(message) ? directIds : detectSchemes(history.slice(-2).map(h=>h.text).join(" "),schemes);
     const focus = evaluations.filter((e) => focusIds.includes(e.scheme.id));
     const intent = detectIntent(message) ?? (focus.length && /explain|overview|tell me about|जानकारी|ਬਾਰੇ/i.test(message) ? null : "HELP");
     mark("evaluationMs", t);

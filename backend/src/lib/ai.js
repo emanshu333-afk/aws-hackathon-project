@@ -21,7 +21,7 @@ export const untrusted = (text, label = "content") =>
 export const cacheKey = (...parts) => createHash("sha256").update(JSON.stringify(parts)).digest("hex");
 
 export function makeAi(config, { db = null, fetchImpl = fetch, now = () => Date.now() } = {}) {
-  const models = [...new Set([config.GEMINI_MODEL, ...(config.GEMINI_FALLBACK_MODELS ?? [])])];
+  const models = [...new Set([config.GEMINI_MODEL, ...(config.GEMINI_FALLBACK_MODELS ?? [])])].slice(0,3);
   let accountCooldown = 0;
   const cooldownUntil = new Map();
   const memCache = new Map();
@@ -30,14 +30,16 @@ export function makeAi(config, { db = null, fetchImpl = fetch, now = () => Date.
   const waiting = [];
   const stats = { calls: 0, failures: 0, cacheHits: 0, lastError: null, lastModel: null };
 
-  const acquire = () =>
-    active < MAX_CONCURRENT
-      ? (active++, Promise.resolve())
-      : new Promise((r) => waiting.push(r)).then(() => void active++);
-  const release = () => {
-    active--;
-    waiting.shift()?.();
-  };
+  function acquire(budget) {
+    if(active<MAX_CONCURRENT){active++;return Promise.resolve();}
+    if(waiting.length>=12)return Promise.reject(new AiUnavailable("PROVIDER_BUSY","AI queue full"));
+    return new Promise((resolve,reject)=>{
+      const enter=()=>{clearTimeout(timer);resolve();};
+      const timer=setTimeout(()=>{const i=waiting.indexOf(enter);if(i>=0)waiting.splice(i,1);reject(new AiUnavailable("TIMEOUT","AI queue deadline exceeded"));},budget);
+      waiting.push(enter);
+    });
+  }
+  const release=()=>{const next=waiting.shift();if(next)next();else active--;};
 
   const enabled = () => config.AI_ENABLED && Boolean(config.GEMINI_API_KEY);
 
@@ -143,7 +145,9 @@ export function makeAi(config, { db = null, fetchImpl = fetch, now = () => Date.
       safetySettings: [],
     };
     let lastErr = new AiUnavailable("PROVIDER_ERROR", "No AI model available");
-    await acquire();
+    const budget=timeoutMs ?? config.AI_TIMEOUT_MS;
+    const deadline=performance.now()+budget;
+    await acquire(budget);
     try {
       for (const model of models) {
         if (accountCooldown > now()) throw new AiUnavailable("QUOTA_EXHAUSTED","Provider cooldown active");
@@ -153,7 +157,9 @@ export function makeAi(config, { db = null, fetchImpl = fetch, now = () => Date.
         }
         stats.calls++;
         try {
-          const text = await callModel(model, body, timeoutMs ?? config.AI_TIMEOUT_MS);
+          const remaining=Math.ceil(deadline-performance.now());
+          if(remaining<=0)throw new AiUnavailable("TIMEOUT","AI request deadline exceeded");
+          const text = await callModel(model, body, remaining);
           let output = text;
           if (responseSchema) {
             try {

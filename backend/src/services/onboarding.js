@@ -6,9 +6,9 @@ export const ONBOARDING_VERSION = "2026-11-28.1";
 
 const STEPS = [
   { id: "welcome", target: "tour-assistant-button", route: "assistant",
-    en: "Welcome to HaqBridge. I will help you find government schemes you qualify for and guide you step by step.",
-    hi: "हकब्रिज में आपका स्वागत है। मैं आपको वे सरकारी योजनाएँ ढूँढने में मदद करूँगा जिनके लिए आप पात्र हैं, और कदम-दर-कदम मार्गदर्शन दूँगा।",
-    pa: "ਹੱਕਬ੍ਰਿਜ ਵਿੱਚ ਤੁਹਾਡਾ ਸੁਆਗਤ ਹੈ। ਮੈਂ ਤੁਹਾਨੂੰ ਉਹ ਸਰਕਾਰੀ ਸਕੀਮਾਂ ਲੱਭਣ ਵਿੱਚ ਮਦਦ ਕਰਾਂਗਾ ਜਿਨ੍ਹਾਂ ਲਈ ਤੁਸੀਂ ਯੋਗ ਹੋ, ਅਤੇ ਕਦਮ-ਦਰ-ਕਦਮ ਰਾਹ ਦਿਖਾਵਾਂਗਾ।" },
+    en: "Welcome to Fairshare. I will help you find government schemes you qualify for and guide you step by step.",
+    hi: "Fairshare में आपका स्वागत है। मैं आपको वे सरकारी योजनाएँ ढूँढने में मदद करूँगा जिनके लिए आप पात्र हैं, और कदम-दर-कदम मार्गदर्शन दूँगा।",
+    pa: "Fairshare ਵਿੱਚ ਤੁਹਾਡਾ ਸੁਆਗਤ ਹੈ। ਮੈਂ ਤੁਹਾਨੂੰ ਉਹ ਸਰਕਾਰੀ ਸਕੀਮਾਂ ਲੱਭਣ ਵਿੱਚ ਮਦਦ ਕਰਾਂਗਾ ਜਿਨ੍ਹਾਂ ਲਈ ਤੁਸੀਂ ਯੋਗ ਹੋ, ਅਤੇ ਕਦਮ-ਦਰ-ਕਦਮ ਰਾਹ ਦਿਖਾਵਾਂਗਾ।" },
   { id: "language", target: "tour-language-picker", route: "profile",
     en: "Choose your language here. You can change it at any time.",
     hi: "यहाँ अपनी भाषा चुनें। आप इसे कभी भी बदल सकते हैं।",

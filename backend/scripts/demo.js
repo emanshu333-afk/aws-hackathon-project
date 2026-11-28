@@ -22,7 +22,7 @@ const iso = (d) => d.toISOString().slice(0, 10);
 const yearsAgo = (y, plusDays = 0) => { const d = new Date(); d.setUTCFullYear(d.getUTCFullYear() - y); d.setUTCDate(d.getUTCDate() + plusDays); return iso(d); };
 
 const meta = await call("GET", "/meta");
-console.log(c.b("Scheme Saathi — Intelligent Government Scheme Discovery (demo)"));
+console.log(c.b("Fairshare — Intelligent Government Scheme Discovery (demo)"));
 console.log(c.d(`Server ${BASE} | AI: ${meta.integrations.ai ? "enabled" : "OFF (offline mode)"} | data.gov.in: ${meta.integrations.governmentData ? "enabled" : "off"} | translation: ${meta.integrations.translation.filter((p) => p.available).map((p) => p.name).join(", ") || "none"}`));
 const schemes = await call("GET", "/schemes");
 console.log(c.d(`${schemes.total} reviewed, source-backed schemes active.`));
@@ -34,8 +34,8 @@ tagged("ENGINE", "Account created; access token issued.");
 
 // 2. Guided onboarding
 title("Guided onboarding tour in Hindi");
-const tour = await call("GET", "/me/assistant/tour?lang=hi", null, sita);
-tagged(tour.translated ? (tour.provider === "gemini" ? "LIVE" : "CACHED") : "FALLBACK", `${tour.steps.length} steps via ${tour.provider}. First: "${tour.steps[0].text.slice(0, 90)}…"`);
+const tour = await call("GET", "/me/onboarding?lang=hi", null, sita);
+tagged("ENGINE", `${tour.steps.length} local steps (${tour.reviewStatus}). First: "${tour.steps[0].text}"`);
 
 // 3. Personalised discovery
 title("Profile answers → personalised scheme discovery");
@@ -94,7 +94,7 @@ tagged("ENGINE", `Arjun (carpenter, repaid MUDRA loan): PM Vishwakarma + MUDRA =
 title("Multilingual assistant (Hindi), grounded in official citations");
 const t0 = Date.now();
 const chat = await call("POST", "/me/assistant/chat", { message: "उज्ज्वला योजना के लिए कैसे आवेदन करें और कौन से दस्तावेज़ चाहिए?", language: "hi" }, sita);
-tagged(chat.mode === "ai" ? "LIVE" : "FALLBACK", `(${((Date.now() - t0) / 1000).toFixed(1)}s, ${chat.citations.length} citations, grounded=${chat.grounded})`);
+tagged(chat.mode === "ai" ? (chat.timings?.model === "cache" ? "CACHED" : "LIVE") : chat.mode === "verified_template" ? "ENGINE" : "FALLBACK", `(${((Date.now() - t0) / 1000).toFixed(1)}s, ${chat.citations.length} citations, grounded=${chat.grounded})`);
 console.log("  " + chat.answer.split("\n").slice(0, 8).join("\n  "));
 if (chat.citations[0]) console.log(c.d(`  [${chat.citations[0].n}] ${chat.citations[0].url}`));
 

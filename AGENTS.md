@@ -2,7 +2,7 @@
 
 ## What this is
 
-The backend for an Intelligent Government Scheme Discovery and Eligibility Platform (hackathon). It lives in `backend/`. Read PROJECT_STATUS.md first, then ARCHITECTURE.md.
+The backend for an Intelligent Government Scheme Discovery and Eligibility Platform (hackathon). It lives in `backend/`. Read CODEX_HANDOFF.md for the current checkpoint, then PROJECT_STATUS.md and ARCHITECTURE.md for history.
 
 ## Non-negotiable rules
 
@@ -21,7 +21,7 @@ The backend for an Intelligent Government Scheme Discovery and Eligibility Platf
 | Command | Purpose |
 |---|---|
 | `npm run dev` / `npm start` | Server (seeds curated schemes at boot; schedules the nightly job) |
-| `npm test` | 89 tests (needs `.env.test` with a UTF8 `tech4society_test` DB) |
+| `npm test` | Full suite (needs `.env.test` with a UTF8 `tech4society_test` DB) |
 | `npm run lint` | ESLint |
 | `npm run schemes:verify` | Live re-check of all citations |
 | `npm run ingest [url…]` | AI ingestion → review queue |
@@ -48,6 +48,6 @@ The backend for an Intelligent Government Scheme Discovery and Eligibility Platf
 ## Gotchas
 
 - In Git Bash, Vitest fails with `reading 'config'` because of drive-letter casing. Use PowerShell.
-- Some government servers omit intermediate certificates. The fetcher fixes this via AIA. Never set `rejectUnauthorized:false` for real requests.
+- Official evidence retrieval requires verified HTTPS. Preserve fail-closed TLS and the independent corroboration gate for the five legacy Punjab entries.
 - Gemini latency is high when thinking is on. Keep `thinkingBudget: 0` for interactive calls.
 - An old server process may hold port 5000 (see PROJECT_STATUS.md).

@@ -7,6 +7,18 @@ const spec = JSON.parse(fs.readFileSync(file, "utf8"));
 const B = "bearer", A = "admin", P = "public";
 // [method, path, auth, tag, summary, example request body?]
 const E = [
+  ["post","/api/v1/tools/scam-check",P,"Tools","Local claim and URL analysis. No raw message retention or external lookup.",{message:"PMSBY: annual premium ₹20",language:"en"}],
+  ["get","/api/v1/me/pathfinder",B,"Documents","Hypothetical plan with default constraints"],
+  ["post","/api/v1/me/pathfinder",B,"Documents","Compare feasible document acquisition plans",{budgetInr:100,allowUnknownCostWithBudget:false}],
+  ["post","/api/v1/me/eligibility/{schemeId}/receipt",B,"Eligibility","Issue an owner-scoped decision receipt",{includeAnswers:false}],
+  ["get","/api/v1/me/receipts",B,"Eligibility","Latest 50 receipt summaries"],
+  ["get","/api/v1/me/receipts/{id}",B,"Eligibility","Recompute recorded rule version with current facts"],
+  ["get","/api/v1/me/onboarding",B,"Assistant","First-login state and offline tour (query: lang)"],
+  ...["complete","skip","restart"].map(action=>["post","/api/v1/me/onboarding/"+action,B,"Assistant","Update onboarding state and return tour",{language:"pa"}]),
+  ["get","/api/v1/me/documents/discrepancies",B,"Documents","Potential differences between confirmed documents and profile"],
+  ["get","/api/v1/admin/human-review-queue",A,"Admin","Evidence checklist and conditions awaiting human review"],
+  ["get","/api/v1/admin/source-review-tasks",A,"Admin","Changed sources awaiting review"],
+  ["post","/api/v1/admin/rule-versions/{id}/human-verify",A,"Admin","Explicit human sign-off after evidence review",{notes:"Record what you independently checked"}],
   ["get", "/api/v1/meta", P, "Meta", "Languages, feature flags, integration status, profile field catalog, states"],
   ["get", "/api/v1/schemes", P, "Schemes", "List approved schemes (query: category, search)"],
   ["get", "/api/v1/schemes/{id}", P, "Schemes", "Scheme detail: rules with citations, documents, procedure, compatibility, verification"],
@@ -69,9 +81,17 @@ for (const [method, path, auth, tag, summary, example] of E) {
     },
   };
   if (path.includes("/upload")) op.requestBody = { required: true, content: { "multipart/form-data": { schema: { type: "object", properties: { file: { type: "string", format: "binary" }, consentToAi: { type: "string", enum: ["true", "false"] }, docType: { type: "string" } }, required: ["file"] } } } };
+  if(path.endsWith("/receipt") || path.endsWith("/ingestion/run")){
+    const status=path.endsWith("/receipt")?201:202;op.responses[status]=op.responses[200];delete op.responses[200];
+  }
+  if(path.endsWith("/human-verify")||path.endsWith("/simulate"))op.responses[422]=errorRef;
+  if(path.endsWith("/scam-check")){
+    op.requestBody.content["application/json"].schema={type:"object",additionalProperties:false,required:["message"],properties:{message:{type:"string",minLength:1,maxLength:4000},language:{enum:["en","hi","pa"]},schemeId:{type:"string",pattern:"^[a-z0-9_]{2,60}$"}}};
+    op.responses[200].content["application/json"].schema.properties.data={type:"object",required:["result","schemeMatch","claims","links","riskIndicators","matchedSchemes","safeActions","ruleVersion","coverage","lastVerifiedAt","stored"],properties:{result:{enum:["CONTRADICTED","SUSPICIOUS","UNVERIFIED","CHECKED_CLAIMS_SUPPORTED"]},schemeMatch:{enum:["MATCHED","MULTIPLE_OR_AMBIGUOUS","UNVERIFIED_SCHEME"]},stored:{const:false},...Object.fromEntries(["claims","links","matchedSchemes"].map(k=>[k,{type:"array",items:{type:"object"}}])),...Object.fromEntries(["riskIndicators","safeActions"].map(k=>[k,{type:"array",items:{type:"string"}}])),ruleVersion:{type:"string"},coverage:{type:"string"},lastVerifiedAt:{type:["string","null"]}}};
+  }
   spec.paths[path] = { ...(spec.paths[path] ?? {}), [method]: op };
 }
-spec.info.title = "Scheme Saathi API — Intelligent Government Scheme Discovery";
+spec.info.title = "Fairshare API — Intelligent Government Scheme Discovery";
 spec.info.description = "Deterministic, source-backed eligibility engine. AI explains and extracts; it never decides eligibility. See API.md for full examples.";
 fs.writeFileSync(file, JSON.stringify(spec, null, 2) + "\n");
 console.log(`OpenAPI now documents ${Object.keys(spec.paths).length} paths.`);

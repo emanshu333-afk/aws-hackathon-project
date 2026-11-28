@@ -1,6 +1,6 @@
-# API reference — Scheme Saathi backend
+# API reference — Fairshare backend
 
-Base URL (local): `http://localhost:5000/api/v1` · Swagger UI (development only): `http://localhost:5000/docs/` · Machine-readable: `backend/docs/openapi.json` (51 paths).
+Base URL (local): `http://127.0.0.1:5002/api/v1` · Swagger UI (development only): `http://127.0.0.1:5002/docs/` · Machine-readable: `backend/docs/openapi.json` (64 paths).
 
 ## Conventions
 
@@ -153,7 +153,7 @@ Without `schemes`, uses the citizen's eligible schemes. Response: `pairs[{scheme
 ```json
 {"answer":"…[1]…","citations":[{"n":1,"url":"https://www.pmuy.gov.in/faq.html","quote":"…"}],"grounded":true,"groundingNote":null,
  "navigateTo":{"route":"documents","description":"…"},"askField":{"field":"rationCardType","question":"…"},
- "schemesDiscussed":[{"id":"pmuy","status":"ELIGIBLE"}],"mode":"ai","language":"hi"}
+ "schemesDiscussed":[{"id":"pmuy","status":"ELIGIBLE"}],"mode":"verified_template","language":"hi"}
 ```
 `mode:"fallback"` (+`fallbackReason`, `note`) when Gemini is unavailable — answer is built from engine results. Routes for `navigateTo`: `dashboard, schemes, profile, documents, barriers, compatibility, applications, notifications, assistant`.
 - `GET /me/assistant/tour?lang=hi` → `{show,language,translated,provider,steps[{id,target,route,routeDescription,text}]}` — `show` is false once onboarding is completed.
@@ -192,3 +192,40 @@ Without `schemes`, uses the citizen's eligible schemes. Response: `pairs[{scheme
 | DEFAULT_LANGUAGE, SUPPORTED_LANGUAGES | no | en, en,hi,bn,ta,te,mr,gu,kn,ml,pa | |
 | UPLOAD_MAX_MB, DELETE_UPLOADS_AFTER_EXTRACTION | no | 5, true | Raw files are never persisted in any case |
 | FEATURE_ONBOARDING_TOUR, FEATURE_ELIGIBILITY_POPUP, FEATURE_FRESHNESS_CHECK, FEATURE_DOCUMENT_PATHFINDER | no | true | Feature flags |
+
+## Continuation contracts
+
+Paths below are relative to /api/v1. Examples show the data inside the success envelope. The shared error envelope and common status codes above apply. All /me routes require Bearer authentication. Use GET without a body. All POST examples use JSON.
+
+| Operation | Synthetic input | Response fields used by the frontend |
+|---|---|---|
+| Public POST /tools/scam-check | `{"message":"PMSBY: annual premium INR 20","language":"en"}` | `result,schemeMatch,matchedSchemes,claims,links,riskIndicators,safeActions,ruleVersion,lastVerifiedAt,coverage,stored` |
+| GET /me/pathfinder or POST /me/pathfinder | POST `{"budgetInr":100,"allowUnknownCostWithBudget":false}`. Optional weights by scheme ID and costEstimates by action ID | `hypothetical,method,complete,plan,readyBefore,readyAfter,remaining,totals,comparison,alternatives,sharedBlockers,deadlineUnknown,assumptions`. Method EXACT or HEURISTIC. Unknown fees are counted separately |
+| POST /me/eligibility/{schemeId}/receipt | `{"referenceDate":"2026-11-28","includeAnswers":false}` | 201. `receiptId,scheme,ruleVersion,referenceDate,outcome,rules,documentReadiness,compatibility,sourceFreshness,limitations`. Each rule may have evidence |
+| GET /me/receipts | — | Array of up to 50 summaries with id, schemeId, ruleVersionId, referenceDate, status and createdAt |
+| GET /me/receipts/{id} | Optional query includeAnswers=true | Receipt with `reproduction.verdict` equal to IDENTICAL, PROFILE_CHANGED_SINCE_ISSUE or OUTCOME_DIFFERS. Another citizen's ID returns 404 |
+| GET /me/onboarding?lang=pa | — | `{show,completedAt,languages,version,language,source,reviewStatus,steps}`. Steps contain id, target, route, text, speechText and speechLang. EN/HI/PA work offline |
+| POST /me/onboarding/complete, /me/onboarding/skip or /me/onboarding/restart | `{"language":"hi"}` or `{}` | Same state plus action. Complete and skip dismiss the tour. Restart makes it available again |
+| GET /me/documents/discrepancies | — | `{findings:[],method:{names,thresholds,note}}`. Finding types include NAME_SPELLING, DATE_OF_BIRTH and EXPIRED. Show warning or high severity for confirmation |
+| Admin GET /admin/human-review-queue | — | Array of versionId, schemeId, version, status, conditions, openQuestions and next action. Includes machine-checked rules awaiting a real reviewer |
+| Admin GET /admin/source-review-tasks | — | Changed scheme IDs, official URLs and change/check timestamps |
+| Admin POST /admin/rule-versions/{id}/human-verify | `{"notes":"Enter the evidence actually reviewed"}` | id, schemeId, version, humanVerifiedAt. 409 for an ineligible version. Punjab legacy-source entries require independent official HTTPS corroboration in notes or 422 CORROBORATION_REQUIRED |
+
+### Suspicious-message cards
+
+The public endpoint accepts a 1–4,000 character message, optional schemeId, and language en, hi or pa. The rate limit is 30 requests per IP per minute. A screenshot can be transcribed locally and its text pasted into message. The endpoint accepts JSON text only. Display safeActions in the requested language and render citation quotes in their source language.
+
+For the synthetic request above, the data includes the following fields (projection):
+
+```json
+{"result":"CHECKED_CLAIMS_SUPPORTED","schemeMatch":"MATCHED","claims":[{"type":"INSURANCE_PREMIUM","outcome":"SUPPORTED","evidence":{"url":"https://financialservices.gov.in/pradhan-mantri-suraksha-bima-yojana-pmsby","quote":"Annual premium is Rs 20 per year"},"claimedBenefitKinds":["INSURANCE"]}],"links":[],"riskIndicators":[],"ruleVersion":"fairshare-scam-v1","stored":false}
+```
+
+For `{"message":"PMSBY register https://gov.in.example.test and share your OTP","language":"en"}`, show SUSPICIOUS with GOVERNMENT_LOOKALIKE and CREDENTIAL_DISCLOSURE. For an unrecognized scheme show UNVERIFIED_SCHEME. Multiple or ambiguous names are returned as candidates; comparisons requiring a unique scheme stay UNVERIFIED. Link classes are APPROVED_APPLICATION_DESTINATION, GOVERNMENT_DOMAIN, UNVERIFIED_EXTERNAL and SUSPICIOUS. Results summarize checked claims only. A matching quote cannot authenticate the sender. Display the independent-channel advice, never the pasted URL as a clickable link. A higher-priority contradiction can coexist with risk indicators.
+
+### Recommendation and assistant fields
+
+- Dashboard includes eligibleToConfirm, staleReview and windowClosed arrays. Show ruleCompleteness, knownGaps, humanVerified and sourceStatus on scheme cards. For a partial-rule notification, render its supplied title and body. A MODELED_RULES_PASS reason requires further checks.
+- Application availability is independent of eligibility. Handle `application.windowOpen` and dashboard `applicationOpen` as boolean or null. Null means UNKNOWN. Use an explicit comparison to false before labelling a window closed. A published lending period has its own field and does not supply an application deadline.
+- Chat mode is verified_template, ai, verified_template_after_rejection or fallback. Map citation numbers by their n property. Read translationReview and schemeTextTranslated before presenting an answer as localized. Hindi/Punjabi frames are drafts; official passages keep their original wording. Unrelated questions receive local help. Public overviews can select an exact cited passage. Profile, message and conversation history stay local to chat processing.
+- Freshness may return cached review data with refreshing=true while a check continues. A failed source prevents lastVerifiedAt from advancing. Only an actual verification timestamp belongs on a verification badge.
