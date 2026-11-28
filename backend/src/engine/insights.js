@@ -52,7 +52,7 @@ export function compatibilityReport(evaluations, selectedIds) {
   for (let i = 0; i < pool.length; i++)
     for (let j = i + 1; j < pool.length; j++) pairs.push(compatibilityOf(pool[i].scheme, pool[j].scheme));
   // Greedy: keep highest-value schemes, drop ones with a CONFLICTING pair.
-  const ordered = [...pool].sort((x, y) => (y.scheme.benefitValueInr ?? 0) - (x.scheme.benefitValueInr ?? 0));
+  const ordered = pool.filter(e => e.result.application.windowOpen !== false).sort((x, y) => (y.scheme.benefitValueInr ?? 0) - (x.scheme.benefitValueInr ?? 0));
   const chosen = [];
   const excluded = [];
   for (const e of ordered) {

@@ -111,7 +111,7 @@ export function buildContext(evaluations, focusIds) {
   return { text: lines.join("\n"), sources };
 }
 
-const SYSTEM = "Select relevant official evidence for a public scheme overview. Return a verbatim passage and its source number. Never infer eligibility.";
+const SYSTEM = "Select one public evidence record. Copy its entire quote field exactly into answer, including punctuation. Put that record's n in the citations array. Do not add brackets, a translation or commentary to answer. Never infer eligibility.";
 
 // ---------------------------------------------------------------------------
 // Intents answered deterministically (no AI): faster, offline-capable and always cited.
@@ -284,8 +284,8 @@ export function makeAssistant({ ai, translator, store, deadlineMs=3000 }) {
       let timer;
       const timeout = new Promise((_, reject)=>{ timer=setTimeout(()=>reject(Object.assign(Error(),{code:"TIMEOUT"})),deadlineMs+500); });
       const {output, model, cached} = await Promise.race([timeout, ai.generate({
-        system: SYSTEM, prompt, cache: cacheKey("public-overview-v2",sources,language),
-        responseSchema:{type:"OBJECT",properties:{answer:{type:"STRING"},citations:{type:"ARRAY",items:{type:"INTEGER"}}},required:["answer","citations"]},
+        system: SYSTEM, prompt, cache: cacheKey("public-overview-v3",sources,language),
+        responseSchema:{type:"OBJECT",properties:{answer:{type:"STRING",enum:[...new Set(sources.map(c=>c.quote))]},citations:{type:"ARRAY",items:{type:"INTEGER"}}},required:["answer","citations"]},
         validate:answerValidator, timeoutMs:deadlineMs, feature: "assistant", actorId,
       })]).finally(()=>clearTimeout(timer));
       mark("modelMs", t);
@@ -311,7 +311,7 @@ export function makeAssistant({ ai, translator, store, deadlineMs=3000 }) {
       await reservation?.release();
       mode = e.code === "UNSUPPORTED_CLAIMS" ? "verified_template_after_rejection" : e.code === "PLAN_AI_LIMIT_REACHED" ? "verified_template_plan_limit" : "fallback";
       t = performance.now();
-      const tpl = await templateAnswer({ intent: "ELIGIBILITY", focus, evaluations, language, schemes });
+      const tpl = await templateAnswer({ intent: sources.length ? "BENEFIT" : "ELIGIBILITY", focus, evaluations, language, schemes });
       mark("templateMs", t);
       out = { answer: tpl.answer, citations: [], navigateTo: "dashboard" };
       out.templateCitations = tpl.citations;

@@ -1,5 +1,8 @@
 # Incomplete features and external blockers (be honest in the UI)
 
+RC on 2026-11-29: one live Gemini answer passed grounding in 19.46 s after four calls, earlier probes fell back and Groq was fault-tested with simulated responses. Dashboard and pathfinder can return unknown compatibility or issuer-confirmation steps. Keep these states visible. Product UI integration still needs acceptance on Sparsh’s build.
+
+
 | Item | Status | What the frontend should do |
 |---|---|---|
 | Real payments | **Blocked**: no payment provider/merchant account selected. Only the clearly labelled sandbox works (refused in production). | Show the sandbox label; hide "simulate" buttons when `/meta` → `billing.sandbox` is false; never call sandbox payments revenue. |

@@ -1,5 +1,16 @@
 # Fairshare continuation
 
+## Current release candidate · 2026-11-29
+
+Resume from local branch `backend/foundation`, feature checkpoint `f645c3e` and the subsequent local verification and documentation commits. Sections below this update are historical. The core is ready to freeze for Sparsh. No API route was removed. For observed results, weighted criteria and source-review links, read [the current release report](FAIRSHARE_BACKEND_REPORT.md). For security parameters, algorithm variants and judge questions, read [the technology guide](FAIRSHARE_TECHNOLOGY_GUIDE.md).
+
+- Reproduction from `backend/`: `npm ci`, `npm run db:generate`, `npm run db:test:migrate`, `npm test`, `npm run lint`, `npm run release:check`, `npm run benchmark`. The browser check requires an isolated local database named tech4society_test and a compatible browser. Windows uses installed Chrome, Linux uses `npx playwright-core install --with-deps chromium`. The live operations use the development environment separately.
+- Verified baseline 215 tests/73 scenarios. Recovery baseline 223 tests. Final RC 224 tests/77 scenarios. Browser performed real login and Run All. Local HTTP measurements cover cached discovery, authenticated dashboard and deterministic chat. The complete offline demo passed.
+- Live Gemini verified once in 19.46 s on gemini-3.1-flash-lite using four provider calls. On the demo machine use `npm run ai:smoke` once when provider availability changes. It exits nonzero on fallback. Earlier probes saw high demand, timeouts and a rejected quote. The final Gemini schema constrains answer choices to public passages, and the service checks the selected citation independently. Groq needs operator-supplied GROQ_API_KEY and GROQ_MODEL and one successful uncached grounded response. Keep provider keys out of handoff files. Lab failover is simulated.
+- Reviewer tasks: confirm NFBS age boundaries and current PMAY-G exclusions against the linked source revisions, independently corroborate the five withheld Punjab entries, record sign-off on three NSAP page changes, and source per-issuer renewal prerequisites and scheme compatibility. Pending items stay unpublished or unknown as applicable.
+- External acceptance: Sparsh to exercise product UI, CI owner to observe the first hosted job after authorized publication, billing owner to connect a real payment provider. Real benefit receipt, production operations, backups and privacy review remain outstanding. Continue feature development only for a verified regression or new evidence.
+
+
 ## A. Starting state
 Started on backend/foundation at 197b0f0. No staged or frontend changes. Claude left edits to backend/src/{app,config,data/schemes,engine/optimizer,modules/{admin,citizen,schemes}/routes,services/{assistant,citizen,documents,scheme-store,sources}}.js and backend/tests/optimizer.test.js. New files were engine/discrepancy.js and services/{onboarding,receipts,review-queue}.js under backend/src. Prior 102 passes predate the latest assistant rewrite.
 

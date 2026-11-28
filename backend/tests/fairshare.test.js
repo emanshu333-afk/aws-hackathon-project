@@ -386,8 +386,10 @@ describe.skipIf(!configured)("FairShare platform features with PostgreSQL", () =
       const { token } = await register();
       const other = await register();
       const key = `chat-${randomUUID()}`;
-      const first = (await as(token).post("/me/assistant/chat").set("Idempotency-Key", key).send({ message: "Tell me about Mudra", language: "en" }).expect(200)).body.data;
-      const again = (await as(token).post("/me/assistant/chat").set("Idempotency-Key", key).send({ message: "Tell me about Mudra", language: "en" }).expect(200)).body.data;
+      const send = () => as(token).post("/me/assistant/chat").set("Idempotency-Key", key).send({ message: "Tell me about Mudra", language: "en" }).expect(200);
+      const replies = (await Promise.all([send(), send()])).map(r=>r.body.data);
+      const first = replies.find(r=>!r.replayed), again = replies.find(r=>r.replayed);
+      expect((await send()).body.data.replayed).toBe(true);
       expect(first.quota).toMatchObject({ used: 1 });
       expect(again).toMatchObject({ replayed: true, quota: { used: 1 } });
       expect((await as(token).get("/me/billing/usage").expect(200)).body.data.features.aiAssistant.used).toBe(1);

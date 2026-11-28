@@ -1,5 +1,22 @@
 # FairShare — judge presentation guide
 
+## Release-candidate rehearsal · 10 minutes
+
+| Time | Action | What the audience can verify |
+|---|---|---|
+| 0:00–1:00 | Open the local System Lab as an admin. Explain synthetic accounts and published scheme citations. | The UI calls the same services as the citizen API. |
+| 1:00–2:15 | Run **profile-contradiction**. Compare the incompatible incomes with the returned question. | Only the affected facts become unknown. The engine exposes its reasons. |
+| 2:15–3:30 | Run **renewal-boundary** and the closed-window scenario. | A document remains usable through its expiry date in India. Policy eligibility and permission to apply today are separate. |
+| 3:30–4:30 | Run **scam-application-deadline**. Open the returned evidence or identify the labelled fixture. | A matched date, a contradicted date and an unverified claim have different meanings. |
+| 4:30–6:00 | Show document and portfolio optimization. | In 300 synthetic document problems, exact averaged 3.53 visits, deduplicated 3.94 and independent 7.85. In 30/50 synthetic 24-node conflict graphs greedy missed the optimum. |
+| 6:00–7:15 | Show a security scenario for account ownership or encrypted facts. Show a replayed sandbox webhook. | A foreign account receives 404. Processing a duplicate signed event cannot extend membership twice. |
+| 7:15–8:15 | Show the Free quota and sandbox Plus activation. | The server applies limits. Fake checkout demonstrates entitlements and refund/expiry behavior. |
+| 8:15–9:15 | Run **secondary-failover**, then show a deterministic answer. If a preflight `npm run ai:smoke` succeeded, show its uncached model and result separately. | The Lab uses a simulated provider. One real PMSBY overview succeeded in 19.46 s. Previous requests fell back or failed the quote check. A template is explicitly labelled. |
+| 9:15–10:00 | Click Run All, show the counts and close on a cited result. | Chrome measured 77 passed, zero failed/blocked in 4.083 s. The audience can inspect each result. |
+
+**If asked about accuracy**, distinguish exact optimization on the supplied graph from completeness of the official catalogue. **If asked about reach**, distinguish the local cached discovery test (160 requests, p95 16.59 ms) from a production traffic claim. **If asked what the team built**, point to the rule/evidence mapping, portfolio objective, conservative clarification and renewal decisions, metering and executable Lab. PostgreSQL, established graph algorithms and model APIs supply components. [Full technical Q&A](FAIRSHARE_TECHNOLOGY_GUIDE.md)
+
+
 For the presenting team. Every number below was measured in this repository; anything simulated is labelled. Detailed engineering evidence: `FAIRSHARE_BACKEND_REPORT.md`.
 
 ## 1. Problem

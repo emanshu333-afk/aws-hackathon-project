@@ -8,6 +8,7 @@
 //  - Extracted values are encrypted and held as "pending confirmation"; nothing reaches the
 //    profile until the citizen confirms field by field.
 //  - We do NOT authenticate documents; results are labelled as such.
+import { documentValidity } from "../engine/document-validity.js";
 import { z } from "zod";
 import { DOCUMENTS, DOCUMENT_TYPES } from "../data/documents.js";
 import { extractPdfText } from "./sources.js";
@@ -172,8 +173,7 @@ export function makeDocumentService(db, vault, { ai, citizen }) {
     file.buffer.fill(0);
     const { profile } = await citizen.getProfile(userId);
     const suggestions = profileSuggestions(docType, fields);
-    const today = new Date().toISOString().slice(0, 10);
-    const expired = fields.validUntil && fields.validUntil < today;
+    const expired = documentValidity([{docType, expiresOn: fields.validUntil}])[0].status === "EXPIRED";
     if (expired) warnings.push(`This document appears to have expired on ${fields.validUntil}. Get a renewed copy before applying.`);
     if (suggestions.dateOfBirth && ageOn(suggestions.dateOfBirth) < 0) delete suggestions.dateOfBirth;
     const result = { docType, fields, suggestions, method, warnings, expired: Boolean(expired), inconsistencies: inconsistencies(profile, suggestions) };
@@ -193,25 +193,28 @@ export function makeDocumentService(db, vault, { ai, citizen }) {
     const result = vault.open(row.resultEnc, `extraction:${userId}`);
     const type = docType ?? result.docType;
     if (!type || !DOCUMENT_TYPES.includes(type)) throw Object.assign(new Error("Choose the document type"), { code: "DOC_TYPE_REQUIRED" });
+    const validity = documentValidity([{docType: type, expiresOn: result.fields.validUntil}])[0];
+    const expiry = validity.expiresOn ? new Date(validity.expiresOn) : null;
     const changes = {};
     for (const f of applyFields) if (f in result.suggestions) changes[f] = result.suggestions[f];
     await db.$transaction([
       db.userDocument.upsert({
         where: { userId_docType: { userId, docType: type } },
-        create: { userId, docType: type, source: "UPLOAD_CONFIRMED", dataEnc: vault.seal(result.fields, `doc:${userId}`), expiresOn: result.fields.validUntil ? new Date(result.fields.validUntil) : null },
-        update: { source: "UPLOAD_CONFIRMED", dataEnc: vault.seal(result.fields, `doc:${userId}`), expiresOn: result.fields.validUntil ? new Date(result.fields.validUntil) : null },
+        create: { userId, docType: type, source: "UPLOAD_CONFIRMED", dataEnc: vault.seal(result.fields, `doc:${userId}`), expiresOn: expiry },
+        update: { source: "UPLOAD_CONFIRMED", dataEnc: vault.seal(result.fields, `doc:${userId}`), expiresOn: expiry },
       }),
       db.documentExtraction.update({ where: { id: row.id }, data: { status: "CONFIRMED", resultEnc: vault.seal({ confirmed: true }, `extraction:${userId}`) } }),
     ]);
     const { profile } = await citizen.getProfile(userId);
-    const documents = [...new Set([...(profile.documents ?? []), ...(result.expired ? [] : [type])])];
+    const documents = [...new Set([...(profile.documents ?? []), ...(validity.status === "EXPIRED" ? [] : [type])])];
     const saved = await citizen.saveProfile(userId, { ...changes, documents });
-    return { docType: type, appliedFields: Object.keys(changes), addedToDocuments: !result.expired, newlyEligible: saved.newlyEligible };
+    return { docType: type, appliedFields: Object.keys(changes), addedToDocuments: validity.status !== "EXPIRED", newlyEligible: saved.newlyEligible };
   }
 
   async function list(userId) {
     const docs = await db.userDocument.findMany({ where: { userId }, select: { docType: true, source: true, expiresOn: true, createdAt: true } });
-    return docs.map((d) => ({ ...d, name: DOCUMENTS[d.docType]?.name ?? d.docType, expired: d.expiresOn ? d.expiresOn < new Date() : false }));
+    const validity = documentValidity(docs);
+    return docs.map((d, i) => ({ ...d, name: DOCUMENTS[d.docType]?.name ?? d.docType, expired: validity[i].status === "EXPIRED" }));
   }
 
   return { processUpload, confirm, list };

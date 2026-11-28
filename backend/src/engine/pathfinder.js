@@ -1,3 +1,4 @@
+import { istDate } from "./fields.js";
 // Bridge between the rules engine and the optimizer (pure).
 // Targets are applications the citizen is ALREADY policy-eligible for (status ELIGIBLE), or
 // becomes eligible for only by establishing a legitimately obtainable fact (a bank account).
@@ -64,7 +65,7 @@ export function buildProblem(schemes, profile = {}, { now = new Date(), weights 
 /** Run the optimizer + the independent-checklist baseline on real scheme data. */
 export function pathfinder(schemes, profile, opts = {}) {
   const { problem, notConsidered, renewals } = buildProblem(schemes, profile, opts);
-  const options = { budgetInr: opts.budgetInr ?? null, allowUnknownCostWithBudget: opts.allowUnknownCostWithBudget ?? false, today: (opts.now ?? new Date()).toISOString().slice(0, 10) };
+  const options = { budgetInr: opts.budgetInr ?? null, allowUnknownCostWithBudget: opts.allowUnknownCostWithBudget ?? false, today: istDate(opts.now ?? new Date()).iso };
   const result = optimize(problem, options);
   const base = baseline(problem, options);
   const evidenceName = (e) => (e.startsWith("fact:") ? (e === "fact:hasBankAccount" ? "Bank account" : e.slice(5)) : DOCUMENTS[e]?.name ?? e);

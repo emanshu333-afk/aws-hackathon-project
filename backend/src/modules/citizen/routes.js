@@ -322,6 +322,9 @@ export function citizenRoutes({ db, config, vault, store, citizen, documents, as
       ({ profile, subject } = ctx);
     }
     const meter = billing ? { reserve: () => billing.reserve(req.user.id, "aiAssistant") } : null;
+    // Another request may have reserved this key while the profile or member was loading.
+    const inFlight = replayKey && replays.get(replayKey);
+    if (inFlight && Date.now() - inFlight.at < IDEMPOTENCY_TTL) return ok(res, { ...(await inFlight.promise), replayed: true });
     const work = assistant.chat({ message: req.body.message, language, profile, history: req.body.history, meter, actorId: req.user.id }).then((o) => ({ ...o, subject }));
     if (replayKey) {
       remember(replayKey, work);

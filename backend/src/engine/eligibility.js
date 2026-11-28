@@ -176,8 +176,9 @@ export function evaluateScheme(scheme, version, profile, { now = new Date() } = 
   const blocking = decisive(version.rules, facts);
   const failed = blocking.filter((l) => l.result === FAIL);
   const unknown = blocking.filter((l) => l.result === UNKNOWN);
-  const deadline = version.deadline ?? version.assurance?.applicationWindow?.until ?? scheme.deadline ?? null;
   const window = version.assurance?.applicationWindow;
+  const citedEnd = window?.citation?.quote && window.citation.url && ["OPEN", "CLOSED"].includes(window.status) ? window.until : null;
+  const deadline = version.deadline ?? citedEnd ?? scheme.deadline ?? null;
   const closed = scheme.status === "CLOSED" || window?.status === "CLOSED" || (deadline && facts.today > String(deadline).slice(0,10));
   const windowStatus = closed ? "CLOSED" : window?.status === "OPEN" && window.citation?.quote ? "OPEN" : "UNKNOWN";
   const windowOpen = windowStatus === "UNKNOWN" ? null : windowStatus === "OPEN";

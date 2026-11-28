@@ -1,3 +1,4 @@
+import { istDate } from "./fields.js";
 // Cross-document discrepancy detection (pure).
 // Names: normalised Levenshtein similarity. Normalisation: Unicode NFKD, strip diacritics,
 // lowercase, remove honorifics (mr, mrs, ms, smt, shri, sri, kumari, km, dr, late), replace
@@ -46,7 +47,7 @@ export function nameSimilarity(a, b) {
  * docs: [{ docType, fields: { nameOnDocument?, dateOfBirth?, validUntil? } }]
  * profile: citizen facts (dateOfBirth). Returns findings; never decides eligibility.
  */
-export function findDiscrepancies(docs, profile = {}, { today = new Date().toISOString().slice(0, 10) } = {}) {
+export function findDiscrepancies(docs, profile = {}, { today = istDate(new Date()).iso } = {}) {
   const findings = [];
   const named = docs.filter((d) => d.fields?.nameOnDocument);
   for (let i = 0; i < named.length; i++)

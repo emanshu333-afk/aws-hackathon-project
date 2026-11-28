@@ -1,5 +1,8 @@
 > **Superseded:** the complete frontend handoff now lives in [FRONTEND_HANDOFF/](FRONTEND_HANDOFF/README.md) (integration guide, API reference, tested client, example responses, Postman, OpenAPI).
 
+The 2026-11-29 release adds clarification prompts, document validity, renewal guidance and secondary-provider model identifiers. Sparsh’s integration notes and null semantics are in [the handoff API reference](FRONTEND_HANDOFF/API.md). The existing API routes and envelope are compatible. The shipped browser test covers the System Lab.
+
+
 # Frontend handoff
 
 Written for the frontend developer(s). There is **no frontend in this repository yet**; everything below is ready to connect to. Full endpoint shapes are in [API.md](API.md); the auth/refresh client pattern is in [backend/docs/FRONTEND_HANDOFF.md](backend/docs/FRONTEND_HANDOFF.md) (unchanged and still valid).

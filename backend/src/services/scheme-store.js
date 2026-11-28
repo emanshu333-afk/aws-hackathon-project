@@ -203,7 +203,7 @@ export function toScheme(row) {
       ? {
           id: v.id, version: v.version, origin: v.origin, rules: v.rules, documents: v.documents, benefits: v.benefits, procedure: v.procedure,
           compatibility: v.compatibility, caveats: v.caveats, reviewedAt: v.reviewedAt, assurance: v.assurance ?? {},
-          deadline: v.assurance?.applicationWindow?.until ?? null,
+          deadline: v.assurance?.applicationWindow?.status === "OPEN" && v.assurance.applicationWindow.citation?.quote && v.assurance.applicationWindow.citation?.url ? v.assurance.applicationWindow.until ?? null : null,
           humanVerified: Boolean(v.humanVerifiedAt), humanVerifiedAt: v.humanVerifiedAt ?? null,
         }
       : null,

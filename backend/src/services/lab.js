@@ -143,12 +143,12 @@ export function makeLab(services, { getApp }) {
 
   // ---------------------------------------------------------------- scenarios
   const scenarios = [
-    S({id:"profile-contradiction",category:"Eligibility",name:"Clarify conflicting household income",expected:"The affected income rule requests clarification.",simulated:"Income answers and policy fixture",explain:ex("Detect an inconsistent total.","A conflicting answer could wrongly approve a family.","Mask the disputed fields before evaluation.","Three-valued rules.","Only explicit contradictions are detected."),async run(){
+    S({id:"profile-contradiction",category:"Eligibility and Conflicts",name:"Clarify conflicting household income",expected:"The affected income rule requests clarification.",simulated:"Income answers and policy fixture",explain:ex("Detect an inconsistent total.","A conflicting answer could wrongly approve a family.","Mask the disputed fields before evaluation.","Three-valued rules.","Only explicit contradictions are detected."),async run(){
       const s=fixtureScheme("lab_income","Income fixture",{all:[fixtureLeaf("income","annualFamilyIncome","lte",200,"Household income ceiling")]});
       const r=evaluateScheme(s,s.version,{annualFamilyIncome:100,annualPersonalIncome:200});
       return {checks:[["Income is unknown",r.status==="NEEDS_MORE_INFORMATION"],["Clarification surfaced",r.clarifications.some(c=>c.code==="INCOME_TOTAL")]],actual:r.status,details:r.clarifications};
     }}),
-    S({id:"renewal-boundary",category:"Documents",name:"Document valid through its expiry day",expected:"Available on the expiry date; excluded from the following day.",simulated:"Dated certificate and IST clock",explain:ex("Check a certificate at midnight.","Expired proof cannot make an application ready.","Compare the civil date and ask the issuer about unverified renewal steps.","Date arithmetic and evidence filtering.","Issuer processing times remain unknown."),async run(){
+    S({id:"renewal-boundary",category:"Document Optimization",name:"Document valid through its expiry day",expected:"Available on the expiry date; excluded from the following day.",simulated:"Dated certificate and IST clock",explain:ex("Check a certificate at midnight.","Expired proof cannot make an application ready.","Compare the civil date and ask the issuer about unverified renewal steps.","Date arithmetic and evidence filtering.","Issuer processing times remain unknown."),async run(){
       const rows=[{docType:"income_certificate",expiresOn:"2026-11-28"}],p={documents:["income_certificate"]};
       const before=documentValidity(rows,new Date("2026-11-28T18:29:59Z")),after=documentValidity(rows,new Date("2026-11-28T18:30:00Z"));
       const plan=renewalSteps(after,[]);

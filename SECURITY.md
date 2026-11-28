@@ -1,5 +1,8 @@
 # Security & privacy
 
+RC on 2026-11-29: optional Groq failover is restricted to the public-evidence assistant path. It receives its own Authorization header at the fixed Groq endpoint. Provider redirects are refused. Both adapters use the same assistant quote/citation gate. A failed or rejected answer refunds the user reservation. Separate provider budgets count dispatched attempts. Groq transport was tested with fixtures. Actual secondary generation is unverified. See [technology guide](FAIRSHARE_TECHNOLOGY_GUIDE.md) for active controls, including the key-rotation tool added after the original review.
+
+
 Status: reviewed on 2026-11-28 against the implemented code. Items marked ✅ are verified by automated tests or direct execution; ⚠️ marks known limitations.
 
 ## Controls

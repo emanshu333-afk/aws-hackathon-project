@@ -1,4 +1,47 @@
-# FairShare backend — implementation report (2026-11-28)
+# FairShare backend implementation report
+
+## Release candidate · 2026-11-29
+
+This section supersedes the historical assessments below. Baseline `2d2ff0b` reproduced at 215 passing tests. The resumed workspace reproduced 223 passing tests. The release candidate reached **224 passing across 14 files, zero failed or skipped**, including PostgreSQL, concurrent requests and frontend route contracts. No schema migration was needed. Use [the technology guide](FAIRSHARE_TECHNOLOGY_GUIDE.md) for the pinned stack, security parameters and algorithm variants.
+
+| Release check | Observed result |
+|---|---|
+| System Lab | 73 existing + 4 new scenarios. Playwright drove Chrome 158.0.8127.37 through login, a single scenario and Run All. 77 passed, 0 failed, 0 blocked, 4.083 s in Run All and 4.565 s on repeat. After recovery, all 77 passed again in 4.307 s. |
+| Isolated local HTTP | 160 cached scheme requests, 8 workers, 0 errors. Median 6.35 ms, p95 16.59 ms, maximum 32.36 ms, 1,013 requests/s. Four workers made 8 authenticated requests to each of dashboard and offline chat. Median/max 27.85/74.05 ms and 14.04/23.08 ms respectively. On the final repeat, discovery p95 was 24.61 ms at 500 requests/s, and dashboard/chat medians were 40.14/19.50 ms, again with zero errors. Recovery run: 880 cached requests/s, 17.64 ms p95, dashboard/chat medians 28.32/15.63 ms and zero errors. Small loopback samples give no production capacity estimate. |
+| Optimizers | On 300 seeded synthetic instances, exact/deduplicated/independent mean costs ₹126.77/₹144.47/₹203.00 and visits 3.53/3.94/7.85. Equal ready counts in all 300. Exact document search p95 0.22 ms. At 24 vertices greedy lost on 30/50 graphs, exact p95 1.48 ms. Costs and conflicts are benchmark assumptions. |
+| Engineering checks | ESLint clean, npm audit 0 known vulnerabilities, six migrations current, offline demo finished. Browser and load jobs ran locally. Hosted workflow execution is unverified. |
+| Official citations | 98 quotes across 14 published schemes, 0 missing or unreachable. Eleven unchanged pages, three changed with rule quotes intact (IGNDPS, IGNOAPS, IGNWPS). Human review is still pending. |
+| Provider smoke | Authenticated Gemini model inventory returned HTTP 200. Original assistant exhausted its ~3 s budget. A direct generation attempt returned HTTP 503 high demand. Uncached assistant probes with revised timing still returned deterministic fallback after provider errors/timeouts. On resumption the model returned unsupported wording, which the evidence gate rejected. The Gemini schema now limits its answer to the supplied quotes. One fresh PMSBY overview returned mode ai, grounded true, gemini-3.1-flash-lite, 19,460 ms and four provider calls. Unavailable or rejected overview requests now return the cited local benefit passage. Secondary credentials unavailable. Simulated Groq failover passed with its own key, public-only input and the same validation path. |
+
+**What changed.** Four cross-field contradictions now prompt clarification and mask the affected facts during evaluation. Known-expired documents are excluded across the citizen profile and planner. An expiring document carries a renewal step, issuer and links. Only approved cited prerequisites can produce a schedulable renewal. Explicit ISO application deadline claims are compared against cited windows, with missing evidence or invalid dates left unverified. Closed windows suppress current opportunities independently of underlying policy eligibility. Unknown scheme combinations retain uncertainty. Chat permits 9 s per provider attempt within a 22 s assistant budget by default. Retries share one citizen reservation while actual provider calls consume the operating budget individually.
+
+### Weighted release assessment
+
+| Subsystem | Weight | Baseline units | RC units | Evidence for change or remaining gap |
+|---|---:|---:|---:|---|
+| Eligibility | 15 | 5/6 | 6/6 | Cross-field clarifications, missing-data and API tests |
+| AI assistant | 12 | 8/9 | 9/9 | Second adapter implemented and fault-tested. One live Gemini result verified. Long-term availability and live Groq remain open. |
+| Scam detector | 8 | 6/7 | 7/7 | Cited deadline matches, mismatches and uncertainty |
+| Conflict | 10 | 6/7 | 6/7 | Additional official compatibility evidence outstanding |
+| Document planner | 8 | 4/5 | 5/5 | Expiry boundary and evidence-gated renewal planning |
+| Portfolio | 10 | 5/7 | 5/7 | Missing real scheme renewal data and independently verified benefit receipt |
+| Family | 8 | 6/6 | 6/6 | Existing tests |
+| Ingestion and verification | 7 | 5/6 | 6/6 | Re-audited expired-scheme handling in evaluation, discovery and planning |
+| Notifications | 6 | 8/8 | 8/8 | Existing tests |
+| Plans and metering | 8 | 6/6 | 6/6 | Existing concurrency/refund tests |
+| Payments | 5 | 3/4 | 3/4 | Signed sandbox only |
+| AI economics | 3 | 3/3 | 3/3 | Existing usage accounting |
+
+Overall = sum of weight × completed fraction = **94.46/100**, previously 86.7. The earlier report documents the weights but omits the denominator for the supplied 89.1% unblocked baseline. Our explicit reconstruction excludes live payments (5/4 points) and externally verified receipt (10/7 points). That reproduces 89.1% at baseline and gives **94.4643/97.3214 = 97.1% unblocked** now. Compatibility and scheme renewal evidence still count against both scores. These percentages measure checklist coverage. They do not measure accuracy on real applicants.
+
+### Decisions on outstanding scheme evidence
+
+- NFBS has stronger evidence for the revised 18–59 age band and ₹20,000 grant. A government order explicitly revises the older thresholds, and a later ministry summary corroborates it. Leave publication and exact boundary wording to the reviewer, retaining both source versions. [Revision order](https://sje.rajasthan.gov.in/Schemes/Central%20Pension3.pdf) · [Ministry summary](https://www.pib.gov.in/PressReleasePage.aspx?PRID=2210378) · [Older FAQ](https://rural.gov.in/sites/default/files/NSAP_FAQ.pdf)
+- PMAY-G continuation through FY 2028–29 supports programme duration. Revised exclusions require rule-by-rule review. The programme end year supplies no individual application deadline. [Cabinet continuation](https://www.pib.gov.in/PressReleasePage.aspx?PRID=2043921) · [Eligibility revisions](https://www.pib.gov.in/PressReleasePage.aspx?PRID=2080091)
+- Five Punjab entries stay withheld. The official service directory corroborates services but does not independently establish every eligibility rule. [Punjab service directory](https://punjab.gov.in/wp-content/uploads/2020/04/Services-provided-womenchild-1.pdf)
+
+**Freeze decision.** Freeze the backend contract for frontend integration and the offline judging path. Keep live Groq and sustained Gemini reliability, human evidence approvals, real payments/benefit receipts, deployment operations and Sparsh’s product UI acceptance open. The latter UI is outside this checkout. The older dated reports below are historical.
+
 
 Audience: the FairShare team (presenting to judges) and whoever continues the backend.
 All people in tests, demos and benchmarks are synthetic. No real payment, government application or external AI call was made while producing this report. (The live citation check below fetched public government pages only.)

@@ -1,5 +1,18 @@
 # FairShare API reference (for the product frontend)
 
+## RC contract additions · 2026-11-29
+
+Paths here are relative to /api/v1. Existing routes, authentication and response envelopes are preserved.
+
+| Surface | Display behavior |
+|---|---|
+| GET, PUT and PATCH /me/profile, dashboard and individual evaluations | Optional `clarifications[]` entries carry `code`, `fields[]` and a citizen-facing `question`. Link the question to those inputs. The stored conflicting answers remain editable. |
+| GET /me/profile | `documentValidity[]` contains `docType`, nullable `expiresOn` and `daysRemaining`, and `status` (VALID, EXPIRING_SOON, EXPIRED, UNKNOWN). The effective profile excludes known-expired proof. Self-declared documents without confirmed expiry can have no row. |
+| GET or POST /me/pathfinder | Render `renewals[]` with issuer, officialLinks, statusDetail, missingPrerequisites and evidence. A null prerequisite list means confirmation is required. An empty list on an approved rule means all cited prerequisites are satisfied. Actual renewal is an issuer operation. |
+| Scam analysis and eligibility | Deadline claims carry the existing supported/contradicted/unverified outcomes. Treat a closed application window independently from policy eligibility. Unknown compatibility calls for confirmation. |
+| Assistant | Keep reading mode, fallbackReason and timings.model. A secondary model identifier can start with `groq/`. Allow the server’s configured chat deadline plus transport overhead. Reuse the same Idempotency-Key for retries of the same submitted message. Concurrent retries share a response on one server. A fallback can contain cited benefit text. Lab provider results are simulations. |
+
+
 Base URL (local): `http://localhost:5000/api/v1` · Version: v1 · Format: JSON (UTF-8).
 Every endpoint below is verified against the running backend by `backend/tests/handoff-docs.test.js`; real example responses (synthetic data) are in `examples/responses/`.
 
