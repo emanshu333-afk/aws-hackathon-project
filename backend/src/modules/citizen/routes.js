@@ -246,7 +246,7 @@ export function citizenRoutes({ db, config, vault, store, citizen, documents, as
   const chatBody = z.strictObject({
     message: z.string().trim().min(1).max(1000),
     language: z.string().optional(),
-    history: z.array(z.strictObject({ role: z.enum(["user", "assistant"]), text: z.string().max(2000) })).max(10).default([]),
+    history: z.array(z.strictObject({ role: z.enum(["user", "assistant"]), text: z.string().max(1000) })).max(6).default([]),
   });
   r.post("/assistant/chat", limiter(60_000, 15), validate(chatBody), async (req, res) => {
     const p = await citizen.getProfile(req.user.id);

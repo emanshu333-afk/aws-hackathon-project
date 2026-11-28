@@ -84,6 +84,15 @@ describe("scheme evaluation", () => {
     expect(r.status).toBe(NOT_ELIGIBLE);
     expect(r.becomesEligibleOn).toBe("2026-11-29"); // the 18th birthday
   });
+  it("never promises a future unlock date while other conditions are unknown or failing", () => {
+    const d = new Date(NOW);
+    d.setUTCFullYear(d.getUTCFullYear() - 18);
+    d.setUTCDate(d.getUTCDate() + 1);
+    const r = ev("pmuy", { dateOfBirth: d.toISOString().slice(0, 10) }); // gender etc. unknown
+    expect(r.becomesEligibleOn).toBeNull();
+    const r2 = ev("pmjjby", { dateOfBirth: d.toISOString().slice(0, 10), hasBankAccount: false });
+    expect(r2.becomesEligibleOn).toBeNull();
+  });
   it("income boundary (strictly less than ₹8 lakh for PMMVY)", () => {
     const base = { gender: "female", isPregnantOrLactating: true, isRegularGovtOrPsuEmployee: false, childOrder: 1, socialCategory: "general", disabilityPercent: 0, rationCardType: "apl", existingBenefits: [] };
     expect(ev("pmmvy", { ...base, annualFamilyIncome: 799999 }).status).toBe(ELIGIBLE);

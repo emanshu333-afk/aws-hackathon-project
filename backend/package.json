@@ -16,7 +16,14 @@
     "db:migrate": "prisma migrate deploy",
     "db:seed": "node --env-file=.env prisma/seed.js",
     "db:studio": "prisma studio",
-    "db:test:migrate": "node --env-file=.env.test scripts/test-migrate.js"
+    "db:test:migrate": "node --env-file=.env.test scripts/test-migrate.js",
+    "schemes:verify": "node --env-file=.env scripts/ops.js verify",
+    "schemes:seed": "node --env-file=.env scripts/ops.js seed",
+    "ingest": "node --env-file=.env scripts/ops.js ingest",
+    "admin:create": "node --env-file=.env scripts/ops.js create-admin",
+    "reevaluate": "node --env-file=.env scripts/ops.js reevaluate",
+    "demo": "node scripts/demo.js",
+    "docs:openapi": "node scripts/build-openapi.js"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",

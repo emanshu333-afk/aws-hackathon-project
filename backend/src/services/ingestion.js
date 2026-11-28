@@ -162,6 +162,20 @@ export function makeIngestion(db, config, { ai, sources, store, log }) {
     return { extraction: output, model };
   }
 
+  async function findExisting(url, name) {
+    const byUrl = await db.scheme.findFirst({ where: { sourceUrl: url }, select: { id: true } });
+    if (byUrl) return byUrl.id;
+    const all = await db.scheme.findMany({ select: { id: true, name: true, sourceUrl: true, applicationUrl: true } });
+    // A dedicated scheme website (host used by exactly one scheme) identifies the scheme.
+    const host = new URL(url).hostname.replace(/^www\./, "");
+    const hostOf = (u) => (u ? new URL(u).hostname.replace(/^www\./, "") : null);
+    const sameHost = all.filter((s) => hostOf(s.sourceUrl) === host || hostOf(s.applicationUrl) === host);
+    if (new Set(sameHost.map((s) => s.id)).size === 1) return sameHost[0].id;
+    if (!name) return null;
+    const key = nameKey(name);
+    return all.find((s) => nameKey(s.name) === key)?.id ?? null;
+  }
+
   async function processSource({ url, schemeId }) {
     const src = await sources.fetchSource(url);
     const last = await db.sourceSnapshot.findFirst({ where: { url }, orderBy: { fetchedAt: "desc" }, select: { contentHash: true } });
@@ -170,7 +184,8 @@ export function makeIngestion(db, config, { ai, sources, store, log }) {
     // Skip AI when content is unchanged and a version for this exact content already exists.
     const existing = await db.schemeRuleVersion.findFirst({ where: { sourceUrl: url, sourceHash: src.hash } });
     if (existing) return { url, outcome: "UNCHANGED", schemeId: existing.schemeId };
-    const scheme = schemeId ? await db.scheme.findUnique({ where: { id: schemeId }, include: { activeVersion: true } }) : null;
+    schemeId ??= await findExisting(url, null);
+    let scheme = schemeId ? await db.scheme.findUnique({ where: { id: schemeId }, include: { activeVersion: true } }) : null;
     // Curated schemes whose cited sentences are all still present need no new proposal.
     if (scheme?.activeVersion) {
       const quotes = JSON.stringify(scheme.activeVersion.rules).match(/"quote":"((?:[^"\\]|\\.)*)"/g)?.map((m) => JSON.parse(m.slice(8))) ?? [];
@@ -181,10 +196,13 @@ export function makeIngestion(db, config, { ai, sources, store, log }) {
     if (!ai.enabled()) return { url, outcome: "SKIPPED_AI_UNAVAILABLE", schemeId, changed };
     const { extraction, model } = await extractRules(src.text, src.url);
     if (!extraction.isSchemePage) return { url, outcome: "NOT_A_SCHEME_PAGE" };
+    // De-duplicate: attach to an existing scheme with the same source URL or the same name.
+    if (!schemeId) schemeId = await findExisting(src.url, extraction.schemeName);
     const slug = schemeId ?? slugify(extraction.schemeName ?? new URL(url).hostname);
     const proposal = buildProposal(extraction, src.text, src.url, { slug });
     if (!proposal.rules || proposal.problems.length)
       return { url, outcome: "EXTRACTION_REJECTED", problems: proposal.problems, dropped: proposal.dropped.length };
+    if (!scheme && schemeId) scheme = await db.scheme.findUnique({ where: { id: schemeId }, include: { activeVersion: true } });
     const diff = scheme?.activeVersion ? diffRules(scheme.activeVersion.rules, proposal.rules) : null;
     const low = proposal.confidence < config.EXTRACTION_MIN_CONFIDENCE;
     const v = await db.$transaction(async (tx) => {
@@ -248,4 +266,5 @@ export function makeIngestion(db, config, { ai, sources, store, log }) {
   return { run, processSource, isRunning: () => Boolean(running) };
 }
 
+export const nameKey = (n) => String(n).toLowerCase().replace(/\([^)]*\)/g, "").replace(/[^a-z0-9]+/g, "");
 const slugify = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 60) || "scheme";

@@ -1,0 +1,77 @@
+// Adds the scheme-platform endpoints to docs/openapi.json (idempotent).
+//   node scripts/build-openapi.js
+import fs from "node:fs";
+
+const file = new URL("../docs/openapi.json", import.meta.url);
+const spec = JSON.parse(fs.readFileSync(file, "utf8"));
+const B = "bearer", A = "admin", P = "public";
+// [method, path, auth, tag, summary, example request body?]
+const E = [
+  ["get", "/api/v1/meta", P, "Meta", "Languages, feature flags, integration status, profile field catalog, states"],
+  ["get", "/api/v1/schemes", P, "Schemes", "List approved schemes (query: category, search)"],
+  ["get", "/api/v1/schemes/{id}", P, "Schemes", "Scheme detail: rules with citations, documents, procedure, compatibility, verification"],
+  ["post", "/api/v1/schemes/{id}/freshness", P, "Schemes", "Re-check the live official page (cached; never overwrites rules)"],
+  ["get", "/api/v1/schemes/{id}/open-data", P, "Schemes", "Related official datasets from data.gov.in (cached)"],
+  ["post", "/api/v1/eligibility/check", P, "Eligibility", "Anonymous check for someone else; nothing stored; ineligible schemes hidden", { facts: { dateOfBirth: "1958-03-01", isBpl: true } }],
+  ["get", "/api/v1/me/profile", B, "Profile", "Decrypted profile facts + field catalog"],
+  ["patch", "/api/v1/me/profile", B, "Profile", "Merge facts (null clears); re-evaluates; returns newlyEligible + popup flag", { facts: { dateOfBirth: "1994-05-10", gender: "female", hasBankAccount: true }, language: "hi", onboardingCompleted: true, phone: "9876543210" }],
+  ["put", "/api/v1/me/profile", B, "Profile", "Replace all facts", { facts: { state: "UP" } }],
+  ["delete", "/api/v1/me/profile", B, "Profile", "Delete all citizen data (profile, documents, applications, notifications)"],
+  ["get", "/api/v1/me/profile/questions", B, "Profile", "Next questions ranked by how many schemes they would decide"],
+  ["get", "/api/v1/me/dashboard", B, "Dashboard", "Eligible (ranked), needs-info, correctable, coming soon, recently unlocked, saved, applications, top actions"],
+  ["get", "/api/v1/me/eligibility", B, "Eligibility", "Status for every approved scheme"],
+  ["get", "/api/v1/me/eligibility/{schemeId}", B, "Eligibility", "Rule-by-rule explanation with citations and document readiness"],
+  ["post", "/api/v1/me/eligibility/{schemeId}/simulate", B, "Eligibility", "Hypothetical evaluation; only correctable facts (422 NOT_CORRECTABLE otherwise)", { changes: { hasBankAccount: true, documents: ["bank_account_details"] } }],
+  ["get", "/api/v1/me/barriers", B, "Barriers", "Prioritised action plan, shared blockers, counterfactual unlocks, questions"],
+  ["get", "/api/v1/me/compatibility", B, "Compatibility", "Pairwise COMPATIBLE/CONFLICTING/CONDITIONAL/UNKNOWN + recommended combination (query: schemes=a,b,c)"],
+  ["get", "/api/v1/me/saved", B, "Saved", "Saved schemes"],
+  ["put", "/api/v1/me/saved/{schemeId}", B, "Saved", "Save a scheme"],
+  ["delete", "/api/v1/me/saved/{schemeId}", B, "Saved", "Unsave a scheme"],
+  ["get", "/api/v1/me/applications", B, "Applications", "Tracked applications"],
+  ["post", "/api/v1/me/applications", B, "Applications", "Track an application", { schemeId: "pmuy", status: "PLANNING", notes: "Visit distributor on Monday" }],
+  ["patch", "/api/v1/me/applications/{id}", B, "Applications", "Update status/notes", { status: "SUBMITTED" }],
+  ["get", "/api/v1/me/notifications", B, "Notifications", "Latest 50 notifications"],
+  ["get", "/api/v1/me/notifications/popup", B, "Notifications", "Unread NEWLY_ELIGIBLE items for the popup"],
+  ["post", "/api/v1/me/notifications/{id}/read", B, "Notifications", "Mark one read"],
+  ["post", "/api/v1/me/notifications/read-all", B, "Notifications", "Mark all read"],
+  ["get", "/api/v1/me/documents", B, "Documents", "Held documents, confirmed uploads and document catalog"],
+  ["get", "/api/v1/me/documents/checklist", B, "Documents", "Required documents across relevant schemes with alternatives and how to get them"],
+  ["post", "/api/v1/me/documents/declare", B, "Documents", "Self-declare holding a document", { docType: "ration_card", held: true }],
+  ["post", "/api/v1/me/documents/upload", B, "Documents", "multipart/form-data: file (PDF/JPEG/PNG), consentToAi=true|false, docType?"],
+  ["post", "/api/v1/me/documents/extractions/{id}/confirm", B, "Documents", "Confirm extracted values; store document; apply chosen fields", { applyFields: ["annualFamilyIncome"] }],
+  ["delete", "/api/v1/me/documents/extractions/{id}", B, "Documents", "Discard a pending extraction"],
+  ["post", "/api/v1/me/assistant/chat", B, "Assistant", "Grounded multilingual assistant", { message: "How do I apply for Ujjwala?", language: "hi", history: [] }],
+  ["get", "/api/v1/me/assistant/tour", B, "Assistant", "Onboarding tour steps (query: lang)"],
+  ["post", "/api/v1/me/translate", B, "Assistant", "Translate UI strings", { texts: ["Eligible schemes"], language: "hi" }],
+  ["get", "/api/v1/admin/review-queue", A, "Admin", "Rule versions pending review"],
+  ["get", "/api/v1/admin/rule-versions/{id}", A, "Admin", "Version detail with quote check against latest source snapshot"],
+  ["post", "/api/v1/admin/rule-versions/{id}/approve", A, "Admin", "Approve and activate", { notes: "Verified against source" }],
+  ["post", "/api/v1/admin/rule-versions/{id}/reject", A, "Admin", "Reject", { notes: "Incomplete" }],
+  ["get", "/api/v1/admin/schemes", A, "Admin", "All schemes incl. unapproved"],
+  ["get", "/api/v1/admin/schemes/{id}/versions", A, "Admin", "Rule version history"],
+  ["post", "/api/v1/admin/ingestion/run", A, "Admin", "Start ingestion (202); optional official URLs", { urls: ["https://www.pmuy.gov.in/faq.html"] }],
+  ["get", "/api/v1/admin/ingestion/runs", A, "Admin", "Recent ingestion runs"],
+  ["post", "/api/v1/admin/reevaluate", A, "Admin", "Re-evaluate all citizens (asOf only outside production)", { asOf: "2026-11-29" }],
+  ["get", "/api/v1/admin/health", A, "Admin", "AI / data.gov.in / translation status and queue size"],
+  ["get", "/api/v1/admin/audit-log", A, "Admin", "Recent audit entries"],
+];
+const errorRef = { description: "Error", content: { "application/json": { schema: { type: "object", properties: { success: { const: false }, message: { type: "string" }, code: { type: "string" }, errors: { type: "array" }, requestId: { type: "string" } } } } } };
+for (const [method, path, auth, tag, summary, example] of E) {
+  const params = [...path.matchAll(/\{(\w+)\}/g)].map((m) => ({ name: m[1], in: "path", required: true, schema: { type: "string" } }));
+  const op = {
+    tags: [tag], summary, operationId: `${method}_${path.replace(/[^a-z0-9]+/gi, "_")}`,
+    ...(params.length ? { parameters: params } : {}),
+    ...(auth !== P ? { security: [{ bearer: [] }] } : {}),
+    ...(example ? { requestBody: { required: true, content: { "application/json": { example } } } } : {}),
+    responses: {
+      200: { description: "Success envelope {success:true,message,data}", content: { "application/json": { schema: { type: "object", properties: { success: { const: true }, message: { type: "string" }, data: {} } } } } },
+      400: errorRef, ...(auth !== P ? { 401: errorRef } : {}), ...(auth === A ? { 403: errorRef } : {}), 404: errorRef, 429: errorRef,
+    },
+  };
+  if (path.includes("/upload")) op.requestBody = { required: true, content: { "multipart/form-data": { schema: { type: "object", properties: { file: { type: "string", format: "binary" }, consentToAi: { type: "string", enum: ["true", "false"] }, docType: { type: "string" } }, required: ["file"] } } } };
+  spec.paths[path] = { ...(spec.paths[path] ?? {}), [method]: op };
+}
+spec.info.title = "Scheme Saathi API — Intelligent Government Scheme Discovery";
+spec.info.description = "Deterministic, source-backed eligibility engine. AI explains and extracts; it never decides eligibility. See API.md for full examples.";
+fs.writeFileSync(file, JSON.stringify(spec, null, 2) + "\n");
+console.log(`OpenAPI now documents ${Object.keys(spec.paths).length} paths.`);

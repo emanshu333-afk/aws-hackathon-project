@@ -16,7 +16,8 @@ export function makeCitizenService(db, vault, store) {
   /** Merge (PATCH) or replace (PUT) facts. null removes a fact. Then re-evaluate. */
   async function saveProfile(userId, changes, { replace = false, language, onboardingCompleted } = {}) {
     if (changes.documents) changes.documents = changes.documents.filter((d) => DOCUMENT_TYPES.includes(d));
-    const result = await db.$transaction(async (tx) => {
+    // Two first-time saves can race to create the row; the loser retries once and then merges.
+    const attempt = () => db.$transaction(async (tx) => {
       // Lock the row so concurrent PATCHes merge instead of overwriting each other.
       await tx.$queryRaw`SELECT "userId" FROM "CitizenProfile" WHERE "userId" = ${userId}::uuid FOR UPDATE`;
       const row = await tx.citizenProfile.findUnique({ where: { userId } });
@@ -34,6 +35,13 @@ export function makeCitizenService(db, vault, store) {
       await tx.citizenProfile.upsert({ where: { userId }, create: { userId, ...data }, update: data });
       return merged;
     });
+    let result;
+    try {
+      result = await attempt();
+    } catch (e) {
+      if (e.code !== "P2002") throw e;
+      result = await attempt();
+    }
     const evaluation = await reevaluate(userId, result);
     return { profile: result, newlyEligible: evaluation.newlyEligible };
   }
@@ -105,7 +113,8 @@ export function makeCitizenService(db, vault, store) {
     const needsInfo = evaluations.filter((e) => e.result.status === NEEDS_INFO);
     const barriers = barrierReport(schemes, profile, { now });
     const correctable = evaluations.filter((e) => e.result.status === NOT_ELIGIBLE && e.result.correctableBlockers.length && e.result.failed.every((l) => l.correctable));
-    const comingSoon = evaluations.filter((e) => e.result.becomesEligibleOn);
+    const horizon = new Date(now.getTime() + 365 * 864e5).toISOString().slice(0, 10);
+    const comingSoon = evaluations.filter((e) => e.result.becomesEligibleOn && e.result.becomesEligibleOn <= horizon);
     const byId = Object.fromEntries(evaluations.map((e) => [e.scheme.id, e]));
     const filled = Object.keys(FIELDS).filter((k) => profile[k] !== undefined).length;
     return {

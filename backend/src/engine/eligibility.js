@@ -178,7 +178,13 @@ export function evaluateScheme(scheme, version, profile, { now = new Date() } = 
   const unknown = blocking.filter((l) => l.result === UNKNOWN);
   const deadline = version.deadline ?? scheme.deadline ?? null;
   const windowOpen = scheme.status !== "CLOSED" && !(deadline && facts.today > String(deadline).slice(0, 10));
+  // Only promise a future date if re-evaluating ALL rules on that date really gives ELIGIBLE.
   const unlocks = failed.map((l) => ageUnlockDate(l, facts)).filter(Boolean);
+  if (status === NOT_ELIGIBLE && unlocks.length && failed.length === unlocks.length) {
+    const on = unlocks.sort().at(-1);
+    const later = deriveFacts(profile ?? {}, new Date(`${on}T12:00:00+05:30`));
+    if (evaluateNode(version.rules, later).result !== PASS) unlocks.length = 0;
+  }
   return {
     schemeId: scheme.id,
     ruleVersionId: version.id ?? null,
