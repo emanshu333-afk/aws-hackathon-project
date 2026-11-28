@@ -10,15 +10,30 @@ import {
 import type { Language, SchemeRecommendation } from '../types/yojana';
 import { getText } from '../types/yojana';
 import { t } from '../i18n/translations';
-import { getDisplayHost, sanitizeGovUrl } from '../utils/urlPolicy';
+import { getDisplayHost, sanitizeCitationUrl, sanitizeGovUrl } from '../utils/urlPolicy';
+import {
+  ASSISTANT_MODE_LABELS,
+  describeApiError,
+  fairshareApi,
+  generateIdempotencyKey,
+  summarizeAssistantQuota,
+} from '../lib/fairshareApi';
+import type { AssistantChatResponse } from '../types/backend';
+import type { DataMode } from '../types/yojana';
 
 interface ApplicationGuidePanelProps {
   lang: Language;
+  mode?: DataMode;
+  authenticated?: boolean;
+  isDemoSession?: boolean;
   scheme: SchemeRecommendation;
 }
 
 export function ApplicationGuidePanel({
   lang,
+  mode = 'demo',
+  authenticated = false,
+  isDemoSession = true,
   scheme,
 }: ApplicationGuidePanelProps) {
   const [selectedQuestionId, setSelectedQuestionId] = useState<string>(
@@ -26,10 +41,18 @@ export function ApplicationGuidePanel({
   );
   const [simulateModelDown, setSimulateModelDown] = useState(false);
   const [customQuery, setCustomQuery] = useState('');
+  const [customLoading, setCustomLoading] = useState(false);
   const [customResponse, setCustomResponse] = useState<{
     question: string;
     answer: string;
     foundInSources: boolean;
+    modeLabel?: string;
+    modelTag?: string;
+    fallbackReason?: string | null;
+    note?: string | null;
+    citations?: AssistantChatResponse['citations'];
+    quota?: AssistantChatResponse['quota'];
+    retryPayload?: { message: string; idempotencyKey: string; question: string };
   } | null>(null);
 
   const activeAnswer =
@@ -39,10 +62,60 @@ export function ApplicationGuidePanel({
 
   const safeApplyUrl = sanitizeGovUrl(scheme.applyDestinationUrl);
 
-  const handleCustomAsk = (e: React.FormEvent) => {
+  const runLiveSchemeAsk = async (
+    displayQuestion: string,
+    payloadMessage: string,
+    idempotencyKey: string
+  ) => {
+    setCustomLoading(true);
+    try {
+      const res = await fairshareApi.me.assistant.chat(
+        {
+          message: payloadMessage,
+          language: lang,
+        },
+        { idempotencyKey }
+      );
+      setCustomResponse({
+        question: displayQuestion,
+        answer: res.answer,
+        foundInSources: res.grounded !== false,
+        modeLabel: ASSISTANT_MODE_LABELS[res.mode] ?? res.mode,
+        modelTag: res.timings?.model ? String(res.timings.model) : undefined,
+        fallbackReason: res.fallbackReason ?? null,
+        note: res.note ?? res.groundingNote ?? null,
+        citations: res.citations ?? [],
+        quota: res.quota ?? null,
+      });
+    } catch (err) {
+      setCustomResponse({
+        question: displayQuestion,
+        answer: describeApiError(err).text,
+        foundInSources: false,
+        retryPayload: {
+          message: payloadMessage,
+          idempotencyKey,
+          question: displayQuestion,
+        },
+      });
+    } finally {
+      setCustomLoading(false);
+    }
+  };
+
+  const handleCustomAsk = async (e: React.FormEvent) => {
     e.preventDefault();
     const q = customQuery.trim();
     if (!q) return;
+
+    if (mode === 'api' && authenticated && !isDemoSession) {
+      const idempotencyKey = generateIdempotencyKey();
+      const payloadMessage = `${getText(scheme.title, lang)}: ${q}`.slice(0, 1000);
+      setCustomQuery('');
+      await runLiveSchemeAsk(q, payloadMessage, idempotencyKey);
+      return;
+    }
+
     const lower = q.toLowerCase();
 
     if (lower.includes('where') || lower.includes('portal') || lower.includes('apply') || lower.includes('कहाँ')) {
@@ -99,15 +172,17 @@ export function ApplicationGuidePanel({
           </div>
         </div>
 
-        <button
-          type="button"
-          className="btn btn-ghost"
-          aria-pressed={simulateModelDown}
-          style={{ fontSize: '0.82rem', minHeight: '36px' }}
-          onClick={() => setSimulateModelDown((v) => !v)}
-        >
-          {t(lang, 'guideUnavailableToggle')}
-        </button>
+        {mode === 'demo' && (
+          <button
+            type="button"
+            className="btn btn-ghost"
+            aria-pressed={simulateModelDown}
+            style={{ fontSize: '0.82rem', minHeight: '36px' }}
+            onClick={() => setSimulateModelDown((v) => !v)}
+          >
+            {t(lang, 'guideUnavailableToggle')}
+          </button>
+        )}
       </div>
 
       {simulateModelDown && (
@@ -254,11 +329,17 @@ export function ApplicationGuidePanel({
               value={customQuery}
               onChange={(e) => setCustomQuery(e.target.value)}
             />
-            <button type="submit" className="btn btn-secondary" style={{ minHeight: '42px' }}>
+            <button type="submit" className="btn btn-secondary" style={{ minHeight: '42px' }} disabled={customLoading}>
               <Send size={15} aria-hidden="true" />
-              <span>{lang === 'hi' ? 'पूछें' : lang === 'pa' ? 'ਪੁੱਛੋ' : 'Ask'}</span>
+              <span>{customLoading ? 'Asking…' : lang === 'hi' ? 'पूछें' : lang === 'pa' ? 'ਪੁੱਛੋ' : 'Ask'}</span>
             </button>
           </form>
+
+          {customLoading && (
+            <div role="status" aria-live="polite" style={{ marginTop: '0.65rem', fontSize: '0.84rem', color: 'var(--ink-secondary)' }}>
+              Checking official sources &amp; waiting for backend response…
+            </div>
+          )}
 
           {customResponse && (
             <div
@@ -279,12 +360,69 @@ export function ApplicationGuidePanel({
               <div style={{ fontWeight: 700, marginBottom: '0.2rem' }}>
                 Q: {customResponse.question}
               </div>
+              {customResponse.modeLabel && (
+                <div style={{ marginBottom: '0.35rem', display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                  <span className="badge badge-neutral" style={{ fontSize: '0.72rem' }}>
+                    {customResponse.modeLabel}
+                    {customResponse.modelTag ? ` · ${customResponse.modelTag}` : ''}
+                  </span>
+                  {customResponse.fallbackReason && (
+                    <span className="badge badge-marigold" style={{ fontSize: '0.72rem' }}>
+                      Fallback: {customResponse.fallbackReason}
+                    </span>
+                  )}
+                </div>
+              )}
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.45rem' }}>
                 {!customResponse.foundInSources && (
                   <AlertTriangle size={15} aria-hidden="true" color="var(--ink-marigold)" style={{ marginTop: '2px', flexShrink: 0 }} />
                 )}
-                <span>{customResponse.answer}</span>
+                <span style={{ whiteSpace: 'pre-line' }}>{customResponse.answer}</span>
               </div>
+              {customResponse.note && (
+                <div style={{ marginTop: '0.4rem', fontSize: '0.8rem', color: 'var(--ink-secondary)' }}>
+                  {customResponse.note}
+                </div>
+              )}
+              {summarizeAssistantQuota(customResponse.quota) && (
+                <div style={{ marginTop: '0.35rem', fontSize: '0.76rem', color: 'var(--ink-muted)' }}>
+                  {summarizeAssistantQuota(customResponse.quota)}
+                </div>
+              )}
+              {customResponse.citations && customResponse.citations.length > 0 && (
+                <ol style={{ margin: '0.45rem 0 0', paddingLeft: '1.15rem', fontSize: '0.78rem', display: 'grid', gap: '3px' }}>
+                  {customResponse.citations.map((c, idx) => {
+                    const safeUrl = sanitizeCitationUrl(c.url);
+                    return (
+                      <li key={idx} value={typeof c.n === 'number' ? c.n : idx + 1}>
+                        “{c.quote}”{' '}
+                        {safeUrl && (
+                          <a href={safeUrl} target="_blank" rel="noopener noreferrer">
+                            Official source <ExternalLink size={11} aria-hidden="true" />
+                          </a>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ol>
+              )}
+              {customResponse.retryPayload && (
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  style={{ marginTop: '0.5rem', minHeight: '32px', fontSize: '0.78rem', padding: '0.25rem 0.7rem' }}
+                  disabled={customLoading}
+                  onClick={() =>
+                    void runLiveSchemeAsk(
+                      customResponse.retryPayload!.question,
+                      customResponse.retryPayload!.message,
+                      customResponse.retryPayload!.idempotencyKey
+                    )
+                  }
+                >
+                  Retry request
+                </button>
+              )}
             </div>
           )}
         </div>

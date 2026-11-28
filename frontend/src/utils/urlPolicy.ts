@@ -24,6 +24,24 @@ export function sanitizeGovUrl(rawUrl: string | undefined | null): string | null
   return new URL(rawUrl!.trim()).toString();
 }
 
+/**
+ * Allows HTTPS official citation links returned by the FairShare backend
+ * (.gov.in / .nic.in preferred, or other HTTPS scheme documentation URLs)
+ * while strictly rejecting http:, javascript:, data:, or malformed URLs.
+ */
+export function sanitizeCitationUrl(rawUrl: string | undefined | null): string | null {
+  const gov = sanitizeGovUrl(rawUrl);
+  if (gov) return gov;
+  if (!rawUrl || typeof rawUrl !== 'string') return null;
+  try {
+    const parsed = new URL(rawUrl.trim());
+    if (parsed.protocol !== 'https:' || !parsed.hostname) return null;
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
 export function getDisplayHost(rawUrl: string): string {
   try {
     return new URL(rawUrl).hostname;

@@ -21,7 +21,11 @@ interface SignInScreenProps {
   onChangeMode: (mode: DataMode) => void;
   onStartDemoSession: () => void;
   onAttemptBackendSignIn: (identifier: string, passcode: string) => Promise<void>;
+  onAttemptBackendRegister?: (name: string, email: string, password: string) => Promise<void>;
+  onBrowsePublicTools?: () => void;
+  backendReachable?: boolean | null;
   authError: string | null;
+  authFieldErrors?: Record<string, string>;
   isSubmitting: boolean;
 }
 
@@ -31,9 +35,15 @@ export function SignInScreen({
   onChangeMode,
   onStartDemoSession,
   onAttemptBackendSignIn,
+  onAttemptBackendRegister,
+  onBrowsePublicTools,
+  backendReachable = null,
   authError,
+  authFieldErrors = {},
   isSubmitting,
 }: SignInScreenProps) {
+  const [authTab, setAuthTab] = useState<'login' | 'register'>('login');
+  const [fullName, setFullName] = useState('');
   const [identifier, setIdentifier] = useState('');
   const [passcode, setPasscode] = useState('');
   const [activePillar, setActivePillar] = useState<'rules' | 'stacking' | 'citations'>('rules');
@@ -41,7 +51,11 @@ export function SignInScreen({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    void onAttemptBackendSignIn(identifier, passcode);
+    if (authTab === 'register' && onAttemptBackendRegister) {
+      void onAttemptBackendRegister(fullName.trim(), identifier.trim(), passcode);
+    } else {
+      void onAttemptBackendSignIn(identifier.trim(), passcode);
+    }
   };
 
   const pillars: Array<{
@@ -402,12 +416,47 @@ export function SignInScreen({
                 padding: '1.2rem',
               }}
             >
-              <h2
-                id="backend-auth-heading"
-                style={{ fontSize: '1rem', marginBottom: '0.3rem' }}
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: '0.5rem',
+                  flexWrap: 'wrap',
+                  marginBottom: '0.4rem',
+                }}
               >
-                {t(lang, 'signInBackendTitle')}
-              </h2>
+                <h2
+                  id="backend-auth-heading"
+                  style={{ fontSize: '1rem', marginBottom: 0 }}
+                >
+                  {t(lang, 'signInBackendTitle')}
+                </h2>
+                {onAttemptBackendRegister && (
+                  <div className="lang-toggle" role="tablist" aria-label="Authentication mode">
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={authTab === 'login'}
+                      aria-pressed={authTab === 'login'}
+                      style={{ minHeight: '30px', padding: '0.2rem 0.6rem', fontSize: '0.78rem' }}
+                      onClick={() => setAuthTab('login')}
+                    >
+                      Sign in
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={authTab === 'register'}
+                      aria-pressed={authTab === 'register'}
+                      style={{ minHeight: '30px', padding: '0.2rem 0.6rem', fontSize: '0.78rem' }}
+                      onClick={() => setAuthTab('register')}
+                    >
+                      Create account
+                    </button>
+                  </div>
+                )}
+              </div>
               <p
                 style={{
                   fontSize: '0.83rem',
@@ -415,9 +464,36 @@ export function SignInScreen({
                   marginBottom: '0.9rem',
                 }}
               >
-                {t(lang, 'signInBackendUnavailableNote')}
+                {backendReachable === true
+                  ? authTab === 'register'
+                    ? 'Create an account with FairShare backend (password must be 12–128 characters).'
+                    : 'FairShare backend is online. Sign in to load your live matches, documents, and plan.'
+                  : backendReachable === false
+                    ? 'FairShare backend server is not reachable right now. Start the backend server or use Demo Mode above.'
+                    : t(lang, 'signInBackendUnavailableNote')}
               </p>
               <form onSubmit={handleSubmit}>
+                {authTab === 'register' && (
+                  <div className="field-group" style={{ marginBottom: '0.85rem' }}>
+                    <label htmlFor="auth-name" className="field-label">
+                      Full name
+                    </label>
+                    <input
+                      id="auth-name"
+                      name="name"
+                      type="text"
+                      autoComplete="name"
+                      className="field-input"
+                      placeholder="Asha Devi"
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
+                      required
+                    />
+                    {authFieldErrors.name && (
+                      <span role="alert" className="field-error">{authFieldErrors.name}</span>
+                    )}
+                  </div>
+                )}
                 <div className="field-group" style={{ marginBottom: '0.85rem' }}>
                   <label htmlFor="auth-identifier" className="field-label">
                     {t(lang, 'signInEmailLabel')}
@@ -435,6 +511,9 @@ export function SignInScreen({
                     onChange={(e) => setIdentifier(e.target.value)}
                     required
                   />
+                  {authFieldErrors.email && (
+                    <span role="alert" className="field-error">{authFieldErrors.email}</span>
+                  )}
                 </div>
                 <div className="field-group" style={{ marginBottom: '0.95rem' }}>
                   <label htmlFor="auth-passcode" className="field-label">
@@ -444,12 +523,15 @@ export function SignInScreen({
                     id="auth-passcode"
                     name="passcode"
                     type="password"
-                    autoComplete="current-password"
+                    autoComplete={authTab === 'register' ? 'new-password' : 'current-password'}
                     className="field-input"
                     value={passcode}
                     onChange={(e) => setPasscode(e.target.value)}
                     required
                   />
+                  {authFieldErrors.password && (
+                    <span role="alert" className="field-error">{authFieldErrors.password}</span>
+                  )}
                 </div>
                 {authError && (
                   <div
@@ -471,9 +553,24 @@ export function SignInScreen({
                   style={{ width: '100%' }}
                   disabled={isSubmitting}
                 >
-                  {isSubmitting ? '...' : t(lang, 'signInSubmit')}
+                  {isSubmitting
+                    ? '...'
+                    : authTab === 'register'
+                      ? 'Create account via backend'
+                      : t(lang, 'signInSubmit')}
                 </button>
               </form>
+
+              {onBrowsePublicTools && (
+                <button
+                  type="button"
+                  className="btn-quiet-link"
+                  style={{ marginTop: '0.75rem', width: '100%', justifyContent: 'center', fontSize: '0.86rem' }}
+                  onClick={onBrowsePublicTools}
+                >
+                  Browse public tools without signing in (Schemes · Scam Check · Pricing)
+                </button>
+              )}
             </section>
           </div>
         </div>

@@ -8,8 +8,29 @@ import {
 import {
   ApiUnavailableError,
   evaluateRecommendations,
-  signInCitizen,
 } from './services/yojanaApi';
+import {
+  describeApiError,
+  fairshareApi,
+} from './lib/fairshareApi';
+import {
+  adaptAnonymousCheckToRecommendations,
+  adaptDashboardAndCatalogueToRecommendations,
+  mapBackendProfileToUi,
+} from './utils/backendAdapter';
+import type {
+  ApplicationRecord,
+  BackendUser,
+  BillingStatusResponse,
+  DashboardResponse,
+  DocumentChecklistResponse,
+  DocumentValidityItem,
+  MetaResponse,
+  NewlyEligibleItem,
+  ProfileClarification,
+  ProfileQuestionItem,
+  SchemesListResponse,
+} from './types/backend';
 import type {
   AuthSession,
   CitizenProfile,
@@ -19,7 +40,6 @@ import type {
   SchemeRecommendation,
   TextScale,
 } from './types/yojana';
-import { t } from './i18n/translations';
 import { AppShell, type ActiveRoute } from './components/AppShell';
 import { SignInScreen } from './components/SignInScreen';
 import { OnboardingTour } from './components/OnboardingTour';
@@ -32,6 +52,10 @@ import { DesignLabView } from './components/DesignLabView';
 import { SettingsView } from './components/SettingsView';
 import { RuleReviewView } from './components/RuleReviewView';
 import { ScamDetectorView } from './components/ScamDetectorView';
+import { PortfolioView } from './components/PortfolioView';
+import { FamilyView } from './components/FamilyView';
+import { NotificationsView } from './components/NotificationsView';
+import { PricingCheckoutView } from './components/PricingCheckoutView';
 import {
   ArchPortalOverlay,
   type PortalTransitionPayload,
@@ -64,6 +88,13 @@ function readInitialTextScale(): TextScale {
   }
 }
 
+function readDefaultMode(): DataMode {
+  if (import.meta.env.VITE_DEFAULT_MODE === 'demo') return 'demo';
+  if (import.meta.env.VITE_DEFAULT_MODE === 'api') return 'api';
+  if (import.meta.env.MODE === 'test') return 'demo';
+  return 'api';
+}
+
 interface HashLocationState {
   screen: 'signin' | 'app';
   route: ActiveRoute;
@@ -71,6 +102,13 @@ interface HashLocationState {
   tab: EvidenceTab;
   docId: string | null;
 }
+
+const PUBLIC_API_ROUTES = new Set<ActiveRoute>([
+  'lookup',
+  'scam-detector',
+  'pricing',
+  'design-lab',
+]);
 
 function parseLocation(): HashLocationState {
   const path = window.location.pathname.replace(/\/+$/, '');
@@ -93,6 +131,10 @@ function parseLocation(): HashLocationState {
   else if (rawRoute === 'documents') route = 'documents';
   else if (rawRoute === 'lookup') route = 'lookup';
   else if (rawRoute === 'profile') route = 'profile';
+  else if (rawRoute === 'portfolio') route = 'portfolio';
+  else if (rawRoute === 'family') route = 'family';
+  else if (rawRoute === 'notifications') route = 'notifications';
+  else if (rawRoute === 'pricing') route = 'pricing';
 
   const docId = params.get('doc');
   return { screen: 'app', route, schemeId, tab, docId };
@@ -120,26 +162,60 @@ export function App() {
   const shouldReduceMotion = useReducedMotion();
   const [lang, setLang] = useState<Language>(readInitialLang);
   const [textScale, setTextScale] = useState<TextScale>(readInitialTextScale);
-  const [mode, setMode] = useState<DataMode>(
-    import.meta.env.VITE_DEFAULT_MODE === 'api' ? 'api' : 'demo'
-  );
+  const [mode, setMode] = useState<DataMode>(readDefaultMode);
 
   const [loc, setLoc] = useState<HashLocationState>(() => parseLocation());
+  const [publicGuestBrowsing, setPublicGuestBrowsing] = useState(false);
 
-  const [session, setSession] = useState<AuthSession>({
-    authenticated: true,
-    isDemoSession: true,
-    accountId: 'demo-meera-01',
-    displayName: "Meera's household",
-    authLabel: {
-      en: 'Demo profile',
-      hi: 'डेमो प्रोफ़ाइल',
-      pa: 'ਡੈਮੋ ਪ੍ਰੋਫ਼ਾਈਲ',
-    },
-  });
+  const [session, setSession] = useState<AuthSession>(() =>
+    readDefaultMode() === 'demo'
+      ? {
+          authenticated: true,
+          isDemoSession: true,
+          accountId: 'demo-meera-01',
+          displayName: "Meera's household",
+          authLabel: {
+            en: 'Demo profile',
+            hi: 'डेमो प्रोफ़ाइल',
+            pa: 'ਡੈਮੋ ਪ੍ਰੋਫ਼ਾਈਲ',
+          },
+        }
+      : {
+          authenticated: false,
+          isDemoSession: false,
+          accountId: 'guest',
+          displayName: 'Citizen',
+          authLabel: {
+            en: 'Live Backend API',
+            hi: 'लाइव बैकएंड API',
+            pa: 'ਲਾਈਵ ਬੈਕਐਂਡ API',
+          },
+        }
+  );
+  const [isRestoringAuth, setIsRestoringAuth] = useState(() => readDefaultMode() === 'api');
+  const [backendReachable, setBackendReachable] = useState<boolean | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [authFieldErrors, setAuthFieldErrors] = useState<Record<string, string>>({});
   const [isAuthSubmitting, setIsAuthSubmitting] = useState(false);
 
+  // Live Backend State
+  const [backendUser, setBackendUser] = useState<BackendUser | null>(null);
+  const [backendMeta, setBackendMeta] = useState<MetaResponse | null>(null);
+  const [schemesList, setSchemesList] = useState<SchemesListResponse | null>(null);
+  const [backendDashboard, setBackendDashboard] = useState<DashboardResponse | null>(null);
+  const [backendProfileFacts, setBackendProfileFacts] = useState<Record<string, unknown>>({});
+  const [backendProfileFields, setBackendProfileFields] = useState<MetaResponse['fields']>({});
+  const [backendClarifications, setBackendClarifications] = useState<ProfileClarification[]>([]);
+  const [backendDocValidity, setBackendDocValidity] = useState<DocumentValidityItem[]>([]);
+  const [nextQuestions, setNextQuestions] = useState<ProfileQuestionItem[]>([]);
+  const [backendChecklist, setBackendChecklist] = useState<DocumentChecklistResponse | null>(null);
+  const [backendApplications, setBackendApplications] = useState<ApplicationRecord[]>([]);
+  const [billingStatus, setBillingStatus] = useState<BillingStatusResponse | null>(null);
+  const [unreadNotifications, setUnreadNotifications] = useState<number>(0);
+  const [newlyEligiblePopupItems, setNewlyEligiblePopupItems] = useState<NewlyEligibleItem[]>([]);
+  const [anonRecommendations, setAnonRecommendations] = useState<RecommendationsResponse | null>(null);
+
+  // Demo & Common UI Profile State
   const [myProfile, setMyProfile] = useState<CitizenProfile>(DEMO_PROFILES.meera_household);
   const [myReadyDocs, setMyReadyDocs] = useState<Set<string>>(
     () => new Set(['doc-class12-marksheet'])
@@ -182,6 +258,7 @@ export function App() {
   const [saathiOpen, setSaathiOpen] = useState(false);
   const [saathiFocusedScheme, setSaathiFocusedScheme] =
     useState<SchemeRecommendation | null>(null);
+  const [saathiMemberId, setSaathiMemberId] = useState('');
   const [portalTransition, setPortalTransition] =
     useState<PortalTransitionPayload | null>(null);
   const portalTimersRef = useRef<number[]>([]);
@@ -198,6 +275,7 @@ export function App() {
   const startTubeTransition = useCallback(
     (step: ArchJourneyStep, rect: DOMRect | null, executeNavigation: () => void) => {
       clearPortalTimers();
+
       if (shouldReduceMotion || !rect || rect.width <= 0 || rect.height <= 0) {
         setPortalTransition(null);
         executeNavigation();
@@ -231,6 +309,156 @@ export function App() {
     [clearPortalTimers, shouldReduceMotion]
   );
 
+  const navigate = useCallback((next: HashLocationState) => {
+    setLoc(next);
+    writeHashLocation(next);
+  }, []);
+
+  const loadBackendSessionData = useCallback(async () => {
+    setIsLoadingRecs(true);
+    setApiError(null);
+    try {
+      const [userRes, profileRes, qRes, dashRes, ckRes, savedRes, appsRes, bilRes, notifCount, popupRes, onboardingRes] =
+        await Promise.all([
+          fairshareApi.account.get(),
+          fairshareApi.me.profile.get(),
+          fairshareApi.me.profile.nextQuestions().catch(() => ({ questions: [] })),
+          fairshareApi.me.dashboard(),
+          fairshareApi.me.documents.checklist().catch(() => null),
+          fairshareApi.me.saved.list().catch(() => []),
+          fairshareApi.me.applications.list().catch(() => []),
+          fairshareApi.me.billing.status().catch(() => null),
+          fairshareApi.me.notifications.unreadCount().catch(() => ({ unread: 0 })),
+          fairshareApi.me.notifications.popup().catch(() => ({ show: false, items: [] })),
+          fairshareApi.me.onboarding.get().catch(() => null),
+        ]);
+
+      setBackendUser(userRes);
+      setSession({
+        authenticated: true,
+        isDemoSession: false,
+        accountId: userRes.id,
+        displayName: userRes.name,
+        authLabel: {
+          en: 'Live Backend API',
+          hi: 'लाइव बैकएंड API',
+          pa: 'ਲਾਈਵ ਬੈਕਐਂਡ API',
+        },
+      });
+
+      const uiProfile = mapBackendProfileToUi(profileRes, userRes.name, userRes.id);
+      setMyProfile(uiProfile);
+      setBackendProfileFacts(profileRes.profile ?? {});
+      if (profileRes.fields) setBackendProfileFields(profileRes.fields);
+      setBackendClarifications(profileRes.clarifications ?? dashRes.clarifications ?? []);
+      setBackendDocValidity(profileRes.documentValidity ?? []);
+      setNextQuestions(qRes.questions ?? []);
+      setBackendDashboard(dashRes);
+      setBackendChecklist(ckRes);
+      setBackendApplications(appsRes);
+      setBillingStatus(bilRes);
+      setUnreadNotifications(notifCount.unread ?? dashRes.summary?.unreadNotifications ?? 0);
+
+      const savedIds = new Set(
+        savedRes.map((s) => s.schemeId || s.id || '').filter(Boolean)
+      );
+      setMyLikedIds(savedIds);
+
+      if (ckRes?.checklist) {
+        setMyReadyDocs(
+          new Set(ckRes.checklist.filter((c) => c.status === 'AVAILABLE').map((c) => c.docType))
+        );
+      }
+
+      if (popupRes?.show && popupRes.items?.length > 0) {
+        setNewlyEligiblePopupItems(popupRes.items);
+        setNewlyEligibleDismissed(false);
+      }
+
+      if (onboardingRes?.show && !onboardingRes.completedAt) {
+        setTourOpen(true);
+      }
+    } catch (err) {
+      setApiError(describeApiError(err).text);
+    } finally {
+      setIsLoadingRecs(false);
+    }
+  }, []);
+
+  // Boot Effect: in API mode load /meta, /schemes, and try cookie auth.refresh()
+  useEffect(() => {
+    if (mode !== 'api') {
+      setIsRestoringAuth(false);
+      return;
+    }
+
+    let cancelled = false;
+    setIsRestoringAuth(true);
+    setApiError(null);
+
+    void Promise.all([
+      fairshareApi.meta().then((m) => {
+        if (!cancelled) {
+          setBackendMeta(m);
+          setBackendReachable(true);
+        }
+        return m;
+      }),
+      fairshareApi.schemes.list().then((s) => {
+        if (!cancelled) {
+          setSchemesList(s);
+          setBackendReachable(true);
+        }
+        return s;
+      }),
+    ]).catch((err) => {
+      if (!cancelled) {
+        setBackendReachable(false);
+        setApiError(describeApiError(err).text);
+      }
+    });
+
+    void fairshareApi.auth
+      .refresh()
+      .then(async () => {
+        if (cancelled) return;
+        setBackendReachable(true);
+        await loadBackendSessionData();
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setSession((prev) => ({
+          ...prev,
+          authenticated: false,
+          isDemoSession: false,
+        }));
+      })
+      .finally(() => {
+        if (!cancelled) setIsRestoringAuth(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [mode, loadBackendSessionData]);
+
+  // 60s + focus notification badge polling for signed-in citizen
+  useEffect(() => {
+    if (mode !== 'api' || !session.authenticated || session.isDemoSession) return;
+    const poll = () => {
+      void fairshareApi.me.notifications
+        .unreadCount()
+        .then((r) => setUnreadNotifications(r.unread))
+        .catch(() => {});
+    };
+    const timer = window.setInterval(poll, 60_000);
+    window.addEventListener('focus', poll);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', poll);
+    };
+  }, [mode, session.authenticated, session.isDemoSession]);
+
   useEffect(() => {
     document.documentElement.lang = lang;
     try {
@@ -239,6 +467,15 @@ export function App() {
       // Ignore storage failures
     }
   }, [lang]);
+
+  const handleChangeLang = (nextLang: Language) => {
+    setLang(nextLang);
+    if (mode === 'api' && session.authenticated && !session.isDemoSession) {
+      void fairshareApi.me.profile
+        .update({ language: nextLang })
+        .catch(() => {});
+    }
+  };
 
   useEffect(() => {
     document.documentElement.dataset.textScale = textScale;
@@ -272,12 +509,44 @@ export function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
+  // Recompute Demo Recommendations OR adapt live Backend Data cleanly
   const loadRecommendations = useCallback(async () => {
+    if (mode === 'api') {
+      if (isTemporaryProfile && anonRecommendations) {
+        setRecommendations(anonRecommendations);
+        return;
+      }
+      if (session.authenticated && !session.isDemoSession) {
+        if (backendDashboard) {
+          setRecommendations(
+            adaptDashboardAndCatalogueToRecommendations({
+              dashboard: backendDashboard,
+              schemesList,
+              checklist: backendChecklist,
+              profileId: session.accountId,
+            })
+          );
+        }
+        return;
+      }
+      if (schemesList) {
+        setRecommendations(
+          adaptDashboardAndCatalogueToRecommendations({
+            dashboard: null,
+            schemesList,
+            checklist: null,
+            profileId: 'public-guest',
+          })
+        );
+      }
+      return;
+    }
+
     setIsLoadingRecs(true);
     setApiError(null);
     try {
       const res = await evaluateRecommendations({
-        mode,
+        mode: 'demo',
         profile: activeProfile,
         readyDocIds: activeReadyDocs,
         acknowledgedEvents: activeAckEvents,
@@ -293,20 +562,42 @@ export function App() {
     } finally {
       setIsLoadingRecs(false);
     }
-  }, [mode, activeProfile, activeReadyDocs, activeAckEvents, birthdaySimActive]);
+  }, [
+    mode,
+    isTemporaryProfile,
+    anonRecommendations,
+    session.authenticated,
+    session.isDemoSession,
+    session.accountId,
+    backendDashboard,
+    schemesList,
+    backendChecklist,
+    activeProfile,
+    activeReadyDocs,
+    activeAckEvents,
+    birthdaySimActive,
+  ]);
 
   useEffect(() => {
-    if (session.authenticated && loc.screen === 'app') {
-      void loadRecommendations();
+    void loadRecommendations();
+  }, [loadRecommendations]);
+
+  const handleToggleDocReady = async (docId: string) => {
+    if (mode === 'api' && session.authenticated && !session.isDemoSession) {
+      const nextHeld = !myReadyDocs.has(docId);
+      try {
+        const res = await fairshareApi.me.documents.declare(docId, nextHeld);
+        if (res.newlyEligible?.length > 0) {
+          setNewlyEligiblePopupItems(res.newlyEligible);
+          setNewlyEligibleDismissed(false);
+        }
+        await loadBackendSessionData();
+      } catch (err) {
+        setApiError(describeApiError(err).text);
+      }
+      return;
     }
-  }, [session.authenticated, loc.screen, loadRecommendations]);
 
-  const navigate = (next: HashLocationState) => {
-    setLoc(next);
-    writeHashLocation(next);
-  };
-
-  const handleToggleDocReady = (docId: string) => {
     const updater = (prev: Set<string>) => {
       const next = new Set(prev);
       if (next.has(docId)) next.delete(docId);
@@ -320,7 +611,27 @@ export function App() {
     }
   };
 
-  const handleToggleLikeScheme = (schemeId: string) => {
+  const handleToggleLikeScheme = async (schemeId: string) => {
+    if (mode === 'api' && session.authenticated && !session.isDemoSession) {
+      const currentlyLiked = myLikedIds.has(schemeId);
+      try {
+        if (currentlyLiked) {
+          await fairshareApi.me.saved.remove(schemeId);
+          setMyLikedIds((prev) => {
+            const next = new Set(prev);
+            next.delete(schemeId);
+            return next;
+          });
+        } else {
+          await fairshareApi.me.saved.add(schemeId);
+          setMyLikedIds((prev) => new Set(prev).add(schemeId));
+        }
+      } catch (err) {
+        setApiError(describeApiError(err).text);
+      }
+      return;
+    }
+
     const updater = (prev: Set<string>) => {
       const next = new Set(prev);
       if (next.has(schemeId)) next.delete(schemeId);
@@ -332,6 +643,51 @@ export function App() {
     } else {
       setMyLikedIds(updater);
     }
+  };
+
+  const handleTrackApplication = async (
+    schemeId: string,
+    status: ApplicationRecord['status']
+  ) => {
+    const existing = backendApplications.find((a) => a.schemeId === schemeId);
+    if (existing) {
+      await fairshareApi.me.applications.update(existing.id, { status });
+    } else {
+      await fairshareApi.me.applications.track({ schemeId, status });
+    }
+    await loadBackendSessionData();
+  };
+
+  const handleSaveBackendProfile = async (factsPatch: Record<string, unknown>) => {
+    const res = await fairshareApi.me.profile.update({
+      facts: factsPatch,
+      language: lang,
+    });
+    if (res.popup && res.newlyEligible?.length > 0) {
+      setNewlyEligiblePopupItems(res.newlyEligible);
+      setNewlyEligibleDismissed(false);
+    }
+    await loadBackendSessionData();
+    navigate({
+      screen: 'app',
+      route: 'matches',
+      schemeId: null,
+      tab: 'why',
+      docId: null,
+    });
+  };
+
+  const handleRunAnonymousEligibility = async (facts: Record<string, unknown>) => {
+    const res = await fairshareApi.checkEligibilityAnonymously(facts);
+    const adapted = adaptAnonymousCheckToRecommendations(res, schemesList);
+    setAnonRecommendations(adapted);
+    navigate({
+      screen: 'app',
+      route: 'matches',
+      schemeId: null,
+      tab: 'why',
+      docId: null,
+    });
   };
 
   const handleConfirmExtractedValue = (
@@ -380,6 +736,23 @@ export function App() {
   };
 
   const handleStartSomeoneElse = () => {
+    if (mode === 'api') {
+      setTempProfile({
+        ...DEMO_PROFILES.priya_other_scholarship,
+        fullName: 'Anonymous check',
+        isTemporary: true,
+      });
+      setAnonRecommendations(null);
+      navigate({
+        screen: 'app',
+        route: 'profile',
+        schemeId: null,
+        tab: 'why',
+        docId: null,
+      });
+      return;
+    }
+
     setTempProfile({ ...DEMO_PROFILES.priya_other_scholarship });
     setTempReadyDocs(new Set());
     setTempAckEvents(new Set());
@@ -395,6 +768,7 @@ export function App() {
 
   const handleReturnToMyself = () => {
     setTempProfile(null);
+    setAnonRecommendations(null);
     navigate({
       screen: 'app',
       route: 'matches',
@@ -404,7 +778,13 @@ export function App() {
     });
   };
 
-  const handleDeleteSessionData = () => {
+  const handleDeleteSessionData = async () => {
+    if (mode === 'api' && session.authenticated && !session.isDemoSession) {
+      await fairshareApi.me.profile.deleteAllData();
+      await loadBackendSessionData();
+      return;
+    }
+
     setTempProfile(null);
     setTempReadyDocs(new Set());
     setTempAckEvents(new Set());
@@ -443,6 +823,15 @@ export function App() {
 
   const handleTourClose = (completed: boolean) => {
     setTourOpen(false);
+    if (mode === 'api' && session.authenticated && !session.isDemoSession) {
+      if (completed) {
+        void fairshareApi.me.onboarding.complete(lang).catch(() => {});
+      } else {
+        void fairshareApi.me.onboarding.skip(lang).catch(() => {});
+      }
+      return;
+    }
+
     if (completed) {
       try {
         window.localStorage.setItem(`fairshare_tour_done_${session.accountId}`, '1');
@@ -458,10 +847,13 @@ export function App() {
   ) => {
     setIsAuthSubmitting(true);
     setAuthError(null);
+    setAuthFieldErrors({});
     try {
-      const nextSession = await signInCitizen('api', { identifier, passcode });
+      await fairshareApi.auth.login({ email: identifier, password: passcode });
+      setBackendReachable(true);
       setMode('api');
-      setSession(nextSession);
+      setPublicGuestBrowsing(false);
+      await loadBackendSessionData();
       navigate({
         screen: 'app',
         route: 'matches',
@@ -470,28 +862,115 @@ export function App() {
         docId: null,
       });
     } catch (err) {
-      setAuthError(
-        err instanceof Error
-          ? `${t(lang, 'apiErrorTitle')}: ${err.message}`
-          : t(lang, 'apiErrorTitle')
-      );
+      const desc = describeApiError(err);
+      setAuthError(desc.text);
+      if (desc.fields) setAuthFieldErrors(desc.fields);
     } finally {
       setIsAuthSubmitting(false);
     }
   };
 
-  if (!session.authenticated || loc.screen === 'signin') {
+  const handleAttemptBackendRegister = async (
+    name: string,
+    email: string,
+    password: string
+  ) => {
+    setIsAuthSubmitting(true);
+    setAuthError(null);
+    setAuthFieldErrors({});
+    try {
+      await fairshareApi.auth.register({ name, email, password });
+      setBackendReachable(true);
+      setMode('api');
+      setPublicGuestBrowsing(false);
+      await loadBackendSessionData();
+      navigate({
+        screen: 'app',
+        route: 'profile',
+        schemeId: null,
+        tab: 'why',
+        docId: null,
+      });
+    } catch (err) {
+      const desc = describeApiError(err);
+      setAuthError(desc.text);
+      if (desc.fields) setAuthFieldErrors(desc.fields);
+    } finally {
+      setIsAuthSubmitting(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    if (mode === 'api' && session.authenticated && !session.isDemoSession) {
+      await fairshareApi.auth.logout();
+    }
+    setBackendUser(null);
+    setBackendDashboard(null);
+    setBillingStatus(null);
+    setUnreadNotifications(0);
+    setPublicGuestBrowsing(false);
+    setSession({
+      authenticated: false,
+      isDemoSession: false,
+      accountId: 'guest',
+      displayName: 'Citizen',
+      authLabel: {
+        en: 'Live Backend API',
+        hi: 'लाइव बैकएंड API',
+        pa: 'ਲਾਈਵ ਬੈਕਐਂਡ API',
+      },
+    });
+    navigate({
+      screen: 'signin',
+      route: 'matches',
+      schemeId: null,
+      tab: 'why',
+      docId: null,
+    });
+  };
+
+  const isPublicRouteActive =
+    mode === 'api' &&
+    !session.authenticated &&
+    (publicGuestBrowsing || PUBLIC_API_ROUTES.has(loc.route) || Boolean(loc.schemeId));
+
+  if (isRestoringAuth) {
+    return (
+      <main style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: '24px' }}>
+        <section className="surface-panel" style={{ padding: '24px 28px' }} aria-busy="true">
+          <p style={{ margin: 0, fontWeight: 600 }}>Connecting to FairShare…</p>
+        </section>
+      </main>
+    );
+  }
+
+  if (loc.screen === 'signin' || (!session.authenticated && !isPublicRouteActive)) {
     return (
       <SignInScreen
         lang={lang}
-        onChangeLang={setLang}
+        onChangeLang={handleChangeLang}
         mode={mode}
         onChangeMode={setMode}
         authError={authError}
+        authFieldErrors={authFieldErrors}
         isSubmitting={isAuthSubmitting}
+        backendReachable={backendReachable}
         onAttemptBackendSignIn={handleAttemptBackendSignIn}
+        onAttemptBackendRegister={handleAttemptBackendRegister}
+        onBrowsePublicTools={() => {
+          setMode('api');
+          setPublicGuestBrowsing(true);
+          navigate({
+            screen: 'app',
+            route: 'lookup',
+            schemeId: null,
+            tab: 'why',
+            docId: null,
+          });
+        }}
         onStartDemoSession={() => {
           setMode('demo');
+          setApiError(null);
           setSession({
             authenticated: true,
             isDemoSession: true,
@@ -529,14 +1008,61 @@ export function App() {
     ? allSchemes.find((s) => s.schemeId === loc.schemeId) ?? null
     : null;
 
-  const newlyEligibleScheme =
-    birthdaySimActive && !newlyEligibleDismissed
+  const demoNewlyEligibleScheme =
+    mode === 'demo' && birthdaySimActive && !newlyEligibleDismissed
       ? recommendations?.matches.find(
           (s) =>
             s.matchEvent?.type === 'birthday_age_transition' &&
             !s.matchEvent.acknowledged
         ) ?? null
       : null;
+
+  const backendPopupFirst = newlyEligiblePopupItems[0];
+  const backendNewlyEligibleScheme: SchemeRecommendation | null =
+    mode === 'api' && !newlyEligibleDismissed && backendPopupFirst
+      ? {
+          ...(allSchemes.find((s) => s.schemeId === backendPopupFirst.schemeId) ?? {
+            schemeId: backendPopupFirst.schemeId,
+            title: { en: backendPopupFirst.name, hi: backendPopupFirst.name },
+            ministryOrDepartment: { en: 'Government of India', hi: 'भारत सरकार' },
+            benefitSummary: { en: backendPopupFirst.reason || 'Unlocked scheme', hi: '' },
+            eligible: true,
+            recommendable: true,
+            whyMatchedOneLine: { en: backendPopupFirst.reason || '', hi: '' },
+            windowStatus: 'unconfirmed',
+            windowDetail: { en: 'Check official site', hi: 'आधिकारिक साइट देखें' },
+            documentReadiness: 'unconfirmed',
+            existingBenefitCompatibility: 'unconfirmed',
+            compatibilityDetail: { en: '', hi: '' },
+            officialSourceTitle: { en: backendPopupFirst.name, hi: backendPopupFirst.name },
+            officialSourceUrl: 'https://www.myscheme.gov.in/',
+            applyDestinationName: { en: 'Official portal', hi: 'आधिकारिक पोर्टल' },
+            applyDestinationUrl: 'https://www.myscheme.gov.in/',
+            freshness: {
+              lastVerifiedByReviewer: null,
+              lastChecked: null,
+              sourceChangeDetected: false,
+              latestCheckUnavailable: false,
+              reviewStatus: 'verified',
+            },
+            conditions: [],
+            documents: [],
+            guideAnswers: [],
+          }),
+          matchEvent: {
+            id: `newly-${backendPopupFirst.schemeId}`,
+            schemeId: backendPopupFirst.schemeId,
+            type: 'new_since_last_check',
+            acknowledged: false,
+            changedCondition: {
+              en: 'You now meet all modelled official eligibility rules for this scheme.',
+              hi: 'आप अब इस योजना की सभी आधिकारिक पात्रता शर्तों को पूरा करते हैं।',
+            },
+          },
+        }
+      : null;
+
+  const newlyEligibleScheme = backendNewlyEligibleScheme ?? demoNewlyEligibleScheme;
 
   const aggregatedDocuments =
     recommendations?.matches.flatMap((s) => s.documents) ??
@@ -546,13 +1072,28 @@ export function App() {
     new Map(aggregatedDocuments.map((d) => [d.id, d])).values()
   );
 
+  const needsInfoSchemeIds = new Set(
+    (backendDashboard?.needsMoreInformation ?? []).map((s) => s.id)
+  );
+  const eligibleToConfirmIds = new Set(
+    (backendDashboard?.eligibleToConfirm ?? []).map((s) => s.id)
+  );
+  const mergedMetaFields: MetaResponse['fields'] = {
+    ...(backendMeta?.fields ?? {}),
+    ...(backendProfileFields ?? {}),
+  };
+
   return (
     <>
       <AppShell
         lang={lang}
-        onChangeLang={setLang}
+        onChangeLang={handleChangeLang}
         mode={mode}
         onChangeMode={setMode}
+        authenticated={session.authenticated}
+        isDemoSession={session.isDemoSession}
+        planName={billingStatus?.planName ?? null}
+        unreadNotifications={unreadNotifications}
         activeRoute={loc.route}
         fullBleedStage={loc.route === 'matches' && !openScheme}
         onNavigate={(route) =>
@@ -571,22 +1112,18 @@ export function App() {
         onSwitchDemoCitizen={handleSwitchDemoCitizen}
         onReplayTour={(el) => {
           setTourReturnFocus(el);
+          if (mode === 'api' && session.authenticated && !session.isDemoSession) {
+            void fairshareApi.me.onboarding.restart(lang).catch(() => {});
+          }
           setTourOpen(true);
         }}
         onOpenCommandPalette={() => setCmdOpen(true)}
         onOpenSaathi={() => {
+          setSaathiMemberId('');
           setSaathiFocusedScheme(openScheme ?? recommendations?.matches[0] ?? null);
           setSaathiOpen(true);
         }}
-        onSignOut={() =>
-          navigate({
-            screen: 'signin',
-            route: 'matches',
-            schemeId: null,
-            tab: 'why',
-            docId: null,
-          })
-        }
+        onSignOut={() => void handleSignOut()}
       >
         <motion.div
           key={openScheme ? `scheme-${openScheme.schemeId}` : `route-${loc.route}`}
@@ -595,214 +1132,481 @@ export function App() {
           transition={{ duration: shouldReduceMotion ? 0 : 0.32, ease: [0.22, 1, 0.36, 1] }}
         >
           {openScheme ? (
-          <EvidenceSheet
-            lang={lang}
-            scheme={openScheme}
-            profile={activeProfile}
-            initialTab={loc.tab}
-            initialDocId={loc.docId}
-            onBack={() =>
-              navigate({
-                screen: 'app',
-                route: loc.route,
-                schemeId: null,
-                tab: 'why',
-                docId: null,
-              })
-            }
-            onToggleDocReady={handleToggleDocReady}
-            onConfirmExtractedValue={handleConfirmExtractedValue}
-            onAcknowledgeEvent={handleAcknowledgeEvent}
-            onAskAboutScheme={(target) => {
-              setSaathiFocusedScheme(target);
-              setSaathiOpen(true);
-            }}
-          />
-        ) : loc.route === 'design-lab' ? (
-          <DesignLabView
-            lang={lang}
-            onChangeLang={setLang}
-            textScale={textScale}
-            onChangeTextScale={setTextScale}
-          />
-        ) : loc.route === 'review' ? (
-          <RuleReviewView lang={lang} initialQueue={REVIEW_QUEUE_FIXTURES} />
-        ) : loc.route === 'settings' ? (
-          <SettingsView
-            lang={lang}
-            onChangeLang={setLang}
-            textScale={textScale}
-            onChangeTextScale={setTextScale}
-            activeProfile={activeProfile}
-            readyDocIds={activeReadyDocs}
-            meta={SYSTEM_META_FIXTURE}
-            onReplayTour={(el) => {
-              setTourReturnFocus(el);
-              setTourOpen(true);
-            }}
-            onDeleteSessionData={handleDeleteSessionData}
-          />
-        ) : loc.route === 'documents' ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
-            <header style={{ paddingBottom: '0.75rem', borderBottom: '1px solid var(--border-rule)' }}>
-              <h1 className="editorial-heading" style={{ fontSize: 'clamp(1.6rem, 2.8vw, 2.1rem)', marginBottom: '0.25rem' }}>
-                {lang === 'hi'
-                  ? 'मेरे दस्तावेज़'
-                  : lang === 'pa'
-                    ? 'ਮੇਰੇ ਦਸਤਾਵੇਜ਼'
-                    : 'My documents'}
-              </h1>
-              <p style={{ color: 'var(--ink-secondary)', marginBottom: 0 }}>
-                {lang === 'hi'
-                  ? 'सक्रिय प्रोफ़ाइल की योजनाओं के लिए आवश्यक दस्तावेज़ और प्राप्त करने के चरण।'
-                  : lang === 'pa'
-                    ? 'ਸਰਗਰਮ ਪ੍ਰੋਫ਼ਾਈਲ ਦੀਆਂ ਯੋਜਨਾਵਾਂ ਲਈ ਲੋੜੀਂਦੇ ਦਸਤਾਵੇਜ਼ ਅਤੇ ਪ੍ਰਾਪਤੀ ਦੇ ਕਦਮ।'
-                    : 'Required proofs, accepted alternatives, and step-by-step official paths for the active profile.'}
-              </p>
-            </header>
-            <DocumentPathView
+            <EvidenceSheet
               lang={lang}
-              documents={uniqueDocuments}
+              mode={mode}
+              authenticated={session.authenticated}
+              isDemoSession={session.isDemoSession}
+              uploadMaxMb={backendMeta?.uploadMaxMb ?? 5}
+              scheme={openScheme}
               profile={activeProfile}
-              onToggleDocReady={handleToggleDocReady}
+              isLiked={activeLikedIds.has(openScheme.schemeId)}
+              applicationRecord={
+                backendApplications.find((a) => a.schemeId === openScheme.schemeId) ?? null
+              }
+              checklist={backendChecklist}
+              initialTab={loc.tab}
+              initialDocId={loc.docId}
+              onBack={() =>
+                navigate({
+                  screen: 'app',
+                  route: loc.route,
+                  schemeId: null,
+                  tab: 'why',
+                  docId: null,
+                })
+              }
+              onToggleLikeScheme={(id) => void handleToggleLikeScheme(id)}
+              onTrackApplication={handleTrackApplication}
+              onRefreshBackend={loadBackendSessionData}
+              onToggleDocReady={(docId) => void handleToggleDocReady(docId)}
               onConfirmExtractedValue={handleConfirmExtractedValue}
+              onAcknowledgeEvent={handleAcknowledgeEvent}
+              onAskAboutScheme={(target) => {
+                setSaathiMemberId('');
+                setSaathiFocusedScheme(target);
+                setSaathiOpen(true);
+              }}
             />
-          </div>
-        ) : loc.route === 'scam-detector' ? (
-          <ScamDetectorView
-            lang={lang}
-            onBack={() =>
-              navigate({
-                screen: 'app',
-                route: 'matches',
-                schemeId: null,
-                tab: 'why',
-                docId: null,
-              })
-            }
-          />
-        ) : loc.route === 'lookup' ? (
-          <DirectLookupView
-            lang={lang}
-            recommendations={recommendations}
-            likedSchemeIds={activeLikedIds}
-            onToggleLikeScheme={handleToggleLikeScheme}
-            onOpenScheme={(schemeId, tab = 'why') =>
-              navigate({
-                screen: 'app',
-                route: 'lookup',
-                schemeId,
-                tab,
-                docId: null,
-              })
-            }
-          />
-        ) : loc.route === 'profile' ? (
-          <ProfileDrawer
-            lang={lang}
-            mode={mode}
-            profile={activeProfile}
-            isTemporaryProfile={isTemporaryProfile}
-            birthdaySimulationActive={birthdaySimActive}
-            onToggleBirthdaySimulation={() => {
-              setBirthdaySimActive((v) => !v);
-              setNewlyEligibleDismissed(false);
-            }}
-            onSaveProfile={(updated) => {
-              if (isTemporaryProfile) {
-                setTempProfile(updated);
-              } else {
-                setMyProfile(updated);
+          ) : loc.route === 'design-lab' ? (
+            <DesignLabView
+              lang={lang}
+              onChangeLang={handleChangeLang}
+              textScale={textScale}
+              onChangeTextScale={setTextScale}
+            />
+          ) : loc.route === 'review' ? (
+            <RuleReviewView
+              lang={lang}
+              mode={mode}
+              userRole={backendUser?.role ?? 'USER'}
+              initialQueue={REVIEW_QUEUE_FIXTURES}
+            />
+          ) : loc.route === 'settings' ? (
+            <SettingsView
+              lang={lang}
+              onChangeLang={handleChangeLang}
+              textScale={textScale}
+              onChangeTextScale={setTextScale}
+              mode={mode}
+              authenticated={session.authenticated}
+              isDemoSession={session.isDemoSession}
+              backendUser={backendUser}
+              backendMeta={backendMeta}
+              activeProfile={activeProfile}
+              readyDocIds={activeReadyDocs}
+              meta={
+                schemesList
+                  ? {
+                      totalVerifiedSchemes: schemesList.total,
+                      lastSyncIso: new Date().toISOString(),
+                    }
+                  : SYSTEM_META_FIXTURE
               }
-              navigate({
-                screen: 'app',
-                route: 'matches',
-                schemeId: null,
-                tab: 'why',
-                docId: null,
-              });
-            }}
-            onLoadScenario={(scenarioKey) => {
-              const preset = DEMO_PROFILES[scenarioKey];
-              if (preset) {
-                setTempProfile({ ...preset });
-                setTempReadyDocs(new Set());
-                setTempAckEvents(new Set());
+              onReplayTour={(el) => {
+                setTourReturnFocus(el);
+                setTourOpen(true);
+              }}
+              onDeleteSessionData={handleDeleteSessionData}
+              onAccountUpdated={(user) => {
+                setBackendUser(user);
+                setSession((prev) => ({ ...prev, displayName: user.name }));
+              }}
+              onPasswordChanged={() => void handleSignOut()}
+              onOpenPricing={() =>
+                navigate({
+                  screen: 'app',
+                  route: 'pricing',
+                  schemeId: null,
+                  tab: 'why',
+                  docId: null,
+                })
               }
-            }}
-          />
-        ) : (
-          <DashboardView
-            lang={lang}
-            profile={activeProfile}
-            isTemporaryProfile={isTemporaryProfile}
-            recommendations={recommendations}
-            likedSchemeIds={activeLikedIds}
-            onToggleLikeScheme={handleToggleLikeScheme}
-            isLoading={isLoadingRecs}
-            apiError={apiError}
-            hostelPromptDismissed={activeHostelDismissed}
-            activePortalStep={portalTransition?.step ?? null}
-            onStartTubeTransition={startTubeTransition}
-            onRetryApi={() => void loadRecommendations()}
-            onSwitchToDemo={() => {
-              setMode('demo');
-              setApiError(null);
-            }}
-            onReturnToMyself={handleReturnToMyself}
-            onSwitchDemoCitizen={handleSwitchDemoCitizen}
-            onOpenScheme={(schemeId, tab = 'why', docId) =>
-              navigate({
-                screen: 'app',
-                route: 'matches',
-                schemeId,
-                tab,
-                docId: docId ?? null,
-              })
-            }
-            onOpenDocuments={() =>
-              navigate({
-                screen: 'app',
-                route: 'documents',
-                schemeId: null,
-                tab: 'why',
-                docId: null,
-              })
-            }
-            onOpenLookup={() =>
-              navigate({
-                screen: 'app',
-                route: 'lookup',
-                schemeId: null,
-                tab: 'why',
-                docId: null,
-              })
-            }
-            onOpenScamDetector={() =>
-              navigate({
-                screen: 'app',
-                route: 'scam-detector',
-                schemeId: null,
-                tab: 'why',
-                docId: null,
-              })
-            }
-            onOpenSaathi={(target) => {
-              setSaathiFocusedScheme(target ?? recommendations?.matches[0] ?? null);
-              setSaathiOpen(true);
-            }}
-            onEditProfile={() =>
-              navigate({
-                screen: 'app',
-                route: 'profile',
-                schemeId: null,
-                tab: 'why',
-                docId: null,
-              })
-            }
-            onAnswerHostel={handleAnswerHostel}
-          />
-        )}
+            />
+          ) : loc.route === 'portfolio' ? (
+            <PortfolioView
+              lang={lang}
+              mode={mode}
+              authenticated={session.authenticated}
+              isDemoSession={session.isDemoSession}
+              onBack={() =>
+                navigate({
+                  screen: 'app',
+                  route: 'matches',
+                  schemeId: null,
+                  tab: 'why',
+                  docId: null,
+                })
+              }
+              onOpenScheme={(schemeId, tab = 'why') =>
+                navigate({
+                  screen: 'app',
+                  route: 'portfolio',
+                  schemeId,
+                  tab,
+                  docId: null,
+                })
+              }
+              onOpenPricing={() =>
+                navigate({
+                  screen: 'app',
+                  route: 'pricing',
+                  schemeId: null,
+                  tab: 'why',
+                  docId: null,
+                })
+              }
+              onRequireSignIn={() =>
+                navigate({
+                  screen: 'signin',
+                  route: 'matches',
+                  schemeId: null,
+                  tab: 'why',
+                  docId: null,
+                })
+              }
+            />
+          ) : loc.route === 'family' ? (
+            <FamilyView
+              lang={lang}
+              mode={mode}
+              authenticated={session.authenticated}
+              isDemoSession={session.isDemoSession}
+              onBack={() =>
+                navigate({
+                  screen: 'app',
+                  route: 'matches',
+                  schemeId: null,
+                  tab: 'why',
+                  docId: null,
+                })
+              }
+              onOpenPricing={() =>
+                navigate({
+                  screen: 'app',
+                  route: 'pricing',
+                  schemeId: null,
+                  tab: 'why',
+                  docId: null,
+                })
+              }
+              onOpenSaathiForMember={(memberId) => {
+                setSaathiMemberId(memberId);
+                setSaathiFocusedScheme(recommendations?.matches[0] ?? null);
+                setSaathiOpen(true);
+              }}
+              onRequireSignIn={() =>
+                navigate({
+                  screen: 'signin',
+                  route: 'matches',
+                  schemeId: null,
+                  tab: 'why',
+                  docId: null,
+                })
+              }
+            />
+          ) : loc.route === 'notifications' ? (
+            <NotificationsView
+              lang={lang}
+              mode={mode}
+              authenticated={session.authenticated}
+              isDemoSession={session.isDemoSession}
+              onBack={() =>
+                navigate({
+                  screen: 'app',
+                  route: 'matches',
+                  schemeId: null,
+                  tab: 'why',
+                  docId: null,
+                })
+              }
+              onOpenScheme={(schemeId) =>
+                navigate({
+                  screen: 'app',
+                  route: 'notifications',
+                  schemeId,
+                  tab: 'why',
+                  docId: null,
+                })
+              }
+              onOpenSettings={() =>
+                navigate({
+                  screen: 'app',
+                  route: 'settings',
+                  schemeId: null,
+                  tab: 'why',
+                  docId: null,
+                })
+              }
+              onUnreadCountChange={setUnreadNotifications}
+              onRequireSignIn={() =>
+                navigate({
+                  screen: 'signin',
+                  route: 'matches',
+                  schemeId: null,
+                  tab: 'why',
+                  docId: null,
+                })
+              }
+            />
+          ) : loc.route === 'pricing' ? (
+            <PricingCheckoutView
+              lang={lang}
+              mode={mode}
+              authenticated={session.authenticated}
+              isDemoSession={session.isDemoSession}
+              meta={backendMeta}
+              onBillingUpdated={(bil) => setBillingStatus(bil)}
+              onBack={() =>
+                navigate({
+                  screen: 'app',
+                  route: 'matches',
+                  schemeId: null,
+                  tab: 'why',
+                  docId: null,
+                })
+              }
+              onRequireSignIn={() =>
+                navigate({
+                  screen: 'signin',
+                  route: 'matches',
+                  schemeId: null,
+                  tab: 'why',
+                  docId: null,
+                })
+              }
+            />
+          ) : loc.route === 'documents' ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
+              <header style={{ paddingBottom: '0.75rem', borderBottom: '1px solid var(--border-rule)' }}>
+                <h1 className="editorial-heading" style={{ fontSize: 'clamp(1.6rem, 2.8vw, 2.1rem)', marginBottom: '0.25rem' }}>
+                  {lang === 'hi'
+                    ? 'मेरे दस्तावेज़'
+                    : lang === 'pa'
+                      ? 'ਮੇਰੇ ਦਸਤਾਵੇਜ਼'
+                      : 'My documents'}
+                </h1>
+                <p style={{ color: 'var(--ink-secondary)', marginBottom: 0 }}>
+                  {lang === 'hi'
+                    ? 'सक्रिय प्रोफ़ाइल की योजनाओं के लिए आवश्यक दस्तावेज़ और प्राप्त करने के चरण।'
+                    : lang === 'pa'
+                      ? 'ਸਰਗਰਮ ਪ੍ਰੋਫ਼ਾਈਲ ਦੀਆਂ ਯੋਜਨਾਵਾਂ ਲਈ ਲੋੜੀਂਦੇ ਦਸਤਾਵੇਜ਼ ਅਤੇ ਪ੍ਰਾਪਤੀ ਦੇ ਕਦਮ।'
+                      : 'Required proofs, accepted alternatives, and step-by-step official paths for the active profile.'}
+                </p>
+              </header>
+              <DocumentPathView
+                lang={lang}
+                mode={mode}
+                authenticated={session.authenticated}
+                isDemoSession={session.isDemoSession}
+                uploadMaxMb={backendMeta?.uploadMaxMb ?? 5}
+                documentValidity={backendDocValidity}
+                documents={uniqueDocuments}
+                profile={activeProfile}
+                onToggleDocReady={(docId) => void handleToggleDocReady(docId)}
+                onConfirmExtractedValue={handleConfirmExtractedValue}
+                onRefreshBackend={loadBackendSessionData}
+              />
+            </div>
+          ) : loc.route === 'scam-detector' ? (
+            <ScamDetectorView
+              lang={lang}
+              mode={mode}
+              schemesList={schemesList?.items ?? []}
+              onBack={() =>
+                navigate({
+                  screen: 'app',
+                  route: 'matches',
+                  schemeId: null,
+                  tab: 'why',
+                  docId: null,
+                })
+              }
+            />
+          ) : loc.route === 'lookup' ? (
+            <DirectLookupView
+              lang={lang}
+              mode={mode}
+              authenticated={session.authenticated}
+              isDemoSession={session.isDemoSession}
+              apiError={apiError}
+              recommendations={recommendations}
+              backendSchemes={schemesList?.items ?? []}
+              needsInfoSchemeIds={needsInfoSchemeIds}
+              eligibleToConfirmIds={eligibleToConfirmIds}
+              likedSchemeIds={activeLikedIds}
+              onToggleLikeScheme={(id) => void handleToggleLikeScheme(id)}
+              onStartAnonymousCheck={handleStartSomeoneElse}
+              onRetryApi={() => void fairshareApi.schemes.list().then((s) => { setSchemesList(s); setBackendReachable(true); setApiError(null); }).catch((e) => setApiError(describeApiError(e).text))}
+              onSwitchToDemo={() => {
+                setMode('demo');
+                setApiError(null);
+                setSession({
+                  authenticated: true,
+                  isDemoSession: true,
+                  accountId: 'demo-meera-01',
+                  displayName: "Meera's household",
+                  authLabel: {
+                    en: 'Demo profile',
+                    hi: 'डेमो प्रोफ़ाइल',
+                    pa: 'ਡੈਮੋ ਪ੍ਰੋਫ਼ਾਈਲ',
+                  },
+                });
+              }}
+              onOpenScheme={(schemeId, tab = 'why') =>
+                navigate({
+                  screen: 'app',
+                  route: 'lookup',
+                  schemeId,
+                  tab,
+                  docId: null,
+                })
+              }
+            />
+          ) : loc.route === 'profile' ? (
+            <ProfileDrawer
+              lang={lang}
+              mode={mode}
+              authenticated={session.authenticated}
+              isDemoSession={session.isDemoSession}
+              profile={activeProfile}
+              backendProfileFacts={backendProfileFacts}
+              metaFields={mergedMetaFields}
+              nextQuestions={nextQuestions}
+              clarifications={backendClarifications}
+              documentValidity={backendDocValidity}
+              isTemporaryProfile={isTemporaryProfile}
+              birthdaySimulationActive={birthdaySimActive}
+              onToggleBirthdaySimulation={() => {
+                setBirthdaySimActive((v) => !v);
+                setNewlyEligibleDismissed(false);
+              }}
+              onSaveProfile={(updated) => {
+                if (isTemporaryProfile) {
+                  setTempProfile(updated);
+                } else {
+                  setMyProfile(updated);
+                }
+                navigate({
+                  screen: 'app',
+                  route: 'matches',
+                  schemeId: null,
+                  tab: 'why',
+                  docId: null,
+                });
+              }}
+              onSaveBackendProfile={handleSaveBackendProfile}
+              onRunAnonymousEligibility={handleRunAnonymousEligibility}
+              onLoadScenario={(scenarioKey) => {
+                const preset = DEMO_PROFILES[scenarioKey];
+                if (preset) {
+                  setTempProfile({ ...preset });
+                  setTempReadyDocs(new Set());
+                  setTempAckEvents(new Set());
+                }
+              }}
+            />
+          ) : (
+            <DashboardView
+              lang={lang}
+              mode={mode}
+              authenticated={session.authenticated}
+              isDemoSession={session.isDemoSession}
+              eligibleToConfirmIds={eligibleToConfirmIds}
+              profile={activeProfile}
+              isTemporaryProfile={isTemporaryProfile}
+              recommendations={recommendations}
+              likedSchemeIds={activeLikedIds}
+              onToggleLikeScheme={(id) => void handleToggleLikeScheme(id)}
+              isLoading={isLoadingRecs}
+              apiError={apiError}
+              hostelPromptDismissed={activeHostelDismissed}
+              activePortalStep={portalTransition?.step ?? null}
+              onStartTubeTransition={startTubeTransition}
+              onRetryApi={() =>
+                mode === 'api' && session.authenticated && !session.isDemoSession
+                  ? void loadBackendSessionData()
+                  : void loadRecommendations()
+              }
+              onSwitchToDemo={() => {
+                setMode('demo');
+                setApiError(null);
+                setSession({
+                  authenticated: true,
+                  isDemoSession: true,
+                  accountId: 'demo-meera-01',
+                  displayName: "Meera's household",
+                  authLabel: {
+                    en: 'Demo profile',
+                    hi: 'डेमो प्रोफ़ाइल',
+                    pa: 'ਡੈਮੋ ਪ੍ਰੋਫ਼ਾਈਲ',
+                  },
+                });
+              }}
+              onRequireSignIn={() =>
+                navigate({
+                  screen: 'signin',
+                  route: 'matches',
+                  schemeId: null,
+                  tab: 'why',
+                  docId: null,
+                })
+              }
+              onReturnToMyself={handleReturnToMyself}
+              onSwitchDemoCitizen={handleSwitchDemoCitizen}
+              onOpenScheme={(schemeId, tab = 'why', docId) =>
+                navigate({
+                  screen: 'app',
+                  route: 'matches',
+                  schemeId,
+                  tab,
+                  docId: docId ?? null,
+                })
+              }
+              onOpenDocuments={() =>
+                navigate({
+                  screen: 'app',
+                  route: 'documents',
+                  schemeId: null,
+                  tab: 'why',
+                  docId: null,
+                })
+              }
+              onOpenLookup={() =>
+                navigate({
+                  screen: 'app',
+                  route: 'lookup',
+                  schemeId: null,
+                  tab: 'why',
+                  docId: null,
+                })
+              }
+              onOpenScamDetector={() =>
+                navigate({
+                  screen: 'app',
+                  route: 'scam-detector',
+                  schemeId: null,
+                  tab: 'why',
+                  docId: null,
+                })
+              }
+              onOpenSaathi={(target) => {
+                setSaathiMemberId('');
+                setSaathiFocusedScheme(target ?? recommendations?.matches[0] ?? null);
+                setSaathiOpen(true);
+              }}
+              onEditProfile={() =>
+                navigate({
+                  screen: 'app',
+                  route: 'profile',
+                  schemeId: null,
+                  tab: 'why',
+                  docId: null,
+                })
+              }
+              onAnswerHostel={handleAnswerHostel}
+            />
+          )}
         </motion.div>
       </AppShell>
 
@@ -843,9 +1647,23 @@ export function App() {
       <SaathiDrawer
         open={saathiOpen}
         lang={lang}
+        mode={mode}
+        authenticated={session.authenticated}
+        isDemoSession={session.isDemoSession}
         profile={activeProfile}
         recommendations={recommendations}
         focusedScheme={saathiFocusedScheme}
+        initialMemberId={saathiMemberId}
+        onOpenPricing={() =>
+          navigate({
+            screen: 'app',
+            route: 'pricing',
+            schemeId: null,
+            tab: 'why',
+            docId: null,
+          })
+        }
+        onBillingUpdated={(bil) => setBillingStatus(bil)}
         onClose={() => setSaathiOpen(false)}
         onOpenScheme={(schemeId, tab = 'why', docId) =>
           navigate({

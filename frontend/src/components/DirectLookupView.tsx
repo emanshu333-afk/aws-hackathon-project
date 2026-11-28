@@ -1,15 +1,32 @@
 import { useEffect, useState } from 'react';
-import { CheckCircle2, Heart, Search, XCircle } from 'lucide-react';
-import type { Language, RecommendationsResponse, SchemeDomainCategory } from '../types/yojana';
+import { CheckCircle2, Heart, HelpCircle, Search, Users, XCircle } from 'lucide-react';
+import type { SchemeListItem } from '../types/backend';
+import type {
+  DataMode,
+  Language,
+  RecommendationsResponse,
+  SchemeDomainCategory,
+} from '../types/yojana';
 import { getText } from '../types/yojana';
 import { t } from '../i18n/translations';
+import { windowStatusLabel } from '../lib/fairshareApi';
 import type { EvidenceTab } from './EvidenceSheet';
 
 interface DirectLookupViewProps {
   lang: Language;
+  mode?: DataMode;
+  authenticated?: boolean;
+  isDemoSession?: boolean;
+  apiError?: string | null;
   recommendations: RecommendationsResponse | null;
+  backendSchemes?: SchemeListItem[];
+  needsInfoSchemeIds?: Set<string>;
+  eligibleToConfirmIds?: Set<string>;
   likedSchemeIds?: Set<string>;
   onToggleLikeScheme?: (schemeId: string) => void;
+  onStartAnonymousCheck?: () => void;
+  onRetryApi?: () => void;
+  onSwitchToDemo?: () => void;
   onOpenScheme: (schemeId: string, tab?: EvidenceTab) => void;
 }
 
@@ -35,9 +52,19 @@ const DOMAIN_TABS: Array<{
 
 export function DirectLookupView({
   lang,
+  mode = 'demo',
+  authenticated = false,
+  isDemoSession = true,
+  apiError = null,
   recommendations,
+  backendSchemes = [],
+  needsInfoSchemeIds = new Set(),
+  eligibleToConfirmIds = new Set(),
   likedSchemeIds,
   onToggleLikeScheme,
+  onStartAnonymousCheck,
+  onRetryApi,
+  onSwitchToDemo,
   onOpenScheme,
 }: DirectLookupViewProps) {
   const [query, setQuery] = useState(() => {
@@ -47,8 +74,8 @@ export function DirectLookupView({
       return '';
     }
   });
-  const [filter, setFilter] = useState<'all' | 'eligible' | 'excluded'>('all');
-  const [category, setCategory] = useState<'all' | SchemeDomainCategory>('all');
+  const [filter, setFilter] = useState<'all' | 'eligible' | 'needs_info' | 'excluded'>('all');
+  const [category, setCategory] = useState<string>('all');
 
   useEffect(() => {
     try {
@@ -58,28 +85,85 @@ export function DirectLookupView({
     }
   }, [query]);
 
-  if (!recommendations) return null;
+  if (!recommendations) {
+    return (
+      <section className="surface-panel" style={{ padding: '24px', maxWidth: '640px' }} role="status">
+        <h1 className="standard-scheme-title" style={{ marginBottom: '8px' }}>
+          {apiError ? t(lang, 'apiErrorTitle') : 'Loading scheme catalogue…'}
+        </h1>
+        <p style={{ color: 'var(--ink-secondary)', marginBottom: apiError ? '16px' : 0 }}>
+          {apiError
+            ? `${t(lang, 'apiErrorBody')} (${apiError})`
+            : 'Fetching published schemes from GET /api/v1/schemes…'}
+        </p>
+        {apiError && (
+          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+            {onRetryApi && (
+              <button type="button" className="btn btn-primary" onClick={onRetryApi}>
+                {t(lang, 'retryApi')}
+              </button>
+            )}
+            {onSwitchToDemo && (
+              <button type="button" className="btn btn-secondary" onClick={onSwitchToDemo}>
+                {t(lang, 'switchToDemo')}
+              </button>
+            )}
+          </div>
+        )}
+      </section>
+    );
+  }
+
+  const isLiveApi = mode === 'api';
+  const isSignedInCitizen = isLiveApi && authenticated && !isDemoSession;
+
+  const backendCatsMap = new Map<string, string[]>();
+  const backendMetaMap = new Map<string, SchemeListItem>();
+  for (const bs of backendSchemes) {
+    backendCatsMap.set(bs.id, bs.categories ?? []);
+    backendMetaMap.set(bs.id, bs);
+  }
+
+  const backendCategories = isLiveApi
+    ? Array.from(new Set(backendSchemes.flatMap((s) => s.categories ?? []))).sort()
+    : [];
 
   const all = [
     ...recommendations.matches,
     ...recommendations.nonRecommendableSchemes,
   ];
+  const needsInfoCount = all.filter((s) => needsInfoSchemeIds.has(s.schemeId)).length;
+  const notEligibleCount = all.filter(
+    (s) => !s.eligible && !needsInfoSchemeIds.has(s.schemeId)
+  ).length;
+
   const q = query.trim().toLowerCase();
   const filtered = all.filter((s) => {
+    const isNeedsInfo = needsInfoSchemeIds.has(s.schemeId);
     const matchesFilter =
       filter === 'all'
         ? true
         : filter === 'eligible'
           ? s.eligible
-          : !s.eligible;
-    const matchesCategory = category === 'all' ? true : s.category === category;
+          : filter === 'needs_info'
+            ? isNeedsInfo
+            : !s.eligible && !isNeedsInfo;
+
+    const schemeRawCats = backendCatsMap.get(s.schemeId) ?? [];
+    const matchesCategory =
+      category === 'all'
+        ? true
+        : isLiveApi && backendCategories.includes(category)
+          ? schemeRawCats.includes(category)
+          : s.category === category;
+
     const matchesQuery =
       !q ||
       s.title.en.toLowerCase().includes(q) ||
       s.title.hi.toLowerCase().includes(q) ||
       (s.title.pa?.toLowerCase().includes(q) ?? false) ||
       (s.shortTitle?.en.toLowerCase().includes(q) ?? false) ||
-      (s.shortTitle?.hi?.toLowerCase().includes(q) ?? false) ||
+      (s.shortTitle?.hi.toLowerCase().includes(q) ?? false) ||
       (s.shortTitle?.pa?.toLowerCase().includes(q) ?? false) ||
       s.schemeId.toLowerCase().includes(q);
     return matchesFilter && matchesCategory && matchesQuery;
@@ -87,47 +171,84 @@ export function DirectLookupView({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      <header>
-        <h1 className="page-heading" style={{ marginBottom: '6px' }}>
-          {lang === 'hi'
-            ? 'योजना खोजें'
-            : lang === 'pa'
-              ? 'ਯੋਜਨਾ ਲੱਭੋ'
-              : 'Find a scheme'}
-        </h1>
-        <p className="readable-copy" style={{ color: 'var(--ink-secondary)', marginBottom: 0 }}>
-          {t(lang, 'directLookupSubheading')}
-        </p>
+      <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '12px' }}>
+        <div>
+          <h1 className="page-heading" style={{ marginBottom: '6px' }}>
+            {lang === 'hi'
+              ? 'योजना खोजें'
+              : lang === 'pa'
+                ? 'ਯੋਜਨਾ ਲੱਭੋ'
+                : 'Find a scheme'}
+          </h1>
+          <p className="readable-copy" style={{ color: 'var(--ink-secondary)', marginBottom: 0 }}>
+            {t(lang, 'directLookupSubheading')}
+          </p>
+        </div>
+
+        {onStartAnonymousCheck && (
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={onStartAnonymousCheck}
+          >
+            <Users size={15} aria-hidden="true" />
+            <span>{t(lang, 'checkForSomeoneElse')}</span>
+          </button>
+        )}
       </header>
 
-      {/* Domain Category Tabs */}
+      {/* Category Tabs: backend categories when in API mode, domain tabs in Demo mode */}
       <div
         className="category-pill-strip"
         style={{ marginBottom: '4px' }}
         role="group"
         aria-label={lang === 'hi' ? 'योजना श्रेणियाँ' : lang === 'pa' ? 'ਯੋਜਨਾ ਸ਼੍ਰੇਣੀਆਂ' : 'Scheme categories'}
       >
-        {DOMAIN_TABS.map((tab) => {
-          const isSelected = category === tab.id;
-          const label = tab.labelKey
-            ? t(lang, tab.labelKey)
-            : lang === 'hi'
-              ? 'सभी श्रेणियाँ'
-              : lang === 'pa'
-                ? 'ਸਾਰੀਆਂ ਸ਼੍ਰੇਣੀਆਂ'
-                : 'All categories';
-          return (
+        {isLiveApi && backendCategories.length > 0 ? (
+          <>
             <button
-              key={tab.id}
               type="button"
-              className={isSelected ? 'category-pill category-pill--active' : 'category-pill'}
-              aria-pressed={isSelected}
-              onClick={() => setCategory(tab.id)}
+              className={category === 'all' ? 'category-pill category-pill--active' : 'category-pill'}
+              aria-pressed={category === 'all'}
+              onClick={() => setCategory('all')}
             >
-              {label}
+              All categories ({all.length})
             </button>
-          );
-        })}
+            {backendCategories.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                className={category === cat ? 'category-pill category-pill--active' : 'category-pill'}
+                aria-pressed={category === cat}
+                onClick={() => setCategory(cat)}
+              >
+                {cat.replace(/-/g, ' ')}
+              </button>
+            ))}
+          </>
+        ) : (
+          DOMAIN_TABS.map((tab) => {
+            const isSelected = category === tab.id;
+            const label = tab.labelKey
+              ? t(lang, tab.labelKey)
+              : lang === 'hi'
+                ? 'सभी श्रेणियाँ'
+                : lang === 'pa'
+                  ? 'ਸਾਰੀਆਂ ਸ਼੍ਰੇਣੀਆਂ'
+                  : 'All categories';
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                className={isSelected ? 'category-pill category-pill--active' : 'category-pill'}
+                aria-pressed={isSelected}
+                onClick={() => setCategory(tab.id)}
+              >
+                {label}
+              </button>
+            );
+          })
+        )}
       </div>
 
       <div
@@ -159,7 +280,7 @@ export function DirectLookupView({
                     ? 'जैसे PMAY-G, PM-KISAN, PM-USP…'
                     : lang === 'pa'
                       ? 'ਜਿਵੇਂ PMAY-G, PM-KISAN, PM-USP…'
-                      : 'e.g. PMAY-G, PM-KISAN, PM-USP…'
+                      : 'e.g. PMSBY, PMUY, APY, PMAY…'
                 }
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
@@ -179,46 +300,80 @@ export function DirectLookupView({
           </form>
         </div>
 
-        <div className="lang-toggle" role="group" aria-label="Filter schemes by eligibility">
-          <button type="button" aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>
-            {lang === 'hi' ? 'सभी' : lang === 'pa' ? 'ਸਭ' : `All (${all.length})`}
-          </button>
-          <button type="button" aria-pressed={filter === 'eligible'} onClick={() => setFilter('eligible')}>
-            {lang === 'hi'
-              ? 'पात्र'
-              : lang === 'pa'
-                ? 'ਯੋਗ'
-                : `Matched (${recommendations.matches.length})`}
-          </button>
-          <button type="button" aria-pressed={filter === 'excluded'} onClick={() => setFilter('excluded')}>
-            {lang === 'hi'
-              ? 'बहिष्कृत'
-              : lang === 'pa'
-                ? 'ਬਾਹਰ ਰੱਖੀਆਂ'
-                : `Not eligible (${recommendations.nonRecommendableSchemes.length})`}
-          </button>
-        </div>
+        {(isSignedInCitizen || mode === 'demo') && (
+          <div className="lang-toggle" role="group" aria-label="Filter schemes by eligibility">
+            <button type="button" aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>
+              {lang === 'hi' ? 'सभी' : lang === 'pa' ? 'ਸਭ' : `All (${all.length})`}
+            </button>
+            <button type="button" aria-pressed={filter === 'eligible'} onClick={() => setFilter('eligible')}>
+              {lang === 'hi'
+                ? 'पात्र'
+                : lang === 'pa'
+                  ? 'ਯੋਗ'
+                  : `Matched (${recommendations.matches.length})`}
+            </button>
+            {needsInfoCount > 0 && (
+              <button type="button" aria-pressed={filter === 'needs_info'} onClick={() => setFilter('needs_info')}>
+                Needs info ({needsInfoCount})
+              </button>
+            )}
+            <button type="button" aria-pressed={filter === 'excluded'} onClick={() => setFilter('excluded')}>
+              {lang === 'hi'
+                ? 'बहिष्कृत'
+                : lang === 'pa'
+                  ? 'ਬਾਹਰ ਰੱਖੀਆਂ'
+                  : `Not eligible (${notEligibleCount})`}
+            </button>
+          </div>
+        )}
       </div>
 
       <ul style={{ margin: 0, padding: 0, listStyle: 'none' }}>
         {filtered.map((scheme) => {
           const isLiked = likedSchemeIds?.has(scheme.schemeId) ?? false;
+          const isNeedsInfo = needsInfoSchemeIds.has(scheme.schemeId);
+          const isToConfirm = eligibleToConfirmIds.has(scheme.schemeId);
+          const pubMeta = backendMetaMap.get(scheme.schemeId);
+
+          const statusClass = !isLiveApi || isSignedInCitizen
+            ? scheme.eligible
+              ? isToConfirm
+                ? 'badge badge-marigold'
+                : 'badge badge-sage'
+              : isNeedsInfo
+                ? 'badge badge-marigold'
+                : 'badge badge-danger'
+            : 'badge badge-neutral';
+
+          const statusLabel = isLiveApi && !isSignedInCitizen
+            ? 'Public scheme record'
+            : scheme.eligible
+              ? isToConfirm
+                ? 'Eligible — confirm conditions'
+                : t(lang, 'statusEligibilityMatch')
+              : isNeedsInfo
+                ? 'Needs more information'
+                : t(lang, 'directLookupNotEligible');
+
           return (
             <li key={scheme.schemeId} className="match-row-divider">
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', marginBottom: '6px' }}>
-                <span className={scheme.eligible ? 'badge badge-sage' : 'badge badge-danger'}>
-                  {scheme.eligible ? (
+                <span className={statusClass}>
+                  {statusClass.includes('sage') ? (
                     <CheckCircle2 size={12} aria-hidden="true" />
-                  ) : (
+                  ) : statusClass.includes('marigold') ? (
+                    <HelpCircle size={12} aria-hidden="true" />
+                  ) : statusClass.includes('danger') ? (
                     <XCircle size={12} aria-hidden="true" />
-                  )}
-                  <span>
-                    {scheme.eligible
-                      ? t(lang, 'statusEligibilityMatch')
-                      : t(lang, 'directLookupNotEligible')}
-                  </span>
+                  ) : null}
+                  <span>{statusLabel}</span>
                 </span>
                 <span className="eyebrow">{getText(scheme.ministryOrDepartment, lang)}</span>
+                {pubMeta?.applicationWindow && (
+                  <span className="badge badge-neutral" style={{ fontSize: '0.76rem' }}>
+                    {windowStatusLabel(pubMeta.applicationWindow.status)}
+                  </span>
+                )}
               </div>
 
               <h2 className="standard-scheme-title" style={{ marginBottom: '6px' }}>
@@ -241,9 +396,13 @@ export function DirectLookupView({
                 >
                   {scheme.eligible
                     ? t(lang, 'viewMatchBtn')
-                    : t(lang, 'inspectExclusionBtn')}
+                    : isNeedsInfo
+                      ? 'See missing questions & rules'
+                      : isLiveApi && !isSignedInCitizen
+                        ? 'Inspect scheme details'
+                        : t(lang, 'inspectExclusionBtn')}
                 </button>
-                {scheme.eligible && onToggleLikeScheme && (
+                {(scheme.eligible || isSignedInCitizen) && onToggleLikeScheme && (
                   <button
                     type="button"
                     className="btn btn-ghost"

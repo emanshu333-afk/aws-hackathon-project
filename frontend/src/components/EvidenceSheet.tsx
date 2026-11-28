@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import {
   AlertTriangle,
@@ -7,13 +7,17 @@ import {
   CheckCircle2,
   ChevronDown,
   ExternalLink,
+  FileCheck2,
+  Heart,
   HelpCircle,
   MessageSquare,
   RefreshCw,
+  SlidersHorizontal,
   XCircle,
 } from 'lucide-react';
 import type {
   CitizenProfile,
+  DataMode,
   EligibilityCondition,
   Language,
   SchemeRecommendation,
@@ -22,6 +26,16 @@ import { getText } from '../types/yojana';
 import { BENEFIT_OPTIONS } from '../data/fixtures';
 import { t } from '../i18n/translations';
 import { sanitizeGovUrl } from '../utils/urlPolicy';
+import { describeApiError, fairshareApi, windowStatusLabel } from '../lib/fairshareApi';
+import { adaptEligibilityDetailToConditions } from '../utils/backendAdapter';
+import type {
+  ApplicationRecord,
+  DecisionReceipt,
+  DocumentChecklistResponse,
+  EligibilityDetailResponse,
+  EligibilitySimulateResponse,
+  SchemeDetailResponse,
+} from '../types/backend';
 import { DocumentPathView, provenanceLabel } from './DocumentPathView';
 import { ApplicationGuidePanel } from './ApplicationGuidePanel';
 import { FreshnessStrip } from './FreshnessStrip';
@@ -31,11 +45,21 @@ export type EvidenceTab = 'why' | 'need' | 'apply';
 
 interface EvidenceSheetProps {
   lang: Language;
+  mode?: DataMode;
+  authenticated?: boolean;
+  isDemoSession?: boolean;
+  uploadMaxMb?: number;
   scheme: SchemeRecommendation;
   profile: CitizenProfile;
+  isLiked?: boolean;
+  applicationRecord?: ApplicationRecord | null;
+  checklist?: DocumentChecklistResponse | null;
   initialTab?: EvidenceTab;
   initialDocId?: string | null;
   onBack: () => void;
+  onToggleLikeScheme?: (schemeId: string) => void;
+  onTrackApplication?: (schemeId: string, status: ApplicationRecord['status']) => Promise<void>;
+  onRefreshBackend?: () => Promise<void>;
   onToggleDocReady: (docId: string) => void;
   onConfirmExtractedValue: (
     field: 'annualFamilyIncomeInr' | 'class12Percentile',
@@ -57,11 +81,21 @@ function ConditionStatusIcon({ status }: { status: EligibilityCondition['status'
 
 export function EvidenceSheet({
   lang,
+  mode = 'demo',
+  authenticated = false,
+  isDemoSession = true,
+  uploadMaxMb = 5,
   scheme,
   profile,
+  isLiked = false,
+  applicationRecord = null,
+  checklist = null,
   initialTab = 'why',
   initialDocId = null,
   onBack,
+  onToggleLikeScheme,
+  onTrackApplication,
+  onRefreshBackend,
   onToggleDocReady,
   onConfirmExtractedValue,
   onAcknowledgeEvent,
@@ -75,10 +109,46 @@ export function EvidenceSheet({
     return new Set(failedOrFirst ? [failedOrFirst] : []);
   });
   const [freshnessCheckState, setFreshnessCheckState] = useState<
-    'idle' | 'checking' | 'done'
+    'idle' | 'checking' | 'done' | 'error'
   >('idle');
+  const [freshnessMessage, setFreshnessMessage] = useState<string | null>(null);
+  const [freshnessChanged, setFreshnessChanged] = useState<boolean>(false);
+
+  const [schemeDetail, setSchemeDetail] = useState<SchemeDetailResponse | null>(null);
+  const [eligDetail, setEligDetail] = useState<EligibilityDetailResponse | null>(null);
+  const [simResult, setSimResult] = useState<EligibilitySimulateResponse | null>(null);
+  const [simError, setSimError] = useState<string | null>(null);
+  const [simBusy, setSimBusy] = useState(false);
+  const [receipt, setReceipt] = useState<DecisionReceipt | null>(null);
+  const [receiptBusy, setReceiptBusy] = useState(false);
+  const [appStatusDraft, setAppStatusDraft] = useState<ApplicationRecord['status']>(
+    applicationRecord?.status ?? 'PLANNING'
+  );
+  const [appSaveNotice, setAppSaveNotice] = useState<string | null>(null);
+
   const shouldReduceMotion = useReducedMotion();
   const headingRef = useRef<HTMLHeadingElement>(null);
+
+  const isLiveApi = mode === 'api';
+  const isLiveCitizen = isLiveApi && authenticated && !isDemoSession;
+
+  const loadBackendDetails = useCallback(async () => {
+    if (!isLiveApi) return;
+    try {
+      const pub = await fairshareApi.schemes.get(scheme.schemeId);
+      setSchemeDetail(pub);
+      if (isLiveCitizen) {
+        const elig = await fairshareApi.me.eligibility.get(scheme.schemeId).catch(() => null);
+        setEligDetail(elig);
+      }
+    } catch {
+      // keep base scheme fields if detail unavailable
+    }
+  }, [isLiveApi, isLiveCitizen, scheme.schemeId]);
+
+  useEffect(() => {
+    void loadBackendDetails();
+  }, [loadBackendDetails]);
 
   useEffect(() => {
     setActiveTab(initialTab);
@@ -90,8 +160,12 @@ export function EvidenceSheet({
       scheme.conditions[0]?.id;
     setExpandedRuleIds(new Set(failedOrFirst ? [failedOrFirst] : []));
     setFreshnessCheckState('idle');
+    setFreshnessMessage(null);
+    setSimResult(null);
+    setSimError(null);
+    setReceipt(null);
     headingRef.current?.focus();
-  }, [scheme.schemeId]);
+  }, [scheme.schemeId, scheme.conditions]);
 
   const toggleRule = (id: string) => {
     setExpandedRuleIds((prev) => {
@@ -102,17 +176,98 @@ export function EvidenceSheet({
     });
   };
 
-  const verdict = scheme.eligible
-    ? 'eligible'
-    : scheme.conditions.some((c) => c.status === 'unconfirmed')
-      ? 'needs_info'
-      : 'not_eligible';
+  const effectiveConditions: EligibilityCondition[] = eligDetail
+    ? adaptEligibilityDetailToConditions(eligDetail)
+    : scheme.conditions;
 
-  const runLiveFreshnessCheck = () => {
+  const verdict = eligDetail
+    ? eligDetail.status === 'ELIGIBLE'
+      ? 'eligible'
+      : eligDetail.status === 'NEEDS_MORE_INFORMATION'
+        ? 'needs_info'
+        : 'not_eligible'
+    : scheme.eligible
+      ? 'eligible'
+      : scheme.conditions.some((c) => c.status === 'unconfirmed')
+        ? 'needs_info'
+        : 'not_eligible';
+
+  const runLiveFreshnessCheck = async () => {
     setFreshnessCheckState('checking');
-    window.setTimeout(() => {
+    setFreshnessMessage(null);
+    if (!isLiveApi) {
+      window.setTimeout(() => {
+        setFreshnessChanged(
+          scheme.freshness.sourceChangeDetected ||
+            scheme.freshness.reviewStatus === 'review_pending'
+        );
+        setFreshnessCheckState('done');
+      }, shouldReduceMotion ? 40 : 320);
+      return;
+    }
+
+    try {
+      const res = await fairshareApi.schemes.checkFreshness(scheme.schemeId);
+      const changed =
+        res.sourceStatus === 'CHANGED' || res.reviewRequired === true;
+      setFreshnessChanged(changed);
+      setFreshnessMessage(
+        changed
+          ? `Official portal content changed${res.sourceChangedAt ? ` (${res.sourceChangedAt.slice(0, 10)})` : ''}. Human review pending.`
+          : `Official portal checked cleanly (${res.sourceStatus ?? 'OK'}${res.sourceCheckedAt ? ` · ${res.sourceCheckedAt.slice(0, 10)}` : ''}).`
+      );
       setFreshnessCheckState('done');
-    }, shouldReduceMotion ? 40 : 320);
+      await loadBackendDetails();
+    } catch (err) {
+      setFreshnessMessage(describeApiError(err).text);
+      setFreshnessCheckState('error');
+    }
+  };
+
+  const handleSimulateMissingDocs = async () => {
+    if (!isLiveCitizen || !eligDetail) return;
+    setSimBusy(true);
+    setSimError(null);
+    try {
+      const missingDocs = eligDetail.documentReadiness.missing.map((m) => m.docType);
+      const res = await fairshareApi.me.eligibility.simulate(scheme.schemeId, {
+        ...(missingDocs.length > 0 ? { documents: missingDocs } : {}),
+        ...(eligDetail.correctableBlockers.some((b) => b.field === 'hasBankAccount')
+          ? { hasBankAccount: false }
+          : {}),
+      });
+      setSimResult(res);
+    } catch (err) {
+      setSimError(describeApiError(err).text);
+    } finally {
+      setSimBusy(false);
+    }
+  };
+
+  const handleIssueReceipt = async () => {
+    if (!isLiveCitizen) return;
+    setReceiptBusy(true);
+    try {
+      const rec = await fairshareApi.me.eligibility.issueReceipt(scheme.schemeId, {
+        includeAnswers: true,
+      });
+      setReceipt(rec);
+    } catch (err) {
+      setSimError(describeApiError(err).text);
+    } finally {
+      setReceiptBusy(false);
+    }
+  };
+
+  const handleSaveApplication = async () => {
+    if (!onTrackApplication) return;
+    setAppSaveNotice(null);
+    try {
+      await onTrackApplication(scheme.schemeId, appStatusDraft);
+      setAppSaveNotice(`Application status saved as ${appStatusDraft}.`);
+    } catch (err) {
+      setAppSaveNotice(describeApiError(err).text);
+    }
   };
 
   const tabs: Array<{ id: EvidenceTab; label: string }> = [
@@ -138,6 +293,32 @@ export function EvidenceSheet({
         : 'Can I receive this alongside another benefit?';
 
   const safeOfficialUrl = sanitizeGovUrl(scheme.officialSourceUrl);
+  const effectiveWindowStatus = eligDetail?.application?.windowStatus
+    ?? schemeDetail?.applicationWindow?.status
+    ?? (scheme.windowStatus === 'open' ? 'OPEN' : scheme.windowStatus === 'closed' ? 'CLOSED' : 'UNKNOWN');
+
+  // Map checklist doc items for Documents tab
+  const effectiveDocuments =
+    eligDetail?.documentReadiness?.items?.length && checklist
+      ? eligDetail.documentReadiness.items.map((item) => {
+          const ck = checklist.checklist.find((c) => c.docType === item.docType);
+          return {
+            id: item.docType,
+            name: { en: ck?.name ?? item.docType.replace(/_/g, ' '), hi: ck?.name ?? item.docType, pa: ck?.name ?? item.docType },
+            purpose: { en: item.purpose, hi: item.purpose, pa: item.purpose },
+            status: (item.status === 'AVAILABLE' ? 'have' : 'needed') as 'have' | 'needed',
+            acceptedAlternatives: (item.alternatives ?? ck?.alternatives ?? []).map((a) => ({ en: a, hi: a, pa: a })),
+            provenance: 'self_reported' as const,
+            issuingAuthority: { en: 'Official Authority', hi: 'आधिकारिक प्राधिकरण', pa: 'ਅਧਿਕਾਰਤ ਅਥਾਰਟੀ' },
+            prerequisites: [],
+            officialSteps: (ck?.howToGet ?? ['Check official guidelines']).map((s) => ({ en: s, hi: s, pa: s })),
+            destinationName: { en: ck?.officialLinks?.[0] ?? item.citation?.url ?? scheme.officialSourceUrl, hi: 'पोर्टल', pa: 'ਪੋਰਟਲ' },
+            destinationUrl: ck?.officialLinks?.[0] ?? item.citation?.url ?? scheme.officialSourceUrl,
+            sourceTitle: { en: 'Official source', hi: 'आधिकारिक स्रोत', pa: 'ਅਧਿਕਾਰਤ ਸਰੋਤ' },
+            sourceUrl: item.citation?.url ?? scheme.officialSourceUrl,
+          };
+        })
+      : scheme.documents;
 
   return (
     <motion.article
@@ -148,7 +329,7 @@ export function EvidenceSheet({
       className="surface-panel"
       style={{ padding: 'clamp(20px, 3vw, 32px)' }}
     >
-      {/* Top Bar: Back to matches + Live check + Verdict */}
+      {/* Top Bar: Back to matches + Save/Like + Live check + Verdict */}
       <div
         style={{
           marginBottom: '20px',
@@ -165,11 +346,31 @@ export function EvidenceSheet({
         </button>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+          {onToggleLikeScheme && (
+            <button
+              type="button"
+              className="btn btn-secondary"
+              style={{ fontSize: '0.86rem' }}
+              aria-pressed={isLiked}
+              onClick={() => onToggleLikeScheme(scheme.schemeId)}
+            >
+              <Heart
+                size={14}
+                aria-hidden="true"
+                style={{
+                  color: isLiked ? 'var(--accent-primary)' : 'var(--ink-secondary)',
+                  fill: isLiked ? 'var(--accent-primary)' : 'none',
+                }}
+              />
+              <span>{isLiked ? t(lang, 'savedLikedLabel') : t(lang, 'saveToLikedLabel')}</span>
+            </button>
+          )}
+
           <button
             type="button"
             className="btn btn-secondary"
             style={{ fontSize: '0.86rem' }}
-            onClick={runLiveFreshnessCheck}
+            onClick={() => void runLiveFreshnessCheck()}
             disabled={freshnessCheckState === 'checking'}
           >
             <RefreshCw
@@ -200,7 +401,7 @@ export function EvidenceSheet({
         </div>
       </div>
 
-      {freshnessCheckState === 'done' && (
+      {(freshnessCheckState === 'done' || freshnessCheckState === 'error') && (
         <div
           role="status"
           style={{
@@ -208,15 +409,17 @@ export function EvidenceSheet({
             padding: '12px 16px',
             borderRadius: 'var(--radius-sm)',
             border:
-              scheme.freshness.sourceChangeDetected ||
-              scheme.freshness.reviewStatus === 'review_pending'
-                ? '1px solid rgba(128, 83, 21, 0.35)'
-                : '1px solid rgba(36, 96, 68, 0.3)',
+              freshnessCheckState === 'error'
+                ? '1px solid rgba(152, 45, 38, 0.3)'
+                : freshnessChanged
+                  ? '1px solid rgba(128, 83, 21, 0.35)'
+                  : '1px solid rgba(36, 96, 68, 0.3)',
             background:
-              scheme.freshness.sourceChangeDetected ||
-              scheme.freshness.reviewStatus === 'review_pending'
-                ? 'var(--bg-attention-tint)'
-                : 'var(--bg-positive-tint)',
+              freshnessCheckState === 'error'
+                ? 'var(--bg-danger-tint)'
+                : freshnessChanged
+                  ? 'var(--bg-attention-tint)'
+                  : 'var(--bg-positive-tint)',
             display: 'flex',
             alignItems: 'center',
             gap: '8px',
@@ -224,27 +427,21 @@ export function EvidenceSheet({
             fontWeight: 500,
           }}
         >
-          {scheme.freshness.sourceChangeDetected ||
-          scheme.freshness.reviewStatus === 'review_pending' ? (
+          {freshnessMessage ? (
+            <span>{freshnessMessage}</span>
+          ) : freshnessChanged ? (
             <>
               <AlertTriangle size={17} aria-hidden="true" color="var(--needs-info)" />
               <span style={{ color: 'var(--needs-info)' }}>
-                {lang === 'hi'
-                  ? 'आधिकारिक पृष्ठ 28 Nov 2026 को अद्यतन हुआ। आवेदन से पहले सत्यापित करें।'
-                  : lang === 'pa'
-                    ? 'ਅਧਿਕਾਰਤ ਪੰਨਾ 28 Nov 2026 ਨੂੰ ਅੱਪਡੇਟ ਹੋਇਆ। ਅਰਜ਼ੀ ਤੋਂ ਪਹਿਲਾਂ ਪੁਸ਼ਟੀ ਕਰੋ।'
-                    : 'Official page updated on 28 Nov 2026. Verify before applying.'}
+                Official page updated on 28 Nov 2026. Verify before applying.
               </span>
             </>
           ) : (
             <>
               <CheckCircle2 size={17} aria-hidden="true" color="var(--eligible)" />
               <span style={{ color: 'var(--eligible)' }}>
-                {lang === 'hi'
-                  ? `आधिकारिक परिपत्र ${scheme.freshness.lastVerifiedByReviewer ?? '2026-10-18'} से अपरिवर्तित है।`
-                  : lang === 'pa'
-                    ? `ਅਧਿਕਾਰਤ ਸਰੋਤ ${scheme.freshness.lastVerifiedByReviewer ?? '2026-10-18'} ਤੋਂ ਬਦਲਿਆ ਨਹੀਂ ਹੈ।`
-                    : `Official page matches verified record (unchanged since ${scheme.freshness.lastVerifiedByReviewer ?? '2026-10-18'}).`}
+                Official page matches verified record (unchanged since{' '}
+                {scheme.freshness.lastVerifiedByReviewer ?? '2026-11-28'}).
               </span>
             </>
           )}
@@ -278,17 +475,44 @@ export function EvidenceSheet({
           {getText(scheme.benefitSummary, lang)}
         </p>
 
-        {safeOfficialUrl && (
-          <div style={{ marginBottom: '12px', fontSize: '0.9rem' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 14px', alignItems: 'center', marginBottom: '12px' }}>
+          {safeOfficialUrl && (
             <a
               href={safeOfficialUrl}
               target="_blank"
               rel="noopener noreferrer"
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontWeight: 600 }}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontWeight: 600, fontSize: '0.9rem' }}
             >
               <span>{getText(scheme.officialSourceTitle, lang)}</span>
               <ExternalLink size={14} aria-hidden="true" />
             </a>
+          )}
+          <span
+            className={
+              effectiveWindowStatus === 'OPEN'
+                ? 'badge badge-sage'
+                : effectiveWindowStatus === 'CLOSED'
+                  ? 'badge badge-danger'
+                  : 'badge badge-marigold'
+            }
+          >
+            {windowStatusLabel(effectiveWindowStatus)}
+          </span>
+        </div>
+
+        {/* Known Gaps / Assurance / Disclaimer when from backend */}
+        {eligDetail?.assurance?.knownGaps && eligDetail.assurance.knownGaps.length > 0 && (
+          <div
+            role="status"
+            style={{
+              padding: '10px 14px',
+              background: 'var(--bg-attention-tint)',
+              borderRadius: 'var(--radius-sm)',
+              marginBottom: '10px',
+              fontSize: '0.88rem',
+            }}
+          >
+            <strong>Modelled gaps / unverified scope:</strong> {eligDetail.assurance.knownGaps.join(' ')}
           </div>
         )}
 
@@ -356,6 +580,55 @@ export function EvidenceSheet({
         )}
 
         <FreshnessStrip lang={lang} freshness={scheme.freshness} compact />
+
+        {eligDetail?.disclaimer && (
+          <p style={{ margin: '10px 0 0', fontSize: '0.82rem', color: 'var(--ink-muted)' }}>
+            {eligDetail.disclaimer}
+          </p>
+        )}
+
+        {/* Application Status Tracker when Live Citizen */}
+        {isLiveCitizen && onTrackApplication && (
+          <div
+            style={{
+              marginTop: '14px',
+              padding: '10px 14px',
+              borderRadius: 'var(--radius-sm)',
+              background: 'var(--bg-surface-subtle)',
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: '8px',
+              alignItems: 'center',
+            }}
+          >
+            <label htmlFor="app-status-select" style={{ fontWeight: 600, fontSize: '0.86rem' }}>
+              Track my application:
+            </label>
+            <select
+              id="app-status-select"
+              className="field-select"
+              style={{ minHeight: '36px', padding: '0.2rem 0.6rem', fontSize: '0.86rem' }}
+              value={appStatusDraft}
+              onChange={(e) => setAppStatusDraft(e.target.value as ApplicationRecord['status'])}
+            >
+              <option value="PLANNING">Planning</option>
+              <option value="DOCUMENTS_READY">Documents ready</option>
+              <option value="SUBMITTED">Submitted</option>
+              <option value="APPROVED">Approved (enrolment active)</option>
+              <option value="REJECTED">Rejected</option>
+              <option value="WITHDRAWN">Withdrawn</option>
+            </select>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              style={{ minHeight: '36px', padding: '0.25rem 0.75rem', fontSize: '0.84rem' }}
+              onClick={() => void handleSaveApplication()}
+            >
+              Save status
+            </button>
+            {appSaveNotice && <span style={{ fontSize: '0.84rem', color: 'var(--eligible)' }}>{appSaveNotice}</span>}
+          </div>
+        )}
       </header>
 
       {/* Section Navigation + Ask about this scheme */}
@@ -407,11 +680,11 @@ export function EvidenceSheet({
         </button>
       </div>
 
-      {/* Tab 1: Why you match (Progressive Disclosure Rows + Compatibility) */}
+      {/* Tab 1: Why you match (Progressive Disclosure Rows + Simulation + Receipt + Compatibility) */}
       {activeTab === 'why' && (
         <section aria-label={t(lang, 'tabWhyIMatch')} style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            {scheme.conditions.map((cond) => {
+            {effectiveConditions.map((cond) => {
               const isOpen = expandedRuleIds.has(cond.id);
               const safeCondUrl = sanitizeGovUrl(cond.sourceUrl);
               const statusText =
@@ -539,15 +812,6 @@ export function EvidenceSheet({
 
                         <div>
                           <dt style={{ fontWeight: 600, color: 'var(--ink-secondary)', fontSize: '0.85rem' }}>
-                            {t(lang, 'documentLocationHeading')}
-                          </dt>
-                          <dd style={{ margin: '2px 0 0', color: 'var(--ink-secondary)' }}>
-                            {cond.documentLocation ?? t(lang, 'documentLocationUnavailable')}
-                          </dd>
-                        </div>
-
-                        <div>
-                          <dt style={{ fontWeight: 600, color: 'var(--ink-secondary)', fontSize: '0.85rem' }}>
                             {t(lang, 'officialSourceLabel')}
                           </dt>
                           <dd style={{ margin: '2px 0 0' }}>
@@ -574,6 +838,54 @@ export function EvidenceSheet({
             })}
           </div>
 
+          {/* Live Simulation & Decision Receipt controls when signed into backend */}
+          {isLiveCitizen && (
+            <section
+              className="surface-panel"
+              style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '10px' }}
+            >
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center' }}>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => void handleSimulateMissingDocs()}
+                  disabled={simBusy || !eligDetail}
+                >
+                  <SlidersHorizontal size={15} aria-hidden="true" />
+                  <span>{simBusy ? 'Simulating…' : 'Simulate obtaining missing documents (hypothetical)'}</span>
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => void handleIssueReceipt()}
+                  disabled={receiptBusy}
+                >
+                  <FileCheck2 size={15} aria-hidden="true" />
+                  <span>{receiptBusy ? 'Generating…' : 'Issue deterministic decision receipt'}</span>
+                </button>
+              </div>
+
+              {simError && (
+                <div role="alert" className="badge badge-danger" style={{ display: 'block', padding: '8px 10px' }}>
+                  {simError}
+                </div>
+              )}
+
+              {simResult && (
+                <div role="status" className="badge badge-marigold" style={{ display: 'block', padding: '10px 12px' }}>
+                  <strong>{simResult.label}:</strong> Actual: {simResult.actualStatus} → Hypothetical:{' '}
+                  {simResult.hypotheticalStatus} (Document readiness: {simResult.result.documentReadiness.status})
+                </div>
+              )}
+
+              {receipt && (
+                <div role="status" className="badge badge-sage" style={{ display: 'block', padding: '10px 12px' }}>
+                  Decision receipt issued (ID: <span className="mono">{receipt.id}</span> · Status: {receipt.status ?? eligDetail?.status}).
+                </div>
+              )}
+            </section>
+          )}
+
           {/* Can I receive this alongside another benefit? */}
           <section
             aria-labelledby="compatibility-heading"
@@ -594,44 +906,20 @@ export function EvidenceSheet({
             <dl style={{ margin: 0, display: 'grid', gap: '10px', fontSize: '0.95rem' }}>
               <div>
                 <dt style={{ fontWeight: 600, color: 'var(--ink-secondary)', fontSize: '0.86rem' }}>
-                  {lang === 'hi'
-                    ? 'आपकी प्रोफ़ाइल में दर्ज लाभ'
-                    : lang === 'pa'
-                      ? 'ਤੁਹਾਡੀ ਪ੍ਰੋਫ਼ਾਈਲ ਵਿੱਚ ਦਰਜ ਲਾਭ'
-                      : 'Benefits recorded in your profile'}
+                  Benefits recorded in your profile
                 </dt>
                 <dd style={{ margin: '2px 0 0' }}>
                   {receivingNames.length > 0
-                    ? `${receivingNames.join(', ')} (${
-                        lang === 'hi'
-                          ? 'वर्तमान में प्राप्त'
-                          : lang === 'pa'
-                            ? 'ਮੌਜੂਦਾ ਪ੍ਰਾਪਤ'
-                            : 'currently receiving'
-                      })`
+                    ? `${receivingNames.join(', ')} (currently receiving)`
                     : appliedNames.length > 0
-                      ? `${appliedNames.join(', ')} (${
-                          lang === 'hi'
-                            ? 'केवल आवेदन किया गया, अभी प्राप्त नहीं'
-                            : lang === 'pa'
-                              ? 'ਕੇਵਲ ਅਰਜ਼ੀ ਦਿੱਤੀ, ਹਾਲੇ ਮਿਲਿਆ ਨਹੀਂ'
-                              : 'applied for only, not yet received'
-                        })`
-                      : lang === 'hi'
-                        ? 'कोई सक्रिय लाभ दर्ज नहीं है।'
-                        : lang === 'pa'
-                          ? 'ਕੋਈ ਸਰਗਰਮ ਲਾਭ ਦਰਜ ਨਹੀਂ ਹੈ।'
-                          : 'No active scholarship or benefit recorded.'}
+                      ? `${appliedNames.join(', ')} (applied for only, not yet received)`
+                      : 'No active scholarship or benefit recorded.'}
                 </dd>
               </div>
 
               <div>
                 <dt style={{ fontWeight: 600, color: 'var(--ink-secondary)', fontSize: '0.86rem' }}>
-                  {lang === 'hi'
-                    ? 'समीक्षित नियम व निष्कर्ष'
-                    : lang === 'pa'
-                      ? 'ਸਮੀਖਿਅਤ ਨਿਯਮ ਅਤੇ ਸਿੱਟਾ'
-                      : 'Reviewed rule & conclusion'}
+                  Reviewed rule &amp; conclusion
                 </dt>
                 <dd style={{ margin: '2px 0 0' }}>
                   <span
@@ -662,18 +950,29 @@ export function EvidenceSheet({
         <section aria-label={t(lang, 'tabWhatINeed')}>
           <DocumentPathView
             lang={lang}
-            documents={scheme.documents}
+            mode={mode}
+            authenticated={authenticated}
+            isDemoSession={isDemoSession}
+            uploadMaxMb={uploadMaxMb}
+            documents={effectiveDocuments}
             profile={profile}
             initialSelectedDocId={initialDocId}
             onToggleDocReady={onToggleDocReady}
             onConfirmExtractedValue={onConfirmExtractedValue}
+            onRefreshBackend={onRefreshBackend}
           />
         </section>
       )}
 
       {activeTab === 'apply' && (
         <section aria-label={t(lang, 'tabHowToApply')}>
-          <ApplicationGuidePanel lang={lang} scheme={scheme} />
+          <ApplicationGuidePanel
+            lang={lang}
+            mode={mode}
+            authenticated={authenticated}
+            isDemoSession={isDemoSession}
+            scheme={scheme}
+          />
         </section>
       )}
     </motion.article>

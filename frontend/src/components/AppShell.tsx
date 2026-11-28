@@ -1,15 +1,19 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { motion, useReducedMotion } from 'motion/react';
 import {
+  Bell,
+  Briefcase,
   ChevronDown,
   FileCheck2,
   Globe,
   HelpCircle,
   LayoutList,
+  LogIn,
   LogOut,
   RotateCcw,
   SearchCheck,
   Settings,
+  Sparkles,
   UserCog,
   UserPlus,
   Users,
@@ -24,6 +28,10 @@ export type ActiveRoute =
   | 'documents'
   | 'lookup'
   | 'scam-detector'
+  | 'portfolio'
+  | 'family'
+  | 'notifications'
+  | 'pricing'
   | 'profile'
   | 'settings'
   | 'design-lab'
@@ -34,6 +42,10 @@ interface AppShellProps {
   onChangeLang: (lang: Language) => void;
   mode: DataMode;
   onChangeMode: (mode: DataMode) => void;
+  authenticated?: boolean;
+  isDemoSession?: boolean;
+  planName?: string | null;
+  unreadNotifications?: number;
   activeRoute: ActiveRoute;
   fullBleedStage?: boolean;
   onNavigate: (route: ActiveRoute) => void;
@@ -60,6 +72,10 @@ export function AppShell({
   onChangeLang,
   mode,
   onChangeMode,
+  authenticated = true,
+  isDemoSession = mode === 'demo',
+  planName = null,
+  unreadNotifications = 0,
   activeRoute,
   fullBleedStage = false,
   onNavigate,
@@ -78,6 +94,9 @@ export function AppShell({
   void onChangeMode;
   void onOpenCommandPalette;
   void onOpenSaathi;
+
+  const isLiveCitizen = mode === 'api' && authenticated && !isDemoSession;
+  const isGuestApi = mode === 'api' && !authenticated;
 
   const primaryNav: Array<{
     id: ActiveRoute;
@@ -108,7 +127,9 @@ export function AppShell({
     },
   ];
 
-  const firstName = activeProfile.fullName.split("'")[0]?.split(' ')[0] || activeProfile.fullName;
+  const firstName = isGuestApi
+    ? 'Guest'
+    : activeProfile.fullName.split("'")[0]?.split(' ')[0] || activeProfile.fullName;
 
   return (
     <div className="app-shell">
@@ -175,6 +196,28 @@ export function AppShell({
           </nav>
 
           <div className="top-nav-utilities">
+            {/* Compact Notifications Bell ONLY in authenticated Live API mode */}
+            {isLiveCitizen && (
+              <button
+                type="button"
+                className="nav-pill-btn"
+                aria-label={`Notifications (${unreadNotifications} unread)`}
+                title="Notifications"
+                onClick={() => onNavigate('notifications')}
+                style={{ position: 'relative' }}
+              >
+                <Bell size={14} aria-hidden="true" />
+                {unreadNotifications > 0 && (
+                  <span
+                    className="badge badge-marigold"
+                    style={{ padding: '0 6px', fontSize: '0.72rem', borderRadius: '999px' }}
+                  >
+                    {unreadNotifications}
+                  </span>
+                )}
+              </button>
+            )}
+
             {/* Language Pill Switcher */}
             <DropdownMenu.Root>
               <DropdownMenu.Trigger asChild>
@@ -242,6 +285,18 @@ export function AppShell({
                       · {t(lang, 'demoProfileTag')}
                     </span>
                   )}
+                  {isLiveCitizen && planName && !isTemporaryProfile && (
+                    <span
+                      className="desktop-only"
+                      style={{
+                        fontSize: '0.84rem',
+                        color: 'var(--ink-secondary)',
+                        fontWeight: 500,
+                      }}
+                    >
+                      · {planName}
+                    </span>
+                  )}
                   <ChevronDown size={14} aria-hidden="true" />
                 </button>
               </DropdownMenu.Trigger>
@@ -255,8 +310,8 @@ export function AppShell({
                       color: 'var(--ink-muted)',
                     }}
                   >
-                    {activeProfile.fullName} ·{' '}
-                    {mode === 'demo' ? t(lang, 'demoProfileTag') : t(lang, 'modeApi')}
+                    {isGuestApi ? 'Public Guest Access' : activeProfile.fullName} ·{' '}
+                    {mode === 'demo' ? t(lang, 'demoProfileTag') : planName || t(lang, 'modeApi')}
                   </div>
                   <DropdownMenu.Separator className="dropdown-separator" />
                   {isTemporaryProfile && (
@@ -277,7 +332,7 @@ export function AppShell({
                       </span>
                     </DropdownMenu.Item>
                   )}
-                  {onSwitchDemoCitizen && !isTemporaryProfile && (
+                  {mode === 'demo' && onSwitchDemoCitizen && !isTemporaryProfile && (
                     <DropdownMenu.Item
                       className="dropdown-item"
                       onSelect={() =>
@@ -305,15 +360,77 @@ export function AppShell({
                       {t(lang, 'checkForSomeoneElse')}
                     </span>
                   </DropdownMenu.Item>
+
+                  {isLiveCitizen && (
+                    <DropdownMenu.Item
+                      className="dropdown-item"
+                      onSelect={() => onNavigate('profile')}
+                    >
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
+                        <UserCog size={15} aria-hidden="true" />
+                        {t(lang, 'navProfile')}
+                      </span>
+                    </DropdownMenu.Item>
+                  )}
+
+                  {mode === 'demo' && (
+                    <DropdownMenu.Item
+                      className="dropdown-item"
+                      onSelect={() => onNavigate('profile')}
+                    >
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
+                        <UserCog size={15} aria-hidden="true" />
+                        {t(lang, 'navProfile')}
+                      </span>
+                    </DropdownMenu.Item>
+                  )}
+
+                  <DropdownMenu.Separator className="dropdown-separator" />
+
                   <DropdownMenu.Item
                     className="dropdown-item"
-                    onSelect={() => onNavigate('profile')}
+                    onSelect={() => onNavigate('portfolio')}
                   >
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
-                      <UserCog size={15} aria-hidden="true" />
-                      {t(lang, 'navProfile')}
+                      <Briefcase size={15} aria-hidden="true" />
+                      Benefit portfolio &amp; conflicts
                     </span>
                   </DropdownMenu.Item>
+
+                  <DropdownMenu.Item
+                    className="dropdown-item"
+                    onSelect={() => onNavigate('family')}
+                  >
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
+                      <Users size={15} aria-hidden="true" />
+                      Household &amp; family
+                    </span>
+                  </DropdownMenu.Item>
+
+                  <DropdownMenu.Item
+                    className="dropdown-item"
+                    onSelect={() => onNavigate('pricing')}
+                  >
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
+                      <Sparkles size={15} aria-hidden="true" />
+                      FairShare Plus &amp; pricing
+                    </span>
+                  </DropdownMenu.Item>
+
+                  {isLiveCitizen && (
+                    <DropdownMenu.Item
+                      className="dropdown-item"
+                      onSelect={() => onNavigate('notifications')}
+                    >
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
+                        <Bell size={15} aria-hidden="true" />
+                        Notifications {unreadNotifications > 0 ? `(${unreadNotifications})` : ''}
+                      </span>
+                    </DropdownMenu.Item>
+                  )}
+
+                  <DropdownMenu.Separator className="dropdown-separator" />
+
                   <DropdownMenu.Item
                     className="dropdown-item"
                     onSelect={(e) => onReplayTour(e.target as HTMLElement)}
@@ -335,8 +452,8 @@ export function AppShell({
                   <DropdownMenu.Separator className="dropdown-separator" />
                   <DropdownMenu.Item className="dropdown-item" onSelect={onSignOut}>
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
-                      <LogOut size={15} aria-hidden="true" />
-                      {t(lang, 'signOut')}
+                      {isGuestApi ? <LogIn size={15} aria-hidden="true" /> : <LogOut size={15} aria-hidden="true" />}
+                      {isGuestApi ? 'Sign in / Create account' : t(lang, 'signOut')}
                     </span>
                   </DropdownMenu.Item>
                 </DropdownMenu.Content>
@@ -359,20 +476,30 @@ export function AppShell({
           <span>
             {mode === 'demo'
               ? `${t(lang, 'demoProfileTag')} · ${t(lang, 'modeDemo')}`
-              : t(lang, 'modeApi')}
+              : `${planName || t(lang, 'modeApi')}`}
           </span>
-          <button
-            type="button"
-            className="btn-quiet-link"
-            style={{ minHeight: '44px', fontSize: '0.875rem', color: 'var(--ink-secondary)' }}
-            onClick={() => onNavigate('settings')}
-          >
-            {lang === 'hi'
-              ? 'डेटा व स्रोत विवरण'
-              : lang === 'pa'
-                ? 'ਡਾਟਾ ਅਤੇ ਸਰੋਤ ਵੇਰਵਾ'
-                : 'About data & sources'}
-          </button>
+          <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="btn-quiet-link"
+              style={{ minHeight: '44px', fontSize: '0.875rem', color: 'var(--ink-secondary)' }}
+              onClick={() => onNavigate('pricing')}
+            >
+              Plans &amp; pricing
+            </button>
+            <button
+              type="button"
+              className="btn-quiet-link"
+              style={{ minHeight: '44px', fontSize: '0.875rem', color: 'var(--ink-secondary)' }}
+              onClick={() => onNavigate('settings')}
+            >
+              {lang === 'hi'
+                ? 'डेटा व स्रोत विवरण'
+                : lang === 'pa'
+                  ? 'ਡਾਟਾ ਅਤੇ ਸਰੋਤ ਵੇਰਵਾ'
+                  : 'About data & sources'}
+            </button>
+          </div>
         </footer>
       )}
 

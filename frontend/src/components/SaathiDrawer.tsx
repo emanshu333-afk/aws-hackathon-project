@@ -19,16 +19,47 @@ import type {
   SchemeRecommendation,
 } from '../types/yojana';
 import { getText } from '../types/yojana';
-import { sanitizeGovUrl } from '../utils/urlPolicy';
+import { sanitizeCitationUrl, sanitizeGovUrl } from '../utils/urlPolicy';
 import type { EvidenceTab } from './EvidenceSheet';
+import {
+  ASSISTANT_MODE_LABELS,
+  applyQuotaSnapshot,
+  describeApiError,
+  fairshareApi,
+  generateIdempotencyKey,
+  summarizeAssistantQuota,
+} from '../lib/fairshareApi';
+import type {
+  AssistantChatResponse,
+  BillingStatusResponse,
+  FamilyMemberSummary,
+} from '../types/backend';
+import type { DataMode } from '../types/yojana';
+
+interface SaathiRetryPayload {
+  message: string;
+  history: Array<{ role: 'user' | 'assistant'; text: string }>;
+  memberId?: string;
+  idempotencyKey: string;
+}
 
 interface SaathiMessage {
   id: string;
   role: 'saathi' | 'citizen';
   text: string;
+  isError?: boolean;
   citationLabel?: string;
   citationUrl?: string | null;
+  citations?: Array<{ n?: number; url: string; quote: string }>;
   silenceNotice?: string;
+  modeLabel?: string;
+  modelTag?: string;
+  grounded?: boolean;
+  groundingNote?: string | null;
+  note?: string | null;
+  quota?: AssistantChatResponse['quota'];
+  offerUpgrade?: boolean;
+  retryPayload?: SaathiRetryPayload;
   actionSchemeId?: string;
   actionTab?: EvidenceTab;
 }
@@ -36,9 +67,15 @@ interface SaathiMessage {
 interface SaathiDrawerProps {
   open: boolean;
   lang: Language;
+  mode?: DataMode;
+  authenticated?: boolean;
+  isDemoSession?: boolean;
   profile: CitizenProfile;
   recommendations: RecommendationsResponse | null;
   focusedScheme?: SchemeRecommendation | null;
+  initialMemberId?: string;
+  onOpenPricing?: () => void;
+  onBillingUpdated?: (billing: BillingStatusResponse) => void;
   onClose: () => void;
   onOpenScheme: (schemeId: string, tab?: EvidenceTab, docId?: string) => void;
   onStartTour: () => void;
@@ -351,9 +388,15 @@ function buildDeterministicReply(
 export function SaathiDrawer({
   open,
   lang,
+  mode = 'demo',
+  authenticated = false,
+  isDemoSession = true,
   profile,
   recommendations,
   focusedScheme,
+  initialMemberId = '',
+  onOpenPricing,
+  onBillingUpdated,
   onClose,
   onOpenScheme,
   onStartTour,
@@ -362,13 +405,42 @@ export function SaathiDrawer({
   const [activeMode, setActiveMode] = useState<'qa' | 'ui_guide'>('qa');
   const [input, setInput] = useState('');
   const [messages, setMessages] = useState<SaathiMessage[]>([]);
+  const [sending, setSending] = useState(false);
+  const [billingStatus, setBillingStatus] = useState<BillingStatusResponse | null>(null);
+  const [familyMembers, setFamilyMembers] = useState<FamilyMemberSummary[]>([]);
+  const [selectedMemberId, setSelectedMemberId] = useState<string>(initialMemberId);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
+
+  const isLiveCitizen = mode === 'api' && authenticated && !isDemoSession;
+
+  useEffect(() => {
+    setSelectedMemberId(initialMemberId);
+  }, [initialMemberId]);
 
   useEffect(() => {
     if (open) {
       closeBtnRef.current?.focus();
     }
   }, [open]);
+
+  useEffect(() => {
+    if (!open || !isLiveCitizen) return;
+    let cancelled = false;
+    void Promise.all([
+      fairshareApi.me.billing.status().catch(() => null),
+      fairshareApi.me.family.list().catch(() => null),
+    ]).then(([bil, fam]) => {
+      if (cancelled) return;
+      if (bil) {
+        setBillingStatus(bil);
+        onBillingUpdated?.(bil);
+      }
+      if (fam) setFamilyMembers(fam.members);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, isLiveCitizen, onBillingUpdated]);
 
   useEffect(() => {
     if (!open) return;
@@ -401,28 +473,130 @@ export function SaathiDrawer({
             { label: 'Test unknown detail (hostel mess fee)', query: 'What is the exact hostel mess fee reimbursement?' },
           ];
 
-  const handleAsk = (queryText: string) => {
-    const trimmed = queryText.trim();
+  const handleAsk = async (queryText: string, retryFrom?: SaathiRetryPayload) => {
+    const trimmed = (retryFrom?.message ?? queryText).trim();
     if (!trimmed) return;
-    const userMsg: SaathiMessage = {
-      id: `u-${Date.now()}`,
-      role: 'citizen',
-      text: trimmed,
-    };
-    const reply = buildDeterministicReply(
-      trimmed,
-      lang,
-      profile,
-      recommendations,
-      focusedScheme
-    );
-    const botMsg: SaathiMessage = {
-      id: `s-${Date.now() + 1}`,
-      role: 'saathi',
-      ...reply,
-    };
-    setMessages((prev) => [...prev, userMsg, botMsg]);
-    setInput('');
+
+    if (!isLiveCitizen) {
+      if (mode === 'api') {
+        const userMsg: SaathiMessage = { id: `u-${Date.now()}`, role: 'citizen', text: trimmed };
+        const botMsg: SaathiMessage = {
+          id: `s-${Date.now() + 1}`,
+          role: 'saathi',
+          text: 'Sign in with your citizen account to ask Saathi Assistant backed by live official rules and evidence.',
+          silenceNotice: 'Authentication required for /me/assistant/chat.',
+          isError: true,
+        };
+        setMessages((prev) => [...prev, userMsg, botMsg]);
+        setInput('');
+        return;
+      }
+      const userMsg: SaathiMessage = {
+        id: `u-${Date.now()}`,
+        role: 'citizen',
+        text: trimmed,
+      };
+      const reply = buildDeterministicReply(
+        trimmed,
+        lang,
+        profile,
+        recommendations,
+        focusedScheme
+      );
+      const botMsg: SaathiMessage = {
+        id: `s-${Date.now() + 1}`,
+        role: 'saathi',
+        ...reply,
+      };
+      setMessages((prev) => [...prev, userMsg, botMsg]);
+      setInput('');
+      return;
+    }
+
+    const idempotencyKey = retryFrom?.idempotencyKey ?? generateIdempotencyKey();
+    const memberId = retryFrom ? retryFrom.memberId : selectedMemberId || undefined;
+    const historySnapshot =
+      retryFrom?.history ??
+      messages
+        .filter((m) => !m.isError)
+        .slice(-6)
+        .map((m) => ({
+          role: m.role === 'citizen' ? ('user' as const) : ('assistant' as const),
+          text: m.text,
+        }));
+
+    if (!retryFrom) {
+      const userMsg: SaathiMessage = {
+        id: `u-${Date.now()}`,
+        role: 'citizen',
+        text: trimmed,
+      };
+      setMessages((prev) => [...prev, userMsg]);
+      setInput('');
+    }
+
+    setSending(true);
+    try {
+      const r = await fairshareApi.me.assistant.chat(
+        {
+          message: trimmed.slice(0, 1000),
+          language: lang,
+          history: historySnapshot,
+          memberId,
+        },
+        { idempotencyKey }
+      );
+      const firstDiscussed = r.schemesDiscussed?.[0]?.id;
+      const modelTag = r.timings?.model ? String(r.timings.model) : undefined;
+      const botMsg: SaathiMessage = {
+        id: `s-${Date.now() + 1}`,
+        role: 'saathi',
+        text: r.answer,
+        modeLabel: ASSISTANT_MODE_LABELS[r.mode] ?? r.mode,
+        modelTag,
+        grounded: r.grounded,
+        groundingNote: r.groundingNote ?? null,
+        note: r.note ?? null,
+        quota: r.quota ?? null,
+        offerUpgrade: r.mode === 'verified_template_plan_limit',
+        silenceNotice: r.fallbackReason
+          ? `Fallback: ${r.fallbackReason}`
+          : r.grounded === false
+            ? 'Unverified against cited official passages'
+            : undefined,
+        citations: r.citations ?? [],
+        actionSchemeId: firstDiscussed,
+        actionTab: r.intent === 'HOW_TO_APPLY' ? 'apply' : 'why',
+      };
+      setMessages((prev) => [...prev, botMsg]);
+
+      if (r.quota) {
+        setBillingStatus((prev) => {
+          const next = applyQuotaSnapshot(prev, r.quota!);
+          onBillingUpdated?.(next);
+          return next;
+        });
+      }
+    } catch (err) {
+      const desc = describeApiError(err);
+      const errMsg: SaathiMessage = {
+        id: `e-${Date.now() + 1}`,
+        role: 'saathi',
+        text: desc.text,
+        isError: true,
+        silenceNotice: 'Request failed — retry reuses the same Idempotency-Key safely.',
+        offerUpgrade: Boolean(desc.upgrade),
+        retryPayload: {
+          message: trimmed,
+          history: historySnapshot,
+          memberId,
+          idempotencyKey,
+        },
+      };
+      setMessages((prev) => [...prev, errMsg]);
+    } finally {
+      setSending(false);
+    }
   };
 
   return (
@@ -630,6 +804,88 @@ export function SaathiDrawer({
                 </div>
               ) : (
                 <>
+                  {/* AI Usage Meter & Subject Selector when live backend connected */}
+                  {isLiveCitizen && (
+                    <div
+                      style={{
+                        padding: '0.7rem 0.9rem',
+                        background: 'var(--bg-surface-subtle)',
+                        border: '1px solid var(--border-rule)',
+                        borderRadius: 'var(--radius-sm)',
+                        fontSize: '0.82rem',
+                        display: 'grid',
+                        gap: '0.45rem',
+                      }}
+                    >
+                      {billingStatus?.usage?.features?.aiAssistant && (
+                        <div>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', marginBottom: '4px', flexWrap: 'wrap' }}>
+                            <strong>
+                              AI explanations: {billingStatus.usage.features.aiAssistant.used} /{' '}
+                              {billingStatus.usage.features.aiAssistant.limit} today
+                              {' '}({billingStatus.usage.features.aiAssistant.remaining} left)
+                            </strong>
+                            {billingStatus.planId === 'free' && onOpenPricing && (
+                              <button
+                                type="button"
+                                className="btn-quiet-link"
+                                style={{ minHeight: '24px', fontSize: '0.78rem', padding: 0 }}
+                                onClick={() => {
+                                  onClose();
+                                  onOpenPricing();
+                                }}
+                              >
+                                See Plus
+                              </button>
+                            )}
+                          </div>
+                          <div
+                            role="progressbar"
+                            aria-valuemin={0}
+                            aria-valuemax={billingStatus.usage.features.aiAssistant.limit}
+                            aria-valuenow={billingStatus.usage.features.aiAssistant.used}
+                            style={{
+                              height: '6px',
+                              borderRadius: '999px',
+                              background: 'var(--bg-surface)',
+                              overflow: 'hidden',
+                            }}
+                          >
+                            <div
+                              style={{
+                                width: `${billingStatus.usage.features.aiAssistant.limit > 0 ? Math.min(100, Math.round((100 * billingStatus.usage.features.aiAssistant.used) / billingStatus.usage.features.aiAssistant.limit)) : 0}%`,
+                                height: '100%',
+                                background: 'var(--accent-primary)',
+                              }}
+                            />
+                          </div>
+                        </div>
+                      )}
+
+                      {familyMembers.length > 0 && (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                          <label htmlFor="saathi-member-select" style={{ fontWeight: 600 }}>
+                            Asking for:
+                          </label>
+                          <select
+                            id="saathi-member-select"
+                            className="field-select"
+                            style={{ minHeight: '32px', padding: '0.2rem 0.5rem', fontSize: '0.82rem', flex: 1 }}
+                            value={selectedMemberId}
+                            onChange={(e) => setSelectedMemberId(e.target.value)}
+                          >
+                            <option value="">Myself (Account holder)</option>
+                            {familyMembers.map((m) => (
+                              <option key={m.id} value={m.id}>
+                                {m.displayName || m.relationship} ({m.relationship.toLowerCase()})
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                   {/* Context banner */}
                   <div
                     style={{
@@ -672,6 +928,7 @@ export function SaathiDrawer({
                           fontSize: '0.8rem',
                           textAlign: 'left',
                         }}
+                        disabled={sending}
                         onClick={() => handleAsk(p.query)}
                       >
                         {p.label}
@@ -681,100 +938,198 @@ export function SaathiDrawer({
 
                   {/* Conversation stream */}
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                    {messages.map((msg) => (
+                    {messages.map((msg) => {
+                      const quotaLine = summarizeAssistantQuota(msg.quota);
+                      return (
+                        <div
+                          key={msg.id}
+                          style={{
+                            alignSelf: msg.role === 'citizen' ? 'flex-end' : 'stretch',
+                            maxWidth: msg.role === 'citizen' ? '85%' : '100%',
+                            padding: '0.8rem 0.95rem',
+                            borderRadius: 'var(--radius-md)',
+                            background:
+                              msg.role === 'citizen'
+                                ? 'var(--ink-primary)'
+                                : 'var(--bg-surface)',
+                            color:
+                              msg.role === 'citizen'
+                                ? 'var(--ink-on-primary)'
+                                : 'var(--ink-primary)',
+                            border:
+                              msg.role === 'citizen'
+                                ? 'none'
+                                : '1px solid var(--border-strong)',
+                            fontSize: '0.88rem',
+                          }}
+                        >
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: msg.modeLabel || quotaLine ? '6px' : 0 }}>
+                            {msg.modeLabel && (
+                              <span className="badge badge-neutral" style={{ fontSize: '0.72rem' }}>
+                                {msg.modeLabel}
+                                {msg.modelTag ? ` · ${msg.modelTag}` : ''}
+                              </span>
+                            )}
+                            {msg.grounded === false && !msg.isError && (
+                              <span className="badge badge-marigold" style={{ fontSize: '0.72rem' }}>
+                                Unverified passage check
+                              </span>
+                            )}
+                          </div>
+
+                          <p style={{ margin: 0, whiteSpace: 'pre-line' }}>{msg.text}</p>
+
+                          {msg.note && (
+                            <div style={{ marginTop: '0.45rem', fontSize: '0.8rem', color: 'var(--ink-secondary)' }}>
+                              {msg.note}
+                            </div>
+                          )}
+
+                          {msg.groundingNote && msg.groundingNote !== msg.note && (
+                            <div style={{ marginTop: '0.35rem', fontSize: '0.8rem', color: 'var(--ink-secondary)' }}>
+                              {msg.groundingNote}
+                            </div>
+                          )}
+
+                          {quotaLine && (
+                            <div style={{ marginTop: '0.4rem', fontSize: '0.76rem', color: 'var(--ink-muted)' }}>
+                              {quotaLine}
+                            </div>
+                          )}
+
+                          {msg.offerUpgrade && onOpenPricing && (
+                            <button
+                              type="button"
+                              className="btn btn-secondary"
+                              style={{ marginTop: '0.5rem', minHeight: '32px', fontSize: '0.78rem', padding: '0.25rem 0.7rem' }}
+                              onClick={() => {
+                                onClose();
+                                onOpenPricing();
+                              }}
+                            >
+                              Optional: compare Free vs Plus
+                            </button>
+                          )}
+
+                          {msg.retryPayload && (
+                            <button
+                              type="button"
+                              className="btn btn-secondary"
+                              style={{ marginTop: '0.5rem', minHeight: '32px', fontSize: '0.78rem', padding: '0.25rem 0.7rem' }}
+                              onClick={() =>
+                                void handleAsk(msg.retryPayload!.message, msg.retryPayload!)
+                              }
+                              disabled={sending}
+                            >
+                              Retry request
+                            </button>
+                          )}
+
+                          {msg.citations && msg.citations.length > 0 && (
+                            <ol style={{ margin: '0.55rem 0 0', paddingLeft: '1.15rem', fontSize: '0.78rem', display: 'grid', gap: '4px' }}>
+                              {msg.citations.map((c, idx) => {
+                                const safeUrl = sanitizeCitationUrl(c.url);
+                                return (
+                                  <li key={idx} value={typeof c.n === 'number' ? c.n : idx + 1}>
+                                    “{c.quote}”{' '}
+                                    {safeUrl && (
+                                      <a href={safeUrl} target="_blank" rel="noopener noreferrer">
+                                        Official source <ExternalLink size={11} aria-hidden="true" />
+                                      </a>
+                                    )}
+                                  </li>
+                                );
+                              })}
+                            </ol>
+                          )}
+
+                          {msg.silenceNotice && (
+                            <div
+                              className="badge badge-marigold"
+                              style={{ marginTop: '0.55rem', borderRadius: '6px' }}
+                            >
+                              <AlertTriangle size={13} aria-hidden="true" />
+                              <span>{msg.silenceNotice}</span>
+                            </div>
+                          )}
+
+                          {(msg.citationUrl || msg.actionSchemeId) && (
+                            <div
+                              style={{
+                                display: 'flex',
+                                flexWrap: 'wrap',
+                                gap: '0.5rem',
+                                marginTop: '0.6rem',
+                                paddingTop: '0.5rem',
+                                borderTop: '1px solid var(--border-rule)',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                              }}
+                            >
+                              {msg.citationUrl && (
+                                <a
+                                  href={msg.citationUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '0.28rem',
+                                    fontSize: '0.78rem',
+                                    fontWeight: 700,
+                                  }}
+                                >
+                                  <FileCheck2 size={13} aria-hidden="true" />
+                                  <span>{msg.citationLabel}</span>
+                                  <ExternalLink size={11} aria-hidden="true" />
+                                </a>
+                              )}
+                              {msg.actionSchemeId && (
+                                <button
+                                  type="button"
+                                  className="btn btn-ghost"
+                                  style={{
+                                    minHeight: '30px',
+                                    padding: '0.2rem 0.55rem',
+                                    fontSize: '0.78rem',
+                                  }}
+                                  onClick={() => {
+                                    onClose();
+                                    onOpenScheme(msg.actionSchemeId!, msg.actionTab ?? 'why');
+                                  }}
+                                >
+                                  <span>
+                                    {lang === 'hi'
+                                      ? 'प्रमाण पत्र खोलें'
+                                      : lang === 'pa'
+                                        ? 'ਸਬੂਤ ਸ਼ੀਟ ਖੋਲ੍ਹੋ'
+                                        : 'Open Evidence Sheet'}
+                                  </span>
+                                  <ArrowRight size={12} aria-hidden="true" />
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+
+                    {sending && (
                       <div
-                        key={msg.id}
+                        role="status"
+                        aria-live="polite"
                         style={{
-                          alignSelf: msg.role === 'citizen' ? 'flex-end' : 'stretch',
-                          maxWidth: msg.role === 'citizen' ? '85%' : '100%',
                           padding: '0.8rem 0.95rem',
                           borderRadius: 'var(--radius-md)',
-                          background:
-                            msg.role === 'citizen'
-                              ? 'var(--ink-primary)'
-                              : 'var(--bg-surface)',
-                          color:
-                            msg.role === 'citizen'
-                              ? 'var(--ink-on-primary)'
-                              : 'var(--ink-primary)',
-                          border:
-                            msg.role === 'citizen'
-                              ? 'none'
-                              : '1px solid var(--border-strong)',
-                          fontSize: '0.88rem',
+                          background: 'var(--bg-surface)',
+                          border: '1px solid var(--border-strong)',
+                          fontSize: '0.86rem',
+                          color: 'var(--ink-secondary)',
                         }}
                       >
-                        <p style={{ margin: 0 }}>{msg.text}</p>
-
-                        {msg.silenceNotice && (
-                          <div
-                            className="badge badge-marigold"
-                            style={{ marginTop: '0.55rem', borderRadius: '6px' }}
-                          >
-                            <AlertTriangle size={13} aria-hidden="true" />
-                            <span>{msg.silenceNotice}</span>
-                          </div>
-                        )}
-
-                        {(msg.citationUrl || msg.actionSchemeId) && (
-                          <div
-                            style={{
-                              display: 'flex',
-                              flexWrap: 'wrap',
-                              gap: '0.5rem',
-                              marginTop: '0.6rem',
-                              paddingTop: '0.5rem',
-                              borderTop: '1px solid var(--border-rule)',
-                              alignItems: 'center',
-                              justifyContent: 'space-between',
-                            }}
-                          >
-                            {msg.citationUrl && (
-                              <a
-                                href={msg.citationUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                style={{
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '0.28rem',
-                                  fontSize: '0.78rem',
-                                  fontWeight: 700,
-                                }}
-                              >
-                                <FileCheck2 size={13} aria-hidden="true" />
-                                <span>{msg.citationLabel}</span>
-                                <ExternalLink size={11} aria-hidden="true" />
-                              </a>
-                            )}
-                            {msg.actionSchemeId && (
-                              <button
-                                type="button"
-                                className="btn btn-ghost"
-                                style={{
-                                  minHeight: '30px',
-                                  padding: '0.2rem 0.55rem',
-                                  fontSize: '0.78rem',
-                                }}
-                                onClick={() => {
-                                  onClose();
-                                  onOpenScheme(msg.actionSchemeId!, msg.actionTab ?? 'why');
-                                }}
-                              >
-                                <span>
-                                  {lang === 'hi'
-                                    ? 'प्रमाण पत्र खोलें'
-                                    : lang === 'pa'
-                                      ? 'ਸਬੂਤ ਸ਼ੀਟ ਖੋਲ੍ਹੋ'
-                                      : 'Open Evidence Sheet'}
-                                </span>
-                                <ArrowRight size={12} aria-hidden="true" />
-                              </button>
-                            )}
-                          </div>
-                        )}
+                        Checking official sources &amp; waiting for Saathi backend response…
                       </div>
-                    ))}
+                    )}
                   </div>
                 </>
               )}
@@ -785,7 +1140,7 @@ export function SaathiDrawer({
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
-                  handleAsk(input);
+                  void handleAsk(input);
                 }}
                 style={{
                   padding: '0.85rem 1.2rem',
@@ -812,12 +1167,14 @@ export function SaathiDrawer({
                   }
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
+                  disabled={sending}
                 />
                 <button
                   type="submit"
                   className="btn btn-primary"
                   style={{ minHeight: '42px', padding: '0 0.9rem' }}
                   aria-label="Send question to Saathi"
+                  disabled={sending}
                 >
                   <Send size={16} aria-hidden="true" />
                 </button>

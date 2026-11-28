@@ -1,30 +1,89 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CheckCircle2, ExternalLink, XCircle } from 'lucide-react';
-import type { Language, ReviewQueueItem } from '../types/yojana';
+import type { DataMode, Language, ReviewQueueItem } from '../types/yojana';
 import { getText } from '../types/yojana';
 import { sanitizeGovUrl } from '../utils/urlPolicy';
+import { describeApiError, fairshareApi } from '../lib/fairshareApi';
 
 interface RuleReviewViewProps {
   lang: Language;
+  mode?: DataMode;
+  userRole?: string;
   initialQueue: ReviewQueueItem[];
 }
 
-export function RuleReviewView({ lang, initialQueue }: RuleReviewViewProps) {
+export function RuleReviewView({
+  lang,
+  mode = 'demo',
+  userRole = 'USER',
+  initialQueue,
+}: RuleReviewViewProps) {
   const [items, setItems] = useState<ReviewQueueItem[]>(initialQueue);
   const [selectedId, setSelectedId] = useState<string>(initialQueue[0]?.id ?? '');
+  const [adminError, setAdminError] = useState<string | null>(null);
 
   const selected = items.find((i) => i.id === selectedId) ?? items[0] ?? null;
   const [thresholdDraft, setThresholdDraft] = useState(
     selected?.extractedThreshold ?? ''
   );
 
+  const isAdminApi = mode === 'api' && userRole === 'ADMIN';
+
+  useEffect(() => {
+    if (!isAdminApi) return;
+    void fairshareApi.admin
+      .reviewQueue()
+      .then((res) => {
+        const arr = Array.isArray(res) ? res : (res as { items?: unknown[] })?.items ?? [];
+        if (arr.length > 0) {
+          const mapped: ReviewQueueItem[] = arr.map((r: unknown, idx: number) => {
+            const row = r as Record<string, unknown>;
+            const id = String(row.id ?? `rev-${idx}`);
+            const name = String(row.schemeName ?? row.schemeId ?? 'Scheme rule');
+            return {
+              id,
+              schemeId: String(row.schemeId ?? ''),
+              schemeName: { en: name, hi: name, pa: name },
+              ruleLabel: {
+                en: String(row.label ?? row.version ? `Rule v${row.version}` : 'Rule extraction'),
+                hi: String(row.label ?? 'Rule extraction'),
+              },
+              sourceExcerpt: String(row.notes ?? row.sourceUrl ?? ''),
+              highlightedClause: String(row.quote ?? row.summary ?? 'Inspect version details'),
+              sourceUrl: String(row.sourceUrl ?? 'https://www.myscheme.gov.in/'),
+              extractedThreshold: String(row.rulesJson ?? row.status ?? ''),
+              confidencePercent: Number(row.confidence ?? 80),
+              status: 'pending',
+              lastVerified: String(row.createdAt ?? '').slice(0, 10) || '—',
+            };
+          });
+          setItems(mapped);
+          setSelectedId(mapped[0]?.id ?? '');
+        }
+      })
+      .catch((err) => setAdminError(describeApiError(err).text));
+  }, [isAdminApi]);
+
   const selectItem = (item: ReviewQueueItem) => {
     setSelectedId(item.id);
     setThresholdDraft(item.extractedThreshold);
   };
 
-  const updateStatus = (status: 'approved' | 'rejected', editedThreshold?: string) => {
+  const updateStatus = async (status: 'approved' | 'rejected', editedThreshold?: string) => {
     if (!selected) return;
+    setAdminError(null);
+    if (isAdminApi) {
+      try {
+        if (status === 'approved') {
+          await fairshareApi.admin.approveRuleVersion(selected.id, editedThreshold);
+        } else {
+          await fairshareApi.admin.rejectRuleVersion(selected.id, editedThreshold);
+        }
+      } catch (err) {
+        setAdminError(describeApiError(err).text);
+        return;
+      }
+    }
     const todayIso = '2026-11-28';
     setItems((prev) =>
       prev.map((it) =>
@@ -59,6 +118,18 @@ export function RuleReviewView({ lang, initialQueue }: RuleReviewViewProps) {
             : 'Inspect extracted rules alongside the highlighted official source sentence; approve, edit, or reject before publishing.'}
         </p>
       </header>
+
+      {mode === 'api' && !isAdminApi && (
+        <div role="status" className="surface-panel" style={{ padding: '14px 18px', background: 'var(--bg-attention-tint)' }}>
+          Admin role (`ADMIN`) is required to load live backend rule review queues (`GET /admin/review-queue`). Showing reference specimen below.
+        </div>
+      )}
+
+      {adminError && (
+        <div role="alert" className="badge badge-danger" style={{ display: 'block', padding: '10px 14px' }}>
+          {adminError}
+        </div>
+      )}
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem' }}>
         {items.map((item) => (

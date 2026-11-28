@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import type {
   CitizenProfile,
+  DataMode,
   DocumentRequirement,
   Language,
   RecommendationsResponse,
@@ -24,6 +25,10 @@ import { TravertineArchStage, type ArchJourneyStep } from './TravertineArchStage
 
 interface DashboardViewProps {
   lang: Language;
+  mode?: DataMode;
+  authenticated?: boolean;
+  isDemoSession?: boolean;
+  eligibleToConfirmIds?: Set<string>;
   profile: CitizenProfile;
   isTemporaryProfile: boolean;
   recommendations: RecommendationsResponse | null;
@@ -40,6 +45,7 @@ interface DashboardViewProps {
   ) => void;
   onRetryApi: () => void;
   onSwitchToDemo: () => void;
+  onRequireSignIn?: () => void;
   onReturnToMyself?: () => void;
   onSwitchDemoCitizen?: (scenarioKey: 'meera_household' | 'aarav_myself') => void;
   onOpenScheme: (schemeId: string, tab?: EvidenceTab, docId?: string) => void;
@@ -59,6 +65,10 @@ interface OneDocOpportunity {
 
 export function DashboardView({
   lang,
+  mode = 'demo',
+  authenticated = true,
+  isDemoSession = mode === 'demo',
+  eligibleToConfirmIds = new Set(),
   profile,
   isTemporaryProfile,
   recommendations,
@@ -70,6 +80,7 @@ export function DashboardView({
   onStartTubeTransition,
   onRetryApi,
   onSwitchToDemo,
+  onRequireSignIn,
   onReturnToMyself,
   onOpenScheme,
   onOpenDocuments,
@@ -145,13 +156,26 @@ export function DashboardView({
     );
   }
 
+  const isGuestPublic = mode === 'api' && !authenticated;
+  void isDemoSession;
+  void onRequireSignIn;
+
   const matches = recommendations.matches;
   const likedSchemes = matches.filter((s) => likedSchemeIds.has(s.schemeId));
-  const displayedLiked = likedSchemes.length > 0 ? likedSchemes : matches.slice(0, 2);
+  const displayedLiked =
+    likedSchemes.length > 0
+      ? likedSchemes
+      : isGuestPublic
+        ? matches.slice(0, 3)
+        : matches.slice(0, 2);
 
-  // Build One Document Away list prioritizing schemes missing strictly 1 document
+  // Build One Document Away list prioritizing schemes missing strictly 1 document (also checks needsMoreInformation in API mode)
   const oneDocMap = new Map<string, OneDocOpportunity>();
-  for (const scheme of matches) {
+  const docPool =
+    mode === 'api'
+      ? [...matches, ...recommendations.nonRecommendableSchemes]
+      : matches;
+  for (const scheme of docPool) {
     const neededDocs = scheme.documents.filter((d) => d.status === 'needed');
     const isOne = neededDocs.length === 1;
     for (const doc of neededDocs) {
@@ -207,6 +231,7 @@ export function DashboardView({
   );
 
   const showHostelQuestion =
+    mode === 'demo' &&
     profile.occupationOrStatus === 'student' &&
     profile.isHosteller === null &&
     !hostelPromptDismissed;
@@ -554,8 +579,17 @@ export function DashboardView({
                         <div className="theater-meta-grid">
                           <div className="theater-meta-box">
                             <div className="theater-meta-label">{t(lang, 'statusEligibility')}</div>
-                            <div className="theater-meta-val" style={{ color: 'var(--eligible)' }}>
-                              {t(lang, 'statusEligibilityMatch')} ({activeLiked.conditions.filter((c) => c.status === 'satisfied').length}/{activeLiked.conditions.length})
+                            <div
+                              className="theater-meta-val"
+                              style={{
+                                color: eligibleToConfirmIds.has(activeLiked.schemeId)
+                                  ? 'var(--needs-info)'
+                                  : 'var(--eligible)',
+                              }}
+                            >
+                              {eligibleToConfirmIds.has(activeLiked.schemeId)
+                                ? 'Confirm conditions with office'
+                                : `${t(lang, 'statusEligibilityMatch')} (${activeLiked.conditions.filter((c) => c.status === 'satisfied').length}/${activeLiked.conditions.length})`}
                             </div>
                           </div>
                           <div className="theater-meta-box">
