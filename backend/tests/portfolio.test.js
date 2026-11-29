@@ -1,10 +1,11 @@
 // Conflict engine, benefit profiles and portfolio optimizer (pure functions, synthetic profiles).
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { SCHEMES } from "../src/data/schemes.js";
 import { BENEFIT_PROFILES } from "../src/data/benefit-profiles.js";
 import { evaluateAll } from "../src/engine/insights.js";
 import { conflictReport, enrolmentsOf, CONFIRMED_CONFLICT, POTENTIAL_CONFLICT } from "../src/engine/conflicts.js";
 import { benefitOf, buildPortfolio, optimizeCombination, greedyCombination, totalsFor } from "../src/engine/portfolio.js";
+import { buildPortfolioCompareService } from "../src/services/portfolio-compare.js";
 
 const NOW = new Date("2026-11-28T06:00:00Z");
 const APPROVED = SCHEMES.filter((s) => s.reviewStatus === "APPROVED").map((s) => ({ ...s, version: { id: s.id + "-v1", version: 1, ...s, assurance: { completeness: s.knownGaps?.length ? "PARTIAL" : "COMPLETE", knownGaps: s.knownGaps ?? [] } } }));
@@ -189,5 +190,94 @@ describe("benefit portfolio", () => {
     expect(opt.netAnnualCashDeltaInr).toBeNull();
     expect(opt.caution).toMatch(/Do not withdraw/i);
     expect(p.conflicts.switchTradeoffs).toEqual(p.recommendation.switchOptions);
+  });
+});
+
+describe("Gemini multi-scheme comparison (portfolio-compare)", () => {
+  const mkCitizen = (profile, applications = []) => ({
+    planningContext: async () => ({ schemes: APPROVED, profile, applications, memberEnrolments: [] }),
+  });
+
+  it("recommends GO_FOR_ONE when one scheme is ineligible, and keeps PII out of Gemini prompts", async () => {
+    const piiProfile = {
+      ...ujjwalaWoman,
+      name: "Meera Devi",
+      email: "meera@example.test",
+      annualFamilyIncome: 45000,
+      hasBankAccount: true,
+      isBpl: true,
+      state: "PB",
+    };
+    let sentPrompt = "";
+    const ai = {
+      enabled: () => true,
+      generate: vi.fn(async ({ prompt }) => {
+        sentPrompt = prompt;
+        return {
+          output: {
+            headline: "Go for Pradhan Mantri Ujjwala Yojana (PMUY)",
+            summary: "Ujjwala passes your rules [1] while Old Age Pension requires higher age.",
+            bullets: ["Ujjwala matches your household status [1]."],
+            reasonsByScheme: [
+              { schemeId: "pmuy", stance: "RECOMMENDED", reason: "Meets verified criteria [1]." },
+              { schemeId: "ignoaps", stance: "AVOID_OR_WAIT", reason: "Age rule not met." },
+            ],
+            citations: [1],
+          },
+          model: "gemini-4-hydrogen",
+        };
+      }),
+    };
+    const svc = buildPortfolioCompareService({ ai, citizen: mkCitizen(piiProfile) });
+    const res = await svc.compare("u1", { schemeIds: ["pmuy", "ignoaps"], now: NOW });
+    expect(res.verdict).toBe("GO_FOR_ONE");
+    expect(res.recommendedSchemeIds).toEqual(["pmuy"]);
+    expect(res.mode).toBe("ai");
+    expect(res.model).toBe("gemini-4-hydrogen");
+    expect(sentPrompt).not.toContain("Meera");
+    expect(sentPrompt).not.toContain("meera@example.test");
+    expect(sentPrompt).not.toContain(piiProfile.dateOfBirth);
+    expect(sentPrompt).not.toContain("45000");
+  });
+
+  it("recommends GO_FOR_ALL when schemes are compatible and GO_FOR_NEITHER when none qualify", async () => {
+    const compatProfile = { dateOfBirth: dob(35), hasBankAccount: true };
+    const noAi = { enabled: () => false };
+    const svc = buildPortfolioCompareService({ ai: noAi, citizen: mkCitizen(compatProfile) });
+    const both = await svc.compare("u1", { schemeIds: ["pmsby", "pmjjby"], now: NOW });
+    expect(both.verdict).toBe("GO_FOR_ALL");
+    expect(both.recommendedSchemeIds).toEqual(expect.arrayContaining(["pmsby", "pmjjby"]));
+
+    const youngNoQualify = { dateOfBirth: dob(15), gender: "male", isBpl: false };
+    const neither = await buildPortfolioCompareService({ ai: noAi, citizen: mkCitizen(youngNoQualify) }).compare("u2", {
+      schemeIds: ["ignoaps", "ignwps"],
+      now: NOW,
+    });
+    expect(neither.verdict).toBe("GO_FOR_NEITHER");
+    expect(neither.recommendedSchemeIds).toEqual([]);
+  });
+
+  it("rejects fabricated AI numbers and falls back to cited deterministic comparison", async () => {
+    const compatProfile = { dateOfBirth: dob(35), hasBankAccount: true };
+    const badAi = {
+      enabled: () => true,
+      generate: vi.fn(async () => ({
+        output: {
+          headline: "Guaranteed Rs. 999999 payout",
+          summary: "Both give 999999 cash [1].",
+          bullets: ["Claim 999999 [1]."],
+          reasonsByScheme: [],
+          citations: [1],
+        },
+        model: "gemini-4-hydrogen",
+      })),
+    };
+    const res = await buildPortfolioCompareService({ ai: badAi, citizen: mkCitizen(compatProfile) }).compare("u1", {
+      schemeIds: ["pmsby", "pmjjby"],
+      now: NOW,
+    });
+    expect(res.mode).toBe("verified_template_after_rejection");
+    expect(res.headline).not.toContain("999999");
+    expect(res.citations.length).toBeGreaterThan(0);
   });
 });

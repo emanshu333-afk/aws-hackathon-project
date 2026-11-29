@@ -38,6 +38,7 @@ import type {
   NotificationPreferencesResponse,
   OnboardingResponse,
   PathfinderResponse,
+  PortfolioCompareResponse,
   PortfolioResponse,
   ProfileQuestionItem,
   ProfileUpdateResponse,
@@ -497,6 +498,12 @@ export function createFairShareClient({
         }),
       conflicts: () => get<ConflictsResponse>('/me/conflicts'),
       portfolio: () => get<PortfolioResponse>('/me/portfolio'),
+      portfolioCompare: (body: {
+        schemeIds: string[];
+        existingBenefits?: string[];
+        language?: string;
+        memberId?: string;
+      }) => post<PortfolioCompareResponse>('/me/portfolio/compare', body),
       downloadPortfolioReport: async (): Promise<Blob> => {
         const res = await request<Response>('GET', '/me/portfolio/report', { raw: true });
         return res.blob();
@@ -812,8 +819,8 @@ export const SCAM_BADGE_MAP: Record<
 };
 
 export const ASSISTANT_MODE_LABELS: Record<string, string> = {
-  verified_template: 'FairShare engine (no AI)',
-  ai: 'AI explanation, checked against official text',
+  verified_template: 'Verified official guide',
+  ai: 'Saathi AI (Gemini, checked against official text)',
   verified_template_plan_limit: 'Daily AI limit reached — verified answer',
   verified_template_after_rejection: 'AI claim rejected — verified answer',
   fallback: 'AI unavailable — verified answer',

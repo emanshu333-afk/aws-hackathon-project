@@ -30,6 +30,7 @@ import { makeSourceService } from "./services/sources.js";
 import { makeCitizenService } from "./services/citizen.js";
 import { makeDocumentService } from "./services/documents.js";
 import { makeAssistant } from "./services/assistant.js";
+import { buildPortfolioCompareService } from "./services/portfolio-compare.js";
 import { makeIngestion } from "./services/ingestion.js";
 import { makeReceiptService } from "./services/receipts.js";
 import { FIELDS, STATES } from "./engine/fields.js";
@@ -68,9 +69,10 @@ export function buildServices(db, config, overrides = {}) {
   const billing = overrides.billing ?? makeBillingService(db, config, { notifications });
   const documents = overrides.documents ?? makeDocumentService(db, vault, { ai, citizen });
   const assistant = overrides.assistant ?? makeAssistant({ ai, translator, store, deadlineMs:config.CHAT_DEADLINE_MS });
+  const portfolioCompare = overrides.portfolioCompare ?? buildPortfolioCompareService({ ai, citizen, billing, deadlineMs: config.CHAT_DEADLINE_MS });
   const ingestion = overrides.ingestion ?? makeIngestion(db, config, { ai, sources, store, log });
   const receipts = overrides.receipts ?? makeReceiptService(db, { store, citizen, config });
-  return { db, config, vault, ai, translator, dataGov, store, sources, citizen, documents, assistant, ingestion, receipts, economics, notifications, family, billing };
+  return { db, config, vault, ai, translator, dataGov, store, sources, citizen, documents, assistant, portfolioCompare, ingestion, receipts, economics, notifications, family, billing };
 }
 
 export function createApp(db, config, overrides = {}) {

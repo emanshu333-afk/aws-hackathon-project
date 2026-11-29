@@ -31,7 +31,7 @@ export const limiter = (windowMs, limit, keyByUser = true) =>
 const schemeId = z.string().regex(/^[a-z0-9_]{2,60}$/);
 const lang = (config) => z.enum(config.SUPPORTED_LANGUAGES);
 
-export function citizenRoutes({ db, config, vault, store, citizen, documents, assistant, translator, receipts, billing = null, economics = null, notifications }) {
+export function citizenRoutes({ db, config, vault, store, citizen, documents, assistant, portfolioCompare = null, translator, receipts, billing = null, economics = null, notifications }) {
   const r = Router();
   const upload = multer({
     storage: multer.memoryStorage(),
@@ -138,6 +138,22 @@ export function citizenRoutes({ db, config, vault, store, citizen, documents, as
   r.get("/portfolio", async (req, res) => {
     const ctx = await citizen.planningContext(req.user.id);
     ok(res, await gatePortfolio(req.user.id, buildPortfolio(evaluateAll(ctx.schemes, ctx.profile), ctx)));
+  });
+
+  const compareBody = z.strictObject({
+    schemeIds: z.array(schemeId).min(2).max(6),
+    existingBenefits: z.array(z.string().max(60)).max(20).optional(),
+    language: lang(config).default("en"),
+    memberId: z.uuid().optional(),
+  });
+  r.post("/portfolio/compare", limiter(60_000, 15), validate(compareBody), async (req, res) => {
+    if (!portfolioCompare) throw new ApiError(503, "FEATURE_DISABLED", "Scheme comparison service unavailable");
+    try {
+      ok(res, await portfolioCompare.compare(req.user.id, req.body));
+    } catch (e) {
+      if (e.code === "VALIDATION_ERROR") throw new ApiError(400, "VALIDATION_ERROR", e.message);
+      throw e;
+    }
   });
 
   // Plus: downloadable portfolio report (Markdown). Contains scheme names, statuses and official

@@ -105,6 +105,7 @@ Every endpoint below is verified against the running backend by `backend/tests/h
 
 - `GET /api/v1/me/conflicts` — `enrolmentConflicts[]` (`CONFIRMED_CONFLICT|POTENTIAL_CONFLICT`, official `restriction.citation`, `withdrawalAdvice`), `pairwise[]` (`COMPATIBLE|CONDITIONAL|CONFIRMED_CONFLICT|UNKNOWN`), `prerequisites[]`, `contradictions[]`, `summary`. Example: `conflicts.json`.
 - `GET /api/v1/me/portfolio` — `entries[]` (participation, eligibility, `benefitStatus`, `benefit.kind`, next actions), `totals` (ranges `{minInr,maxInr,certain}`; groups never added), `recommendation` (Plus; `{locked:true}` on Free), `conflicts`. Examples: `portfolio-free.json`, `portfolio-plus.json`.
+- `POST /api/v1/me/portfolio/compare` — `{ "schemeIds": ["id1","id2"], "existingBenefits"?: [...], "language"?: "en|hi|pa" }` — compare 2–6 schemes using deterministic engine verdicts (`GO_FOR_ONE` / `GO_FOR_ALL` / `GO_FOR_NEITHER` / `CONDITIONAL`) and Gemini explanation backed by official citations.
 - `GET /api/v1/me/portfolio/report` — **Plus**: Markdown download (`Content-Disposition: attachment`); 402 on Free.
 - `GET /api/v1/me/household/plan` — **Plus**: one plan per household person (never a merged total); 402 `PLUS_REQUIRED` on Free. Example: `household-plan.json`.
 

@@ -193,4 +193,32 @@ describe("government AI agent routing, scope guard and step-by-step guidance", (
       expect(res.intent).toBe(expectedIntent);
     }
   });
+
+  it("routes logical comparison and choice questions through Gemini with official citations", async () => {
+    const generate = vi.fn(async ({ prompt }) => {
+      // Evidence uses actual PMSBY quote so claim validation passes.
+      const match = /"quote":"([^"]+)"/.exec(prompt);
+      const quote = match ? match[1] : "Accidental death cover ₹2 lakh";
+      return {
+        output: {
+          answer: `1. ${quote} [1]\n2. Compare with your current needs before enrolling.`,
+          citations: [1],
+          followUp: "Do you want to apply for PMSBY?",
+          navigateTo: "compatibility",
+        },
+        model: "gemini-4-hydrogen",
+      };
+    });
+    const res = await makeAssistant({
+      ai: { generate },
+      store: { activeSchemes: async () => schemes },
+    }).chat({
+      message: "I am confused between PMSBY and Atal Pension, which one is better?",
+      profile: { dateOfBirth: "1995-01-01", hasBankAccount: true },
+    });
+    expect(generate).toHaveBeenCalledOnce();
+    expect(res.mode).toBe("ai");
+    expect(res.timings.model).toBe("gemini-4-hydrogen");
+    expect(res.grounded).toBe(true);
+  });
 });

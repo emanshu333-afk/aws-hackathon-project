@@ -840,6 +840,46 @@ export interface PortfolioResponse {
   plan?: string;
 }
 
+export interface PortfolioCompareItem {
+  schemeId: string;
+  name: string;
+  rawStatus: string;
+  eligibility: string;
+  participation: string;
+  alreadyHeld: boolean;
+  annualCashInr: number | null;
+  benefit: PortfolioEntry['benefit'];
+  failedRules: string[];
+  missingCount: number;
+  blockedBy: Array<{
+    causedBy?: { schemeId?: string; holder?: string };
+    status: string;
+    explanation: string;
+  }>;
+  sourceUrl: string;
+}
+
+export interface PortfolioCompareResponse {
+  verdict: 'GO_FOR_ONE' | 'GO_FOR_ALL' | 'GO_FOR_NEITHER' | 'CONDITIONAL';
+  recommendedSchemeIds: string[];
+  headline: string;
+  summary: string;
+  bullets: string[];
+  reasonsByScheme: Array<{
+    schemeId: string;
+    stance: 'RECOMMENDED' | 'AVOID_OR_WAIT' | 'OPTIONAL' | 'CONFIRM_FIRST';
+    reason: string;
+  }>;
+  citations: Array<{ n: number; url: string; quote: string }>;
+  pairs: CompatibilityResponse['pairs'];
+  items: PortfolioCompareItem[];
+  mode: 'ai' | 'verified_template' | 'fallback' | 'verified_template_plan_limit' | 'verified_template_after_rejection';
+  model?: string | null;
+  fallbackReason?: string;
+  grounded: boolean;
+  quota?: AssistantChatResponse['quota'];
+}
+
 export interface FamilyMemberSummary {
   id: string;
   relationship: 'SPOUSE' | 'CHILD' | 'PARENT' | 'GRANDPARENT' | 'SIBLING' | 'GRANDCHILD' | 'OTHER_RELATIVE';

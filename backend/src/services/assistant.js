@@ -153,10 +153,12 @@ function buildAdvisorEvidence(focus) {
     for (const b of scheme.version.benefits) { const n = add(b.citation, scheme, "benefit"); if (n) refs.push(n); }
     for (const p of scheme.version.procedure) { const n = add(p.citation, scheme, "procedure"); if (n) refs.push(n); }
     for (const r of result.rules) { const n = add(r.citation, scheme, "rule"); if (n) refs.push(n); }
+    for (const x of scheme.version.restrictions ?? []) { const n = add(x.citation, scheme, "restriction"); if (n) refs.push(n); }
     return {
       id: scheme.id,
       name: scheme.name,
       engineStatus: result.status,
+      failedRules: result.failed.slice(0, 3).map((r) => r.label),
       missingQuestions: result.missingInformation.slice(0, 3).map((q) => q.question),
       evidenceRefs: [...new Set(refs)],
     };
@@ -195,7 +197,7 @@ function advisorFallbackAnswer(focus, language) {
 }
 
 // ---------------------------------------------------------------------------
-// Intents answered deterministically (no AI): faster, offline-capable and always cited.
+// Intents answered with deterministic citations: faster, offline-capable and always cited.
 // ---------------------------------------------------------------------------
 // Localised template frames (reviewed English; Hindi/Punjabi drafted — see onboarding note).
 const T = {
@@ -476,8 +478,12 @@ export function makeAssistant({ ai, translator, store, deadlineMs=3000 }) {
     const topicIds = directIds.length ? [] : topicSchemes(message, schemes);
     const explicitOverview = /\b(?:explain|overview|tell me about)\b|जानकारी|ਬਾਰੇ/iu.test(message) && directIds.length && !detectIntent(message);
     const openQuestionWords = /\b(how does|what is|work|works|compare|difference|step by step|detail|details|about)\b/iu.test(m);
+    const reasoningCue = /\b(?:compare|comparison|difference|versus|vs|better|best|choose|pick|prefer|confused|which one|should i|neither|worth|pros|cons|advise|advice|recommend|trade[- ]?off)\b|कौन सी बेहतर|किहड़ी वधीआ|तुलना/iu.test(m);
     let advisorMode = false;
     if (explicitOverview) {
+      intent = null;
+    } else if (reasoningCue && intent !== "REFUSE" && !isOffTopic(message) && (directIds.length || topicIds.length || isGovernmentRelevant(message, schemes, history))) {
+      advisorMode = true;
       intent = null;
     } else if (!intent && directIds.length && openQuestionWords) {
       advisorMode = true;

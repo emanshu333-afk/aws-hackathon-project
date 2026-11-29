@@ -11,6 +11,7 @@ const E = [
   // Conflict engine, portfolio, family and notifications
   ["get","/api/v1/me/conflicts",B,"Conflicts","Documented pairwise compatibility, enrolment-derived conflicts (confirmed/potential, cited), prerequisites and profile contradictions"],
   ["get","/api/v1/me/portfolio",B,"Portfolio","Benefit portfolio: held/applied/potential schemes, benefit types, next actions, totals by status (ranges where combinability is unknown). Optimizer recommendation requires Plus"],
+  ["post","/api/v1/me/portfolio/compare",B,"Portfolio","Compare 2 or more schemes against current/pre-existing schemes using deterministic rules and Gemini explanation",{schemeIds:["pmmy","pm_vishwakarma"],language:"en"}],
   ["get","/api/v1/me/portfolio/report",B,"Portfolio","Plus: download a Markdown benefit report (no profile facts or names). 402 PLUS_REQUIRED on Free"],
   ["get","/api/v1/me/family",B,"Family","Household members (summaries) and the plan's member limit"],
   ["post","/api/v1/me/family",B,"Family","Add a member with consent (guardianConfirmed for minors, memberConsented for adults). 402 PLAN_LIMIT when over the plan limit",{relationship:"PARENT",displayName:"Mother",facts:{dateOfBirth:"1956-04-02",gender:"female",isBpl:true},enrolments:[{schemeId:"pmsby",status:"ENROLLED"}],inheritHousehold:true,consent:{memberConsented:true}}],

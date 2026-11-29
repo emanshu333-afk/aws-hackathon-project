@@ -1051,4 +1051,118 @@ describe('Saathi limits', () => {
     expect(screen.getByRole('textbox')).toHaveValue('Which documents do I need?');
     expect(screen.getByRole('button', { name: 'Send question to Saathi' })).toBeDisabled();
   });
+
+  it('removes no-AI branding from assistant mode labels', async () => {
+    const { ASSISTANT_MODE_LABELS } = await import('../lib/fairshareApi');
+    for (const label of Object.values(ASSISTANT_MODE_LABELS)) {
+      expect(label.toLowerCase()).not.toContain('no ai');
+    }
+  });
+});
+
+describe('Portfolio pre-existing schemes & Gemini comparison', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('saves pre-existing schemes and compares 2+ schemes using Gemini API', async () => {
+    const profilePatches: unknown[] = [];
+    const compareBodies: unknown[] = [];
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.endsWith('/me/portfolio')) {
+        return okEnvelope({
+          entries: [
+            {
+              schemeId: 'ignoaps',
+              name: 'Old Age Pension',
+              categories: ['pension'],
+              participation: 'NOT_TRACKED',
+              eligibility: 'ELIGIBLE_CONFIRMED',
+              benefitStatus: 'POTENTIAL',
+              benefit: { kind: 'RECURRING_CASH', monetary: true, summable: true, note: 'Monthly', text: '₹200/month', annualInr: 2400 },
+              nextActions: [],
+            },
+            {
+              schemeId: 'pmsby',
+              name: 'PMSBY Accident Insurance',
+              categories: ['insurance'],
+              participation: 'NOT_TRACKED',
+              eligibility: 'ELIGIBLE_CONFIRMED',
+              benefitStatus: 'POTENTIAL',
+              benefit: { kind: 'INSURANCE_COVER', monetary: false, summable: false, note: 'Cover', text: '₹2 lakh cover' },
+              nextActions: [],
+            },
+          ],
+          recommendation: { selected: ['ignoaps', 'pmsby'], excluded: [] },
+          totals: {},
+          conflicts: { enrolments: [], enrolmentConflicts: [], pairwise: [], summary: { confirmedConflicts: 0, potentialConflicts: 0, conditionalPairs: 0, documentedCompatiblePairs: 1, unknownPairs: 0 } },
+          disclaimer: 'Official rates',
+        });
+      }
+      if (url.endsWith('/me/conflicts')) {
+        return okEnvelope({ enrolments: [], enrolmentConflicts: [], pairwise: [], summary: { confirmedConflicts: 0, potentialConflicts: 0, conditionalPairs: 0, documentedCompatiblePairs: 1, unknownPairs: 0 } });
+      }
+      if (url.endsWith('/me/compatibility')) {
+        return okEnvelope({ pairs: [] });
+      }
+      if (url.endsWith('/me/billing')) {
+        return okEnvelope({ planId: 'free', planName: 'FairShare Free', entitlements: { aiAssistantDaily: 2, familyMembers: 1, advancedPortfolio: false, householdPlanning: false, reportExport: false }, subscription: null, usage: { planId: 'free', period: '', resetsAt: '', features: { aiAssistant: { used: 0, limit: 2, remaining: 2, unit: '', note: '' } } } });
+      }
+      if (url.endsWith('/me/profile') && init?.method === 'PATCH') {
+        profilePatches.push(JSON.parse(String(init.body ?? '{}')));
+        return okEnvelope({});
+      }
+      if (url.endsWith('/me/portfolio/compare') && init?.method === 'POST') {
+        compareBodies.push(JSON.parse(String(init.body ?? '{}')));
+        return okEnvelope({
+          verdict: 'GO_FOR_ONE',
+          recommendedSchemeIds: ['ignoaps'],
+          headline: 'Go for Old Age Pension',
+          summary: 'Old Age Pension provides direct monthly cash support.',
+          bullets: ['Old Age Pension yields ₹2,400/year [1].'],
+          reasonsByScheme: [
+            { schemeId: 'ignoaps', stance: 'RECOMMENDED', reason: 'Direct recurring cash [1].' },
+            { schemeId: 'pmsby', stance: 'AVOID_OR_WAIT', reason: 'Lower priority here.' },
+          ],
+          citations: [{ n: 1, url: 'https://nsap.nic.in/', quote: 'Rs. 200 per month' }],
+          pairs: [],
+          items: [],
+          mode: 'ai',
+          model: 'gemini-4-hydrogen',
+          grounded: true,
+        });
+      }
+      return okEnvelope({});
+    });
+
+    render(
+      <PortfolioView
+        lang="en"
+        mode="api"
+        authenticated
+        isDemoSession={false}
+        onBack={vi.fn()}
+        onOpenScheme={vi.fn()}
+        onOpenPricing={vi.fn()}
+        onRequireSignIn={vi.fn()}
+      />
+    );
+
+    const kisanChip = await screen.findByRole('button', { name: /\+ PM-KISAN/i });
+    fireEvent.click(kisanChip);
+    await waitFor(() => expect(profilePatches).toHaveLength(1));
+    expect(profilePatches[0]).toEqual({ facts: { existingBenefits: ['pm_kisan'] } });
+
+    const checkboxes = await screen.findAllByRole('checkbox');
+    fireEvent.click(checkboxes[0]);
+    fireEvent.click(checkboxes[1]);
+    fireEvent.click(screen.getByRole('button', { name: /Compare with Gemini AI/i }));
+
+    expect(await screen.findByText('Recommendation: Go for one')).toBeInTheDocument();
+    expect(screen.getByText('Go for Old Age Pension')).toBeInTheDocument();
+    expect(screen.getByText(/Gemini \(gemini-4-hydrogen\)/i)).toBeInTheDocument();
+    expect(compareBodies).toHaveLength(1);
+  });
 });

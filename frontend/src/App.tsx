@@ -1230,6 +1230,14 @@ export function App() {
               mode={mode}
               authenticated={session.authenticated}
               isDemoSession={session.isDemoSession}
+              initialExistingBenefits={
+                Array.isArray(backendProfileFacts.existingBenefits)
+                  ? (backendProfileFacts.existingBenefits as string[])
+                  : []
+              }
+              onUpdateExistingBenefits={(next) =>
+                handleSaveBackendProfile({ existingBenefits: next })
+              }
               onBack={() =>
                 navigate({
                   screen: 'app',

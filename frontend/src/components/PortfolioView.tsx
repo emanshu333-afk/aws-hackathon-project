@@ -24,6 +24,8 @@ import type {
   BillingStatusResponse,
   CompatibilityResponse,
   ConflictsResponse,
+  PortfolioCompareResponse,
+  PortfolioEntry,
   PortfolioResponse,
   PortfolioSwitchOption,
 } from '../types/backend';
@@ -50,11 +52,25 @@ const BENEFIT_KIND_LABEL: Record<string, string> = {
   FINANCIAL_ACCESS: "Bank account access",
 };
 
+const PRE_EXISTING_OPTIONS: Array<{ id: string; label: string; schemeId?: string }> = [
+  { id: 'pm_kisan', label: 'PM-KISAN' },
+  { id: 'pmjdy_account', label: 'Jan Dhan Account (PMJDY)', schemeId: 'pmjdy' },
+  { id: 'pmsby', label: 'PMSBY Accident Insurance', schemeId: 'pmsby' },
+  { id: 'pmjjby', label: 'PMJJBY Life Insurance', schemeId: 'pmjjby' },
+  { id: 'apy', label: 'Atal Pension Yojana (APY)', schemeId: 'apy' },
+  { id: 'pmuy_connection', label: 'Ujjwala LPG Connection (PMUY)', schemeId: 'pmuy' },
+  { id: 'pmjay_card', label: 'Ayushman Bharat / PM-JAY Card' },
+  { id: 'eshram_card', label: 'e-Shram Card' },
+  { id: 'mgnrega_job_card', label: 'MGNREGA Job Card' },
+];
+
 interface PortfolioViewProps {
   lang: Language;
   mode: DataMode;
   authenticated: boolean;
   isDemoSession: boolean;
+  initialExistingBenefits?: string[];
+  onUpdateExistingBenefits?: (next: string[]) => Promise<void> | void;
   onBack: () => void;
   onOpenScheme: (schemeId: string, tab?: EvidenceTab) => void;
   onOpenPricing: () => void;
@@ -319,11 +335,86 @@ function shortSchemeLabel(name: string, id: string): string {
   return name.length <= 16 ? name : id.toUpperCase().slice(0, 14);
 }
 
+function buildDemoComparison(
+  compareIds: string[],
+  entries: PortfolioEntry[],
+  pairs: CompatibilityResponse['pairs'],
+  existingBenefits: string[],
+): PortfolioCompareResponse {
+  const picked = compareIds
+    .map((id) => entries.find((e) => e.schemeId === id))
+    .filter((e): e is PortfolioEntry => Boolean(e));
+  const blockedIds = new Set(
+    picked.filter((e) => e.benefitStatus === 'BLOCKED_BY_EXISTING_ENROLMENT').map((e) => e.schemeId),
+  );
+  const relevantPairs = pairs.filter(
+    (p) => picked.some((a) => p.schemes.includes(a.schemeId)) && picked.filter((a) => p.schemes.includes(a.schemeId)).length >= 2,
+  );
+  const hasConflict = relevantPairs.some((p) => p.status === 'CONFIRMED_CONFLICT' || p.status === 'CONDITIONAL');
+  const viable = picked.filter((e) => e.eligibility !== 'NOT_ELIGIBLE' && !blockedIds.has(e.schemeId));
+
+  let verdict: PortfolioCompareResponse['verdict'] = 'GO_FOR_ALL';
+  let recommended = viable.map((e) => e.schemeId);
+
+  if (viable.length === 0) {
+    verdict = 'GO_FOR_NEITHER';
+    recommended = [];
+  } else if (hasConflict || picked.length > viable.length) {
+    const sorted = [...viable].sort((a, b) => (b.benefit.annualInr ?? 0) - (a.benefit.annualInr ?? 0));
+    recommended = sorted[0] ? [sorted[0].schemeId] : [];
+    verdict = recommended.length === 1 ? 'GO_FOR_ONE' : 'GO_FOR_NEITHER';
+  }
+
+  const recEntries = picked.filter((e) => recommended.includes(e.schemeId));
+  const headline =
+    verdict === 'GO_FOR_ONE' && recEntries[0]
+      ? `Go for ${recEntries[0].name}`
+      : verdict === 'GO_FOR_ALL'
+        ? `You can go for all ${recEntries.length} schemes`
+        : 'Go for neither right now';
+  const summary =
+    verdict === 'GO_FOR_ONE' && recEntries[0]
+      ? `Between your selected schemes, ${recEntries[0].name} gives the best conflict-free outcome given your current profile${existingBenefits.length ? ` and ${existingBenefits.length} pre-existing benefit(s)` : ''}.`
+      : verdict === 'GO_FOR_ALL'
+        ? 'No documented conflicts were found between these selected schemes in preview rules.'
+        : 'None of these selected schemes can be safely taken together right now due to eligibility or pre-existing enrolment conflicts.';
+
+  return {
+    verdict,
+    recommendedSchemeIds: recommended,
+    headline,
+    summary,
+    bullets: picked.map((e) =>
+      recommended.includes(e.schemeId)
+        ? `${e.name}: Recommended (${e.benefit.text || e.benefit.kind}).`
+        : `${e.name}: Skip or hold — ${blockedIds.has(e.schemeId) ? 'blocked by existing enrolment' : 'conflicts with higher-priority option'}.`,
+    ),
+    reasonsByScheme: picked.map((e) => ({
+      schemeId: e.schemeId,
+      stance: recommended.includes(e.schemeId) ? 'RECOMMENDED' : 'AVOID_OR_WAIT',
+      reason: recommended.includes(e.schemeId)
+        ? `Best option (${e.benefit.text || e.benefit.kind})`
+        : blockedIds.has(e.schemeId)
+          ? 'Blocked by existing enrolment'
+          : 'Excluded in head-to-head comparison',
+    })),
+    citations: picked
+      .map((e, i) => (e.benefit.citation ? { n: i + 1, url: e.benefit.citation.url, quote: e.benefit.citation.quote } : null))
+      .filter((c): c is { n: number; url: string; quote: string } => Boolean(c)),
+    pairs: relevantPairs,
+    items: [],
+    mode: 'verified_template',
+    grounded: false,
+  };
+}
+
 export function PortfolioView({
   lang: _lang,
   mode,
   authenticated,
   isDemoSession,
+  initialExistingBenefits = [],
+  onUpdateExistingBenefits,
   onBack,
   onOpenScheme,
   onOpenPricing,
@@ -340,6 +431,13 @@ export function PortfolioView({
   const [reportBusy, setReportBusy] = useState(false);
   const [activeTab, setActiveTab] = useState<'portfolio' | 'conflicts'>('portfolio');
   const [simulatedDrops, setSimulatedDrops] = useState<string[]>([]);
+  const [existingBenefits, setExistingBenefits] = useState<string[]>(initialExistingBenefits);
+  const [savingExisting, setSavingExisting] = useState(false);
+  const [existingNotice, setExistingNotice] = useState<string | null>(null);
+  const [compareIds, setCompareIds] = useState<string[]>([]);
+  const [compareBusy, setCompareBusy] = useState(false);
+  const [compareError, setCompareError] = useState<string | null>(null);
+  const [compareResult, setCompareResult] = useState<PortfolioCompareResponse | null>(null);
 
   const isLiveCitizen = mode === 'api' && authenticated && !isDemoSession;
   const isDemoPreview = mode === 'demo' || (isDemoSession && !authenticated);
@@ -400,6 +498,82 @@ export function PortfolioView({
 
   const toggleSimulatedDrop = (id: string) => {
     setSimulatedDrops((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
+
+  useEffect(() => {
+    if (initialExistingBenefits.length > 0) {
+      setExistingBenefits(initialExistingBenefits);
+    }
+  }, [initialExistingBenefits]);
+
+  const handleToggleExistingBenefit = async (benefitId: string) => {
+    const next = existingBenefits.includes(benefitId)
+      ? existingBenefits.filter((b) => b !== benefitId)
+      : [...existingBenefits, benefitId];
+    setExistingBenefits(next);
+    setCompareResult(null);
+    setExistingNotice(null);
+    if (!isLiveCitizen) {
+      setExistingNotice(`Updated pre-existing selection (${next.length} selected) for comparison preview.`);
+      return;
+    }
+    setSavingExisting(true);
+    try {
+      if (onUpdateExistingBenefits) {
+        await onUpdateExistingBenefits(next);
+      } else {
+        await fairshareApi.me.profile.update({ facts: { existingBenefits: next } });
+      }
+      setExistingNotice(`Saved ${next.length} pre-existing scheme(s) — portfolio conflicts updated.`);
+      await loadData();
+    } catch (err) {
+      setExistingNotice(describeApiError(err).text);
+    } finally {
+      setSavingExisting(false);
+    }
+  };
+
+  const toggleCompareScheme = (schemeId: string) => {
+    setCompareError(null);
+    setCompareResult(null);
+    setCompareIds((prev) =>
+      prev.includes(schemeId)
+        ? prev.filter((id) => id !== schemeId)
+        : prev.length >= 6
+          ? prev
+          : [...prev, schemeId],
+    );
+  };
+
+  const handleCompareSchemes = async () => {
+    if (compareIds.length < 2) {
+      setCompareError('Select at least 2 schemes to compare.');
+      return;
+    }
+    setCompareError(null);
+    setCompareBusy(true);
+    try {
+      if (isLiveCitizen) {
+        const res = await fairshareApi.me.portfolioCompare({
+          schemeIds: compareIds,
+          existingBenefits,
+          language: _lang,
+        });
+        setCompareResult(res);
+      } else if (activePortfolio) {
+        const demoRes = buildDemoComparison(
+          compareIds,
+          activePortfolio.entries,
+          activeCompatibility?.pairs ?? activeConflicts?.pairwise ?? [],
+          existingBenefits,
+        );
+        setCompareResult(demoRes);
+      }
+    } catch (err) {
+      setCompareError(describeApiError(err).text);
+    } finally {
+      setCompareBusy(false);
+    }
   };
 
   const visualData = useMemo(() => {
@@ -660,6 +834,232 @@ export function PortfolioView({
             <div className="surface-panel" style={{ padding: '14px 16px', background: 'var(--bg-attention-tint)' }}>
               <strong>Cross-group overlaps noticed:</strong> Some schemes overlap across groups — review conflicts below before counting totals.
             </div>
+          )}
+
+          {/* Pre-existing Schemes Selector */}
+          <section className="surface-panel" style={{ padding: '20px', display: 'grid', gap: '12px' }} aria-label="Pre-existing schemes">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+              <div>
+                <div className="eyebrow">Already Enrolled / Holding</div>
+                <h2 className="standard-scheme-title" style={{ margin: '2px 0 0' }}>
+                  Pre-existing schemes I already have
+                </h2>
+              </div>
+              <span className="badge badge-neutral">
+                {existingBenefits.length} selected
+              </span>
+            </div>
+            <p style={{ fontSize: '0.88rem', color: 'var(--ink-secondary)', margin: 0 }}>
+              Select any government scheme, pension, card, or insurance you already hold so FairShare checks conflicts before recommending new ones.
+            </p>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+              {PRE_EXISTING_OPTIONS.map((opt) => {
+                const selected = existingBenefits.includes(opt.id);
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    aria-pressed={selected}
+                    disabled={savingExisting}
+                    className={selected ? 'btn btn-primary' : 'btn btn-secondary'}
+                    style={{ minHeight: '36px', padding: '0.35rem 0.75rem', fontSize: '0.84rem' }}
+                    onClick={() => void handleToggleExistingBenefit(opt.id)}
+                  >
+                    {selected ? '✓ ' : '+ '}
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+            {existingNotice && (
+              <div role="status" style={{ fontSize: '0.84rem', color: 'var(--eligible)' }}>
+                {existingNotice}
+              </div>
+            )}
+          </section>
+
+          {/* Confused between 2+ schemes? Compare using Gemini API */}
+          {activePortfolio.entries.length >= 2 && (
+            <section className="surface-panel" style={{ padding: '20px', display: 'grid', gap: '14px' }} aria-label="Compare schemes with Gemini">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+                <div>
+                  <div className="eyebrow">Decision Helper (Gemini AI + Official Rules)</div>
+                  <h2 className="standard-scheme-title" style={{ margin: '2px 0 0' }}>
+                    Confused between 2 or more schemes? Compare them
+                  </h2>
+                </div>
+                <span className="badge badge-neutral">{compareIds.length} / 6 selected</span>
+              </div>
+              <p style={{ fontSize: '0.88rem', color: 'var(--ink-secondary)', margin: 0 }}>
+                Tick 2 or more schemes below to check whether you should go for one better option, take both together, or go for neither.
+              </p>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '8px' }}>
+                {activePortfolio.entries.slice(0, 12).map((entry) => {
+                  const checked = compareIds.includes(entry.schemeId);
+                  return (
+                    <label
+                      key={entry.schemeId}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                        padding: '10px 12px',
+                        borderRadius: 'var(--radius-sm)',
+                        border: `1px solid ${checked ? 'var(--ink-primary)' : 'var(--border-strong)'}`,
+                        background: checked ? 'var(--bg-positive-tint)' : 'var(--sheet)',
+                        cursor: 'pointer',
+                        fontSize: '0.86rem',
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleCompareScheme(entry.schemeId)}
+                      />
+                      <span style={{ fontWeight: checked ? 600 : 500 }}>{entry.name}</span>
+                    </label>
+                  );
+                })}
+              </div>
+
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center' }}>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={compareBusy || compareIds.length < 2}
+                  onClick={() => void handleCompareSchemes()}
+                >
+                  <Scale size={15} aria-hidden="true" />
+                  <span>{compareBusy ? 'Comparing with Gemini…' : 'Compare with Gemini AI'}</span>
+                </button>
+                {compareIds.length > 0 && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    style={{ minHeight: '36px', fontSize: '0.84rem' }}
+                    onClick={() => {
+                      setCompareIds([]);
+                      setCompareResult(null);
+                      setCompareError(null);
+                    }}
+                  >
+                    Clear selection
+                  </button>
+                )}
+              </div>
+
+              {compareError && (
+                <div role="alert" style={{ fontSize: '0.86rem', color: 'var(--error)' }}>
+                  {compareError}
+                </div>
+              )}
+
+              {compareResult && (
+                <div
+                  style={{
+                    padding: '16px',
+                    borderRadius: 'var(--radius-sm)',
+                    border: '1px solid var(--border-strong)',
+                    background: 'var(--sheet)',
+                    display: 'grid',
+                    gap: '12px',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                    <span
+                      className={
+                        compareResult.verdict === 'GO_FOR_NEITHER'
+                          ? 'badge badge-danger'
+                          : compareResult.verdict === 'CONDITIONAL'
+                            ? 'badge badge-marigold'
+                            : 'badge badge-sage'
+                      }
+                    >
+                      {compareResult.verdict === 'GO_FOR_ONE'
+                        ? 'Recommendation: Go for one'
+                        : compareResult.verdict === 'GO_FOR_ALL'
+                          ? 'Recommendation: Go for both / all'
+                          : compareResult.verdict === 'CONDITIONAL'
+                            ? 'Confirm details first'
+                            : 'Recommendation: Go for neither'}
+                    </span>
+                    <span style={{ fontSize: '0.78rem', color: 'var(--ink-muted)' }}>
+                      {compareResult.mode === 'ai'
+                        ? `Gemini${compareResult.model ? ` (${compareResult.model})` : ''} — checked against official text`
+                        : 'Verified rule comparison'}
+                    </span>
+                  </div>
+
+                  <div>
+                    <h3 style={{ margin: '0 0 4px', fontSize: '1.05rem' }}>{compareResult.headline}</h3>
+                    <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--ink-secondary)' }}>
+                      {compareResult.summary}
+                    </p>
+                  </div>
+
+                  {compareResult.bullets.length > 0 && (
+                    <ul style={{ margin: 0, paddingLeft: '1.2rem', display: 'grid', gap: '6px', fontSize: '0.88rem' }}>
+                      {compareResult.bullets.map((b, i) => (
+                        <li key={i}>{b}</li>
+                      ))}
+                    </ul>
+                  )}
+
+                  {compareResult.reasonsByScheme.length > 0 && (
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '10px' }}>
+                      {compareResult.reasonsByScheme.map((r) => {
+                        const schemeName =
+                          activePortfolio.entries.find((e) => e.schemeId === r.schemeId)?.name ?? r.schemeId;
+                        const isGo = r.stance === 'RECOMMENDED';
+                        const isAvoid = r.stance === 'AVOID_OR_WAIT';
+                        return (
+                          <div
+                            key={r.schemeId}
+                            style={{
+                              padding: '10px 12px',
+                              borderRadius: 'var(--radius-sm)',
+                              background: isGo
+                                ? 'var(--bg-positive-tint)'
+                                : isAvoid
+                                  ? 'var(--bg-danger-tint)'
+                                  : 'var(--bg-attention-tint)',
+                              border: `1px solid ${isGo ? 'rgba(23,112,58,0.28)' : isAvoid ? 'rgba(180,35,24,0.28)' : 'var(--border-strong)'}`,
+                            }}
+                          >
+                            <div style={{ fontSize: '0.76rem', fontWeight: 700, color: isGo ? 'var(--eligible)' : isAvoid ? 'var(--error)' : 'var(--needs-info)' }}>
+                              {isGo ? '✓ GO FOR THIS' : isAvoid ? '✕ SKIP / WAIT' : '? CONFIRM FIRST'}
+                            </div>
+                            <div style={{ fontWeight: 600, marginTop: '2px', fontSize: '0.9rem' }}>{schemeName}</div>
+                            <div style={{ fontSize: '0.82rem', color: 'var(--ink-secondary)', marginTop: '4px' }}>
+                              {r.reason}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {compareResult.citations.length > 0 && (
+                    <div style={{ fontSize: '0.8rem', color: 'var(--ink-muted)', display: 'grid', gap: '4px' }}>
+                      <div style={{ fontWeight: 600 }}>Official citations:</div>
+                      {compareResult.citations.map((c) => {
+                        const safe = sanitizeGovUrl(c.url);
+                        return (
+                          <div key={c.n}>
+                            [{c.n}] “{c.quote}”{' '}
+                            {safe && (
+                              <a href={safe} target="_blank" rel="noopener noreferrer">
+                                Official source <ExternalLink size={11} aria-hidden="true" />
+                              </a>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+            </section>
           )}
 
           {/* Visual Portfolio Graph & Green/Red Comparison */}
