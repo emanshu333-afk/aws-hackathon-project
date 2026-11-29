@@ -56,10 +56,11 @@ export function authenticated(db, config) {
 }
 export function authRoutes(db, config, { originAllowed = (req, origin) => config.CORS_ORIGINS.includes(origin) } = {}) {
   const router = Router();
+  const isProd = config.NODE_ENV === "production";
   const options = {
     httpOnly: true,
-    secure: config.NODE_ENV === "production",
-    sameSite: "strict",
+    secure: isProd,
+    sameSite: isProd ? "none" : "strict",
     path: "/api/v1/auth",
   };
   const limited = rateLimit({

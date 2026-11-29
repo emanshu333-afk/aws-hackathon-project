@@ -9,8 +9,14 @@
   ],
   "functions": {
     "api/index.js": {
-      "includeFiles": "{src/**,docs/openapi.json,prisma/**,public/**,node_modules/.prisma/**}",
+      "includeFiles": "{src/**,docs/openapi.json,prisma/**,public/**,node_modules/.prisma/**,node_modules/@prisma/**}",
       "maxDuration": 30
     }
-  }
+  },
+  "crons": [
+    {
+      "path": "/api/v1/internal/cron",
+      "schedule": "0 3 * * *"
+    }
+  ]
 }

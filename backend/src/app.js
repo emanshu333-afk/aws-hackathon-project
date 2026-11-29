@@ -4,9 +4,9 @@ import { analyzeMessage } from "./engine/scam-check.js";
 import { validate } from "./http.js";
 import helmet from "helmet";
 import cors from "cors";
-import swagger from "swagger-ui-express";
 import { rateLimit } from "express-rate-limit";
 import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
 import {
   ApiError,
   ok,
@@ -47,9 +47,6 @@ import { publicBillingRoutes, citizenBillingRoutes } from "./modules/billing/rou
 import { labRoutes } from "./modules/lab/routes.js";
 import { makeLab } from "./services/lab.js";
 import { fileURLToPath } from "node:url";
-
-const require = createRequire(import.meta.url);
-const spec = require("../docs/openapi.json");
 
 /** Build the service container. Every dependency can be overridden (tests inject fakes). */
 export function buildServices(db, config, overrides = {}) {
@@ -194,6 +191,9 @@ export function createApp(db, config, overrides = {}) {
   app.use("/api/v1", api);
   if (labEnabled) app.use("/lab", express.static(fileURLToPath(new URL("../public/lab/", import.meta.url)), { index: "index.html" }));
   if (config.NODE_ENV === "development") {
+    const require = createRequire(import.meta.url);
+    const swagger = require("swagger-ui-express");
+    const spec = JSON.parse(readFileSync(new URL("../docs/openapi.json", import.meta.url), "utf8"));
     app.get("/openapi.json", (req, res) => res.json(spec));
     app.use("/docs", swagger.serve, swagger.setup(spec));
   }

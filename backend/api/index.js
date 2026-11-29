@@ -1,28 +1,30 @@
 /**
  * Vercel serverless entry point.
- * Lazily initialises settings/Prisma/Express inside the request handler so missing
- * env vars or slow database cold-starts never crash module evaluation with
+ * Lazily loads all modules and initialises settings/Prisma/Express inside the
+ * request handler so any module, env, or cold-start failure is caught, logged
+ * safely without secrets, and never crashes module evaluation with
  * 500 FUNCTION_INVOCATION_FAILED.
  */
-import { settings } from "../src/config.js";
-import { connect } from "../src/database.js";
-import { createApp } from "../src/app.js";
-import { log } from "../src/http.js";
-
 let cached = null;
 let seedPromise = null;
 
-function getRuntime() {
+async function getRuntime() {
   if (!cached) {
+    const [{ settings }, { connect }, { createApp }, { log }] = await Promise.all([
+      import("../src/config.js"),
+      import("../src/database.js"),
+      import("../src/app.js"),
+      import("../src/http.js"),
+    ]);
     const config = settings();
     const db = connect(config.DATABASE_URL);
     const app = createApp(db, config);
-    cached = { config, db, app };
+    cached = { config, db, app, log };
   }
   return cached;
 }
 
-function ensureSeeded(store) {
+function ensureSeeded(store, log) {
   if (!seedPromise) {
     seedPromise = store
       .seedCurated()
@@ -51,56 +53,104 @@ function isFastProbe(url = "") {
   );
 }
 
+function sendJson(res, statusCode, payload) {
+  res.statusCode = statusCode;
+  res.setHeader("Content-Type", "application/json; charset=utf-8");
+  res.setHeader("Cache-Control", "no-store");
+  res.end(JSON.stringify(payload));
+}
+
+function invokeExpress(app, req, res) {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const finish = () => {
+      if (!settled) {
+        settled = true;
+        resolve();
+      }
+    };
+    res.once("finish", finish);
+    res.once("close", finish);
+    app(req, res, (err) => {
+      if (err && !settled) {
+        settled = true;
+        reject(err);
+      } else {
+        finish();
+      }
+    });
+  });
+}
+
 export default async function handler(req, res) {
   try {
-    const { app } = getRuntime();
     const path = String(req.url || "/").split("?")[0];
 
     if (req.method === "GET" && path === "/") {
-      res.statusCode = 200;
-      res.setHeader("Content-Type", "application/json; charset=utf-8");
-      res.setHeader("Cache-Control", "no-store");
-      res.end(
-        JSON.stringify({
-          success: true,
-          message: "OK",
-          data: {
-            name: "FairShare API",
-            version: "v1",
-            health: "/health",
-            readiness: "/ready",
-            meta: "/api/v1/meta",
-            api: "/api/v1",
-          },
-        }),
-      );
+      sendJson(res, 200, {
+        success: true,
+        message: "OK",
+        data: {
+          name: "FairShare API",
+          version: "v1",
+          health: "/health",
+          readiness: "/ready",
+          meta: "/api/v1/meta",
+          api: "/api/v1",
+        },
+      });
+      return;
+    }
+
+    const { app, config, log } = await getRuntime();
+
+    // Serverless cron entrypoint (replaces node-cron from server.js).
+    if (path === "/api/v1/internal/cron") {
+      const secret = process.env.CRON_SECRET;
+      const auth = req.headers?.authorization || "";
+      if (!secret || auth !== `Bearer ${secret}`) {
+        sendJson(res, 401, { success: false, code: "UNAUTHORIZED", message: "Invalid cron authorization" });
+        return;
+      }
+      const { store, citizen, notifications, billing, catalog } = app.locals.services;
+      await ensureSeeded(store, log);
+      const out = {
+        reevaluated: await citizen.reevaluateAll().catch((e) => ({ error: e?.name ?? "ERROR" })),
+        reminders: await notifications.runReminders().catch((e) => ({ error: e?.name ?? "ERROR" })),
+        subscriptions: await billing.expireDue().catch((e) => ({ error: e?.name ?? "ERROR" })),
+        catalog: config.CATALOG_SYNC_ENABLED && catalog.enabled()
+          ? await catalog.sync({ trigger: "scheduled" }).catch((e) => ({ error: e?.name ?? "ERROR" }))
+          : { status: "SKIPPED" },
+      };
+      sendJson(res, 200, { success: true, message: "OK", data: out });
       return;
     }
 
     if (!isFastProbe(req.url)) {
-      const seeding = ensureSeeded(app.locals.services.store);
+      const seeding = ensureSeeded(app.locals.services.store, log);
       await Promise.race([
         seeding,
         new Promise((resolve) => setTimeout(resolve, 2500).unref?.()),
       ]);
     }
 
-    return app(req, res);
+    await invokeExpress(app, req, res);
   } catch (err) {
-    log.error({ errorType: err?.name }, "Serverless initialisation failed");
+    console.error("Serverless handler failure:", {
+      name: err?.name,
+      code: err?.code,
+      message: String(err?.message || "").slice(0, 300),
+    });
     const msg = String(err?.message || "");
     const safeMsg = /^(Invalid environment variables:|Production requires HTTPS|DEMO_LAB_ENABLED|DEFAULT_LANGUAGE)/.test(msg)
       ? msg
       : "Server configuration or startup failed. Check deployment logs and environment variables.";
-    res.statusCode = 500;
-    res.setHeader("Content-Type", "application/json; charset=utf-8");
-    res.setHeader("Cache-Control", "no-store");
-    res.end(
-      JSON.stringify({
+    if (!res.headersSent) {
+      sendJson(res, 500, {
         success: false,
         code: "SERVER_CONFIGURATION_ERROR",
         message: safeMsg,
-      }),
-    );
+      });
+    }
   }
 }
