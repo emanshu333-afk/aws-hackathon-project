@@ -1,14 +1,16 @@
-import { useEffect, useState } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { Fragment, useEffect, useState } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
 import {
   ArrowLeft,
-  ArrowRight,
-  CheckCircle2,
-  FileWarning,
-  Heart,
+  Check,
+  ChevronRight,
+  FileCheck2,
+  ListChecks,
+  MessageCircle,
   RefreshCw,
   RotateCcw,
-  Sparkles,
+  Search,
+  ShieldAlert,
 } from 'lucide-react';
 import type {
   CitizenProfile,
@@ -21,7 +23,7 @@ import type {
 import { getText } from '../types/yojana';
 import { t } from '../i18n/translations';
 import type { EvidenceTab } from './EvidenceSheet';
-import { TravertineArchStage, type ArchJourneyStep } from './TravertineArchStage';
+import { SERVICE_STEPS, type ArchJourneyStep } from '../utils/archGeometry';
 
 interface DashboardViewProps {
   lang: Language;
@@ -57,6 +59,148 @@ interface DashboardViewProps {
   onAnswerHostel: (answer: boolean | 'unsure') => void;
 }
 
+function ServiceIcon({ step }: { step: ArchJourneyStep }) {
+  if (step === 'eligibility') return <ListChecks size={20} aria-hidden="true" />;
+  if (step === 'documents') return <FileCheck2 size={20} aria-hidden="true" />;
+  if (step === 'explore') return <Search size={20} aria-hidden="true" />;
+  return <ShieldAlert size={20} aria-hidden="true" />;
+}
+
+const ENTER_EASE = [0.22, 1, 0.36, 1] as const;
+const ENTERED_KEY = 'fs-dash-entered';
+
+/** The hero entrance (taste-skill motion.md): words rise out of masks once a visit, then the page stands. */
+function EnterHeadline({ text, play }: { text: string; play: boolean }) {
+  const words = text.split(' ');
+  if (!play) return <h1 className="dash-headline">{text}</h1>;
+  return (
+    <h1 className="dash-headline" aria-label={text}>
+      {words.map((w, i) => (
+        <Fragment key={i}>
+          <span className="word-mask" aria-hidden="true">
+            <motion.span
+              className="word"
+              initial={{ y: '105%' }}
+              animate={{ y: 0 }}
+              transition={{ duration: 0.7, delay: Math.min(i * 0.03, 0.24), ease: ENTER_EASE }}
+            >
+              {w}
+            </motion.span>
+          </span>
+          {i < words.length - 1 ? ' ' : null}
+        </Fragment>
+      ))}
+    </h1>
+  );
+}
+
+interface ProgressTrackerProps {
+  lang: Language;
+  play: boolean;
+  matchCount: number;
+  docsNeeded: number;
+  onEditProfile: () => void;
+  onOpenDocuments: () => void;
+  onOpenFirstScheme: () => void;
+}
+
+/** Four real steps from profile to application, with the one next step made obvious. */
+function ProgressTracker({
+  lang,
+  play,
+  matchCount,
+  docsNeeded,
+  onEditProfile,
+  onOpenDocuments,
+  onOpenFirstScheme,
+}: ProgressTrackerProps) {
+  const pick = (en: string, hi: string, pa: string) => (lang === 'hi' ? hi : lang === 'pa' ? pa : en);
+  const editDetails = pick('Edit details', 'विवरण बदलें', 'ਵੇਰਵਾ ਬਦਲੋ');
+  const steps = [
+    {
+      title: pick('Your details', 'आपका विवरण', 'ਤੁਹਾਡਾ ਵੇਰਵਾ'),
+      note: pick('Saved', 'सहेजा गया', 'ਸੁਰੱਖਿਅਤ'),
+      done: true,
+      action: { label: editDetails, run: onEditProfile },
+    },
+    {
+      title: pick('Matching schemes', 'मिलती योजनाएँ', 'ਮਿਲਦੀਆਂ ਯੋਜਨਾਵਾਂ'),
+      note:
+        matchCount > 0
+          ? pick(`${matchCount} found`, `${matchCount} मिलीं`, `${matchCount} ਮਿਲੀਆਂ`)
+          : pick('None yet', 'अभी नहीं', 'ਹਾਲੇ ਨਹੀਂ'),
+      done: matchCount > 0,
+      action: { label: editDetails, run: onEditProfile },
+    },
+    {
+      title: pick('Documents', 'दस्तावेज़', 'ਦਸਤਾਵੇਜ਼'),
+      note:
+        docsNeeded === 0
+          ? pick('All ready', 'सब तैयार', 'ਸਭ ਤਿਆਰ')
+          : pick(`${docsNeeded} to get`, `${docsNeeded} बनवाने हैं`, `${docsNeeded} ਬਣਵਾਉਣੇ ਹਨ`),
+      done: matchCount > 0 && docsNeeded === 0,
+      action: { label: pick('See my documents', 'मेरे दस्तावेज़ देखें', 'ਮੇਰੇ ਦਸਤਾਵੇਜ਼ ਦੇਖੋ'), run: onOpenDocuments },
+    },
+    {
+      title: pick('Apply', 'आवेदन', 'ਅਰਜ਼ੀ'),
+      note: pick('At the office or portal', 'कार्यालय या पोर्टल पर', 'ਦਫ਼ਤਰ ਜਾਂ ਪੋਰਟਲ ਤੇ'),
+      done: false,
+      action: { label: pick('See how to apply', 'आवेदन का तरीका देखें', 'ਅਰਜ਼ੀ ਦਾ ਤਰੀਕਾ ਦੇਖੋ'), run: onOpenFirstScheme },
+    },
+  ];
+  const current = steps.findIndex((s) => !s.done);
+  const doneCount = steps.filter((s) => s.done).length;
+  const next = steps[current === -1 ? steps.length - 1 : current];
+  const title = pick('Your progress', 'आपकी प्रगति', 'ਤੁਹਾਡੀ ਤਰੱਕੀ');
+  return (
+    <div className="tracker" role="group" aria-label={title}>
+      <div className="tracker-head">
+        <div>
+          <h2 className="tracker-title">{title}</h2>
+          <span className="tracker-count">
+            {pick(`${doneCount} of 4 steps done`, `4 में से ${doneCount} चरण पूरे`, `4 ਵਿੱਚੋਂ ${doneCount} ਕਦਮ ਪੂਰੇ`)}
+          </span>
+        </div>
+        <button type="button" className="btn btn-primary tracker-next" onClick={next.action.run}>
+          <span>
+            {pick('Next step: ', 'अगला कदम: ', 'ਅਗਲਾ ਕਦਮ: ')}
+            {next.action.label}
+          </span>
+          <ChevronRight size={18} className="btn-arrow-glide" aria-hidden="true" />
+        </button>
+      </div>
+      {/* The journey line: each finished step fills the line to the next one, once a visit */}
+      <ol className="tracker-steps">
+        {steps.map((s, i) => (
+          <li
+            key={s.title}
+            className={s.done ? 'tracker-step is-done' : i === current ? 'tracker-step is-current' : 'tracker-step'}
+            aria-current={i === current ? 'step' : undefined}
+          >
+            <span className="tracker-track" aria-hidden="true">
+              <span className="tracker-dot">{s.done ? <Check size={15} strokeWidth={2.5} /> : i + 1}</span>
+              {i < steps.length - 1 && (
+                <span className="tracker-line">
+                  <motion.span
+                    className="tracker-line-fill"
+                    initial={play ? { scaleX: 0 } : false}
+                    animate={{ scaleX: s.done ? 1 : 0 }}
+                    transition={{ duration: 0.5, delay: 0.55 + i * 0.22, ease: ENTER_EASE }}
+                  />
+                </span>
+              )}
+            </span>
+            <span className="tracker-label">
+              <strong>{s.title}</strong>
+              <span className="tracker-note">{s.note}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
 interface OneDocOpportunity {
   doc: DocumentRequirement;
   linkedSchemes: SchemeRecommendation[];
@@ -76,7 +220,6 @@ export function DashboardView({
   isLoading,
   apiError,
   hostelPromptDismissed,
-  activePortalStep = null,
   onStartTubeTransition,
   onRetryApi,
   onSwitchToDemo,
@@ -96,6 +239,22 @@ export function DashboardView({
   const [selectedLikedId, setSelectedLikedId] = useState<string | null>(null);
   const [selectedOneDocId, setSelectedOneDocId] = useState<string | null>(null);
   const [hostelSavedNote, setHostelSavedNote] = useState<string | null>(null);
+  // The entrance plays once a visit (read here, recorded after mount so StrictMode cannot skip it).
+  const [firstVisit] = useState(() => {
+    try {
+      return !window.sessionStorage.getItem(ENTERED_KEY);
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem(ENTERED_KEY, '1');
+    } catch {
+      /* private mode: the entrance simply plays again */
+    }
+  }, []);
+  const playEntrance = firstVisit && !shouldReduceMotion;
   const [lastHostelChoice, setLastHostelChoice] = useState<boolean | 'unsure' | null>(null);
 
   useEffect(() => {
@@ -205,23 +364,11 @@ export function DashboardView({
     ? oneDocOpportunities.find((o) => o.doc.id === selectedOneDocId) ?? null
     : null;
 
-  const activeSide: 'center' | 'liked' | 'one_doc' = activeLiked
-    ? 'liked'
+  const focusPosition: 'center' | 'right' | 'left' = activeLiked
+    ? 'right'
     : activeOneDoc
-      ? 'one_doc'
+      ? 'left'
       : 'center';
-
-  const stagePosition =
-    activeSide === 'liked' ? 'right' : activeSide === 'one_doc' ? 'left' : 'center';
-
-  // Unified 156% wide panoramic pavilion wall (left: -28%) pans smoothly +-27vw via GPU translate3d
-  // so left wall extends behind Liked schemes, right wall extends behind One Doc Away, and everything shifts together.
-  const wallShiftX =
-    stagePosition === 'center'
-      ? '0%'
-      : stagePosition === 'right'
-        ? '17.3077%'
-        : '-17.3077%';
 
   const primaryExplorationScheme =
     matches[0] ?? recommendations.nonRecommendableSchemes[0];
@@ -250,7 +397,7 @@ export function DashboardView({
     );
   };
 
-  const handleSelectTube = (step: ArchJourneyStep, rect: DOMRect | null) => {
+  const handleSelectService = (step: ArchJourneyStep, rect: DOMRect | null) => {
     const runNav = () => {
       if (step === 'scam') {
         onOpenScamDetector();
@@ -274,193 +421,272 @@ export function DashboardView({
     }
   };
 
-  const luxEase = [0.22, 1, 0.36, 1] as const;
-  const stageGlide = shouldReduceMotion ? { duration: 0 } : { duration: 0.48, ease: luxEase };
+  const ease = [0.2, 0.8, 0.2, 1] as const;
+  const enter = shouldReduceMotion
+    ? { initial: false as const }
+    : {
+        initial: { opacity: 0, y: 6 },
+        animate: { opacity: 1, y: 0 },
+        transition: { duration: 0.2, ease },
+      };
+
+  const pick = (en: string, hi: string, pa: string) => (lang === 'hi' ? hi : lang === 'pa' ? pa : en);
+
+  const matchCount = matches.length;
+  const docsNeededCount = new Set(
+    matches.flatMap((s) => s.documents.filter((d) => d.status === 'needed').map((d) => d.id))
+  ).size;
+  const docCount = oneDocOpportunities.length;
+
+  const headline = isGuestPublic
+    ? pick(
+        'Find government schemes, with the official rule behind each one.',
+        'सरकारी योजनाएँ खोजें, हर एक के पीछे के आधिकारिक नियम के साथ।',
+        'ਸਰਕਾਰੀ ਯੋਜਨਾਵਾਂ ਲੱਭੋ, ਹਰ ਇੱਕ ਦੇ ਪਿੱਛੇ ਦੇ ਅਧਿਕਾਰਤ ਨਿਯਮ ਨਾਲ।'
+      )
+    : matchCount === 0
+      ? pick('No schemes match your details yet.', 'अभी कोई योजना आपके विवरण से मेल नहीं खाती।', 'ਹਾਲੇ ਕੋਈ ਯੋਜਨਾ ਤੁਹਾਡੇ ਵੇਰਵੇ ਨਾਲ ਮੇਲ ਨਹੀਂ ਖਾਂਦੀ।')
+      : matchCount === 1
+        ? pick('1 scheme matches your details.', '1 योजना आपके विवरण से मेल खाती है।', '1 ਯੋਜਨਾ ਤੁਹਾਡੇ ਵੇਰਵੇ ਨਾਲ ਮੇਲ ਖਾਂਦੀ ਹੈ।')
+        : pick(
+            `${matchCount} schemes match your details.`,
+            `${matchCount} योजनाएँ आपके विवरण से मेल खाती हैं।`,
+            `${matchCount} ਯੋਜਨਾਵਾਂ ਤੁਹਾਡੇ ਵੇਰਵੇ ਨਾਲ ਮੇਲ ਖਾਂਦੀਆਂ ਹਨ।`
+          );
+
+  const lede = pick(
+    'Each result was checked against the official rules and links to the government page it comes from.',
+    'हर परिणाम आधिकारिक नियमों से जाँचा गया है और उसके सरकारी पेज से जुड़ा है।',
+    'ਹਰ ਨਤੀਜਾ ਅਧਿਕਾਰਤ ਨਿਯਮਾਂ ਨਾਲ ਜਾਂਚਿਆ ਗਿਆ ਹੈ ਅਤੇ ਉਸਦੇ ਸਰਕਾਰੀ ਪੰਨੇ ਨਾਲ ਜੁੜਿਆ ਹੈ।'
+  );
+
+  const serviceDescriptions: Record<ArchJourneyStep, string> = {
+    eligibility: pick(
+      'See the exact rule each match is based on.',
+      'हर परिणाम किस नियम पर आधारित है, देखें।',
+      'ਹਰ ਨਤੀਜਾ ਕਿਸ ਨਿਯਮ ਤੇ ਆਧਾਰਿਤ ਹੈ, ਦੇਖੋ।'
+    ),
+    documents: pick(
+      'Your checklist, and where to get each paper.',
+      'आपकी सूची, और हर काग़ज़ कहाँ से बनवाएँ।',
+      'ਤੁਹਾਡੀ ਸੂਚੀ, ਅਤੇ ਹਰ ਕਾਗ਼ਜ਼ ਕਿੱਥੋਂ ਬਣਵਾਉਣਾ ਹੈ।'
+    ),
+    explore: pick(
+      'Look up any scheme by name or category.',
+      'नाम या श्रेणी से कोई भी योजना खोजें।',
+      'ਨਾਂ ਜਾਂ ਸ਼੍ਰੇਣੀ ਨਾਲ ਕੋਈ ਵੀ ਯੋਜਨਾ ਖੋਜੋ।'
+    ),
+    scam: pick(
+      'Check a link or message before you pay or share an OTP.',
+      'पैसे देने या OTP बताने से पहले लिंक या संदेश जाँचें।',
+      'ਪੈਸੇ ਦੇਣ ਜਾਂ OTP ਦੱਸਣ ਤੋਂ ਪਹਿਲਾਂ ਲਿੰਕ ਜਾਂ ਸੁਨੇਹਾ ਜਾਂਚੋ।'
+    ),
+  };
+
+  const neededFor = (name: string) => pick(`Needed for ${name}`, `${name} के लिए ज़रूरी`, `${name} ਲਈ ਲੋੜੀਂਦਾ`);
 
   return (
-    <div aria-busy={isLoading} data-tour-anchor="mobile-matches">
-      {/* Temporary Profile Isolation Strip ONLY when inspecting someone else */}
+    <div className="dash" aria-busy={isLoading} data-tour-anchor="mobile-matches">
+      {/* Temporary profile strip, only when checking for someone else */}
       {isTemporaryProfile && (
-        <div
-          style={{
-            background: 'var(--bg-attention-tint)',
-            borderBottom: '1px solid rgba(133, 82, 8, 0.25)',
-            padding: '10px 24px',
-            display: 'flex',
-            flexWrap: 'wrap',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            gap: '12px',
-          }}
-        >
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 14px', alignItems: 'center' }}>
-            <strong style={{ color: 'var(--needs-info)', fontSize: '0.92rem' }}>
-              {t(lang, 'checkingFor')} {profile.fullName}
-            </strong>
-            <span style={{ fontSize: '0.86rem', color: 'var(--ink-secondary)' }}>
-              {t(lang, 'temporaryBannerDesc')}
-            </span>
+        <div className="dash-temp-strip">
+          <p style={{ margin: 0 }}>
+            <strong style={{ color: 'var(--needs-info)' }}>
+              {t(lang, 'checkingFor')} {profile.fullName}.
+            </strong>{' '}
+            <span style={{ color: 'var(--ink-secondary)' }}>{t(lang, 'temporaryBannerDesc')}</span>{' '}
             {excludedPmUsp && (
               <button
                 type="button"
                 className="btn-quiet-link"
-                style={{ minHeight: '32px', fontSize: '0.86rem', color: 'var(--error)' }}
+                style={{ minHeight: '28px', color: 'var(--error)' }}
                 onClick={() => onOpenScheme(excludedPmUsp.schemeId, 'why')}
               >
-                {t(lang, 'resultChangeTitle')} →
+                {t(lang, 'resultChangeTitle')}
               </button>
             )}
-          </div>
+          </p>
           {onReturnToMyself && (
-            <button
-              type="button"
-              className="btn btn-secondary"
-              style={{ minHeight: '36px', padding: '0.3rem 0.85rem', fontSize: '0.85rem' }}
-              onClick={onReturnToMyself}
-            >
-              <RotateCcw size={14} aria-hidden="true" />
+            <button type="button" className="btn btn-secondary whole-details-mini-btn" onClick={onReturnToMyself}>
+              <RotateCcw size={15} aria-hidden="true" />
               <span>{t(lang, 'returnToMeShort')}</span>
             </button>
           )}
         </div>
       )}
 
-      {/* PURE 3-ZONE SHIFTING PAVILION WALL STAGE (Full panoramic wall extends behind both side panels & shifts in lockstep) */}
-      <section
-        className={`hero-theater-stage hero-theater-stage--${activeSide}`}
-        aria-label={t(lang, 'govSchemesHeading')}
-        style={{
-          transform: activePortalStep ? 'scale(0.98)' : 'scale(1)',
-          opacity: activePortalStep ? 0.28 : 1,
-          transition: 'transform 300ms cubic-bezier(0.22, 1, 0.36, 1), opacity 240ms ease',
-        }}
-      >
-        {/* BACK LAYER: Continuous 2048x682 Sunlit Stucco Wall + 4 Arches + Terracotta Orb */}
-        <motion.div
-          className="theater-wall-pan-bg"
-          aria-hidden="true"
-          initial={false}
-          animate={{ x: wallShiftX }}
-          transition={stageGlide}
-        >
-          <img
-            src="/taj-pavilion-panoramic.png"
-            alt=""
-            decoding="async"
-            className="arch-panoramic-photo"
-          />
-        </motion.div>
-
-        {/* LEFT ZONE: Liked Schemes (heading stays pinned in exact resting spot; cards expand below) */}
-        <aside
-          className="theater-side-pane theater-side-pane--left"
-          aria-label={t(lang, 'likedSchemesHeading')}
-          aria-hidden={activeSide === 'one_doc'}
-        >
-          {/* Fixed Non-Moving Header (0px translation; only fades cleanly when left zone hides) */}
-          <div
-            className="theater-fixed-header theater-fixed-header--left"
-            style={{
-              opacity: activeSide === 'one_doc' ? 0 : 1,
-              pointerEvents: activeSide === 'one_doc' ? 'none' : 'auto',
-              transition: shouldReduceMotion ? 'none' : 'opacity 240ms ease',
-            }}
-          >
-            <h1 className="theater-pane-title" style={{ fontSize: '1.42rem' }}>
-              <Heart size={18} style={{ color: 'var(--accent-primary)', fill: 'var(--accent-primary)' }} aria-hidden="true" />
-              <span>{t(lang, 'likedSchemesHeading')}</span>
-            </h1>
-            <p className="theater-pane-sub">
-              {profile.fullName} ·{' '}
-              <button
-                type="button"
-                className="btn-quiet-link"
-                style={{ minHeight: '28px', padding: 0, fontSize: '0.86rem', fontWeight: 500 }}
-                onClick={onEditProfile}
+      <div className="dash-layout">
+        <div className="dash-main">
+          {/* Plain-language summary */}
+          <section className="panel dash-intro" aria-label={t(lang, 'govSchemesHeading')}>
+            <div className="dash-intro-text">
+              {!isGuestPublic && (
+                <p className="dash-household">
+                  {pick('Results for', 'परिणाम:', 'ਨਤੀਜੇ:')} <strong>{profile.fullName}</strong>
+                  <button type="button" className="btn-quiet-link" onClick={onEditProfile}>
+                    {t(lang, 'editProfileLink')}
+                  </button>
+                </p>
+              )}
+              <EnterHeadline text={headline} play={playEntrance} />
+              <motion.p
+                className="dash-lede"
+                initial={playEntrance ? { opacity: 0, y: 12 } : false}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.52, delay: 0.36, ease: [0.22, 1, 0.36, 1] }}
               >
-                {t(lang, 'editProfileLink')}
-              </button>
-            </p>
-          </div>
+                {lede}
+              </motion.p>
+            </div>
+            {!isGuestPublic && (
+              <ProgressTracker
+                lang={lang}
+                play={playEntrance}
+                matchCount={matchCount}
+                docsNeeded={docsNeededCount}
+                onEditProfile={onEditProfile}
+                onOpenDocuments={onOpenDocuments}
+                onOpenFirstScheme={() =>
+                  primaryExplorationScheme && onOpenScheme(primaryExplorationScheme.schemeId, 'apply')
+                }
+              />
+            )}
+          </section>
 
-          <div className="theater-pane-body">
-            {/* Layer A: Compact Resting Stack (Cards float right under stationary heading) */}
-            <motion.div
-              className="theater-compact-layer theater-compact-layer--left"
-              initial={false}
-              animate={{
-                opacity: activeSide === 'center' ? 1 : 0,
-                y: activeSide === 'center' ? 0 : 10,
-                scale: activeSide === 'center' ? 1 : 0.97,
-              }}
-              transition={
-                shouldReduceMotion ? { duration: 0 } : { duration: 0.32, ease: luxEase }
-              }
-              style={{
-                pointerEvents: activeSide === 'center' ? 'auto' : 'none',
-              }}
-              aria-hidden={activeSide !== 'center'}
+          {/* Focus mode: opening an item gives it the whole column and hides the other list */}
+          <div className="dash-columns" data-stage-position={focusPosition}>
+            <section
+              className="dash-pane panel"
+              aria-label={t(lang, 'likedSchemesHeading')}
+              aria-hidden={focusPosition === 'left' ? true : undefined}
             >
-              <div className="theater-pane-scroll">
-              {matches.length === 0 ? (
-                <div className="theater-expanded-card" style={{ padding: '16px' }}>
-                  <div style={{ fontWeight: 700, marginBottom: '6px' }}>{t(lang, 'emptyMatchesTitle')}</div>
-                  <p style={{ fontSize: '0.86rem', color: 'var(--ink-secondary)', marginBottom: '12px' }}>
-                    {t(lang, 'emptyMatchesBody')}
+              <div className="panel-head">
+                <h2 className="dash-section-title">{t(lang, 'likedSchemesHeading')}</h2>
+                {!activeLiked && matchCount > displayedLiked.length && (
+                  <button type="button" className="panel-link" onClick={onOpenLookup}>
+                    {pick(`See all ${matchCount}`, `सभी ${matchCount} देखें`, `ਸਾਰੀਆਂ ${matchCount} ਦੇਖੋ`)}
+                    <ChevronRight size={16} aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+
+              {activeLiked ? (
+                <motion.div key={`liked-${activeLiked.schemeId}`} className="theater-expanded-panel" {...enter}>
+                  <div>
+                    <button
+                      type="button"
+                      className="back-link"
+                      onClick={() => setSelectedLikedId(null)}
+                    >
+                      <ArrowLeft size={15} aria-hidden="true" />
+                      <span>{t(lang, 'backToStageCenter')}</span>
+                    </button>
+                  </div>
+
+                  <article className="theater-expanded-card">
+                    <p className="record-kicker">{getText(activeLiked.ministryOrDepartment, lang)}</p>
+                    <h3 className="theater-expanded-title">{getText(activeLiked.title, lang)}</h3>
+                    <p className="record-benefit">{getText(activeLiked.benefitSummary, lang)}</p>
+                    <p className="theater-detail-copy">{getText(activeLiked.whyMatchedOneLine, lang)}</p>
+
+                    <dl className="record">
+                      <div>
+                        <dt>{t(lang, 'statusEligibility')}</dt>
+                        <dd
+                          style={{
+                            color: eligibleToConfirmIds.has(activeLiked.schemeId)
+                              ? 'var(--needs-info)'
+                              : 'var(--eligible)',
+                            fontWeight: 600,
+                          }}
+                        >
+                          {eligibleToConfirmIds.has(activeLiked.schemeId)
+                            ? 'Confirm conditions with office'
+                            : `${t(lang, 'statusEligibilityMatch')} (${activeLiked.conditions.filter((c) => c.status === 'satisfied').length}/${activeLiked.conditions.length})`}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>{t(lang, 'statusWindow')}</dt>
+                        <dd>{getText(activeLiked.windowDetail, lang)}</dd>
+                      </div>
+                      <div>
+                        <dt>{t(lang, 'statusExistingBenefit')}</dt>
+                        <dd>{getText(activeLiked.compatibilityDetail, lang)}</dd>
+                      </div>
+                    </dl>
+
+                    <ul className="theater-check-list">
+                      {activeLiked.conditions.map((cond) => (
+                        <li key={cond.id}>
+                          <Check size={16} aria-hidden="true" style={{ color: 'var(--eligible)', flexShrink: 0 }} />
+                          <span>{getText(cond.label, lang)}</span>
+                        </li>
+                      ))}
+                    </ul>
+
+                    <div className="theater-expanded-actions">
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        onClick={() => onOpenScheme(activeLiked.schemeId, 'why')}
+                      >
+                        <span>{t(lang, 'wholeDetailsBtn')}</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-quiet-link"
+                        onClick={() => onOpenScheme(activeLiked.schemeId, 'need')}
+                      >
+                        {t(lang, 'docChecklistLink')} (
+                        {activeLiked.documents.filter((d) => d.status === 'needed').length} needed)
+                      </button>
+                    </div>
+                  </article>
+                </motion.div>
+              ) : matches.length === 0 ? (
+                <div className="theater-empty-note">
+                  <p style={{ fontWeight: 600, color: 'var(--ink-primary)', marginBottom: '4px' }}>
+                    {t(lang, 'emptyMatchesTitle')}
                   </p>
+                  <p style={{ marginBottom: '12px' }}>{t(lang, 'emptyMatchesBody')}</p>
                   <button type="button" className="btn btn-primary whole-details-mini-btn" onClick={onEditProfile}>
                     {t(lang, 'editProfileLink')}
                   </button>
                 </div>
               ) : (
                 <div className="theater-card-stack">
-                  {displayedLiked.map((scheme, idx) => (
-                    <motion.button
-                      key={scheme.schemeId}
-                      type="button"
-                      className="theater-card"
-                      initial={shouldReduceMotion ? false : { opacity: 0, y: 12 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      whileHover={shouldReduceMotion ? undefined : { y: -2 }}
-                      whileTap={shouldReduceMotion ? undefined : { scale: 0.985 }}
-                      transition={{
-                        duration: shouldReduceMotion ? 0 : 0.34,
-                        delay: shouldReduceMotion ? 0 : idx * 0.05,
-                        ease: luxEase,
-                      }}
-                      onClick={() => {
-                        setSelectedOneDocId(null);
-                        setSelectedLikedId(scheme.schemeId);
-                      }}
-                    >
-                      <div className="theater-card-top">
-                        <span className="theater-card-code">{scheme.shortCode ?? 'SCHEME'}</span>
-                        <ArrowRight size={15} className="theater-card-arrow" aria-hidden="true" />
-                      </div>
-                      <div className="theater-card-title">
-                        {getText(scheme.shortTitle ?? scheme.title, lang)}
-                      </div>
-                      <div className="theater-card-context">
-                        {getText(scheme.homeReasonOneLine ?? scheme.whyMatchedOneLine, lang)}
-                      </div>
-                    </motion.button>
-                  ))}
+                  {displayedLiked.map((scheme) => {
+                    const needsConfirm = eligibleToConfirmIds.has(scheme.schemeId);
+                    return (
+                      <button
+                        key={scheme.schemeId}
+                        type="button"
+                        className="theater-card"
+                        onClick={() => {
+                          setSelectedOneDocId(null);
+                          setSelectedLikedId(scheme.schemeId);
+                        }}
+                      >
+                        <span className="theater-card-title">
+                          {getText(scheme.shortTitle ?? scheme.title, lang)}
+                          {scheme.shortCode && <span className="theater-card-code">{scheme.shortCode}</span>}
+                        </span>
+                        <span className="theater-card-context">
+                          {getText(scheme.homeReasonOneLine ?? scheme.whyMatchedOneLine, lang)}
+                        </span>
+                        <span className={needsConfirm ? 'row-status row-status--confirm' : 'row-status'}>
+                          {needsConfirm
+                            ? pick('Confirm with office', 'कार्यालय से पुष्टि करें', 'ਦਫ਼ਤਰ ਤੋਂ ਪੁਸ਼ਟੀ ਕਰੋ')
+                            : t(lang, 'statusEligibilityMatch')}
+                        </span>
+                      </button>
+                    );
+                  })}
 
                   {showHostelQuestion && (
-                    <div
-                      aria-label={t(lang, 'hostelInlineQuestion')}
-                      style={{
-                        marginTop: '6px',
-                        padding: '12px 14px',
-                        borderRadius: 'var(--radius-md)',
-                        background: 'var(--bg-surface-subtle)',
-                        fontSize: '0.86rem',
-                      }}
-                    >
-                      <div style={{ fontWeight: 600, marginBottom: '8px', color: 'var(--ink-primary)' }}>
-                        {t(lang, 'hostelInlineQuestion')}
-                      </div>
-                      <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                    <div className="inline-question" aria-label={t(lang, 'hostelInlineQuestion')}>
+                      <p style={{ fontWeight: 600, marginBottom: '10px' }}>{t(lang, 'hostelInlineQuestion')}</p>
+                      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                         <button type="button" className="btn btn-secondary whole-details-mini-btn" onClick={() => handleHostelPick(true)}>
                           {t(lang, 'yesLabel')}
                         </button>
@@ -475,430 +701,216 @@ export function DashboardView({
                   )}
 
                   {hostelSavedNote && !showHostelQuestion && (
-                    <div
+                    <p
                       role="status"
                       aria-live="polite"
-                      style={{
-                        marginTop: '6px',
-                        padding: '10px 12px',
-                        borderRadius: 'var(--radius-sm)',
-                        background: apiError ? 'var(--bg-danger-tint)' : 'var(--bg-positive-tint)',
-                        color: apiError ? 'var(--error)' : 'var(--eligible)',
-                        fontSize: '0.84rem',
-                        fontWeight: 500,
-                      }}
+                      style={{ margin: '8px 0 0', fontSize: '0.95rem', color: apiError ? 'var(--error)' : 'var(--eligible)' }}
                     >
                       {apiError ? `${t(lang, 'apiErrorTitle')}: ${apiError}` : hostelSavedNote}
                       {apiError && lastHostelChoice !== null && (
                         <button
                           type="button"
                           className="btn-quiet-link"
-                          style={{ marginLeft: '8px', fontSize: '0.84rem' }}
+                          style={{ marginLeft: '8px', minHeight: '28px' }}
                           onClick={() => handleHostelPick(lastHostelChoice)}
                         >
                           {t(lang, 'retryApi')}
                         </button>
                       )}
-                    </div>
+                    </p>
                   )}
                 </div>
               )}
-            </div>
-          </motion.div>
+            </section>
 
-          {/* Layer B: Expanded Liked Detail View (Full 56% left space, rich details + small Whole details button) */}
-          <AnimatePresence>
-            {activeLiked && (
-              <motion.div
-                key="liked-expanded-overlay"
-                className="theater-expanded-layer"
-                initial={shouldReduceMotion ? false : { opacity: 0, y: 12, scale: 0.985 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 10, scale: 0.985 }}
-                transition={
-                  shouldReduceMotion
-                    ? { duration: 0 }
-                    : { duration: 0.34, delay: 0.04, ease: luxEase }
-                }
-              >
-                <div className="theater-pane-scroll">
-                  <div className="theater-expanded-panel">
-                    <div className="theater-expanded-topbar">
-                      <div className="theater-tab-pills">
-                        {displayedLiked.map((s) => (
-                          <button
-                            key={s.schemeId}
-                            type="button"
-                            className={
-                              s.schemeId === activeLiked.schemeId
-                                ? 'theater-mini-pill theater-mini-pill--active'
-                                : 'theater-mini-pill'
-                            }
-                            onClick={() => setSelectedLikedId(s.schemeId)}
-                          >
-                            {s.shortCode ?? getText(s.shortTitle ?? s.title, lang)}
-                          </button>
-                        ))}
-                      </div>
-                      <button
-                        type="button"
-                        className="btn btn-secondary"
-                        style={{ minHeight: '36px', padding: '0.3rem 0.75rem', fontSize: '0.84rem', flexShrink: 0 }}
-                        onClick={() => setSelectedLikedId(null)}
-                      >
-                        <ArrowLeft size={14} aria-hidden="true" />
-                        <span>{t(lang, 'backToStageCenter')}</span>
-                      </button>
-                    </div>
-
-                    <AnimatePresence mode="wait">
-                      <motion.article
-                        key={activeLiked.schemeId}
-                        initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
-                        transition={{ duration: shouldReduceMotion ? 0 : 0.22, ease: luxEase }}
-                        className="theater-expanded-card"
-                      >
-                        <div className="theater-code-eyebrow">
-                          {activeLiked.shortCode ?? ''} · {getText(activeLiked.ministryOrDepartment, lang)}
-                        </div>
-                        <h3 className="theater-expanded-title">
-                          {getText(activeLiked.title, lang)}
-                        </h3>
-
-                        <div className="theater-highlight-strip">
-                          <Sparkles size={16} aria-hidden="true" style={{ flexShrink: 0, color: 'var(--accent-primary)' }} />
-                          <span>{getText(activeLiked.benefitSummary, lang)}</span>
-                        </div>
-
-                        <p className="theater-detail-copy">
-                          {getText(activeLiked.whyMatchedOneLine, lang)}
-                        </p>
-
-                        <div className="theater-meta-grid">
-                          <div className="theater-meta-box">
-                            <div className="theater-meta-label">{t(lang, 'statusEligibility')}</div>
-                            <div
-                              className="theater-meta-val"
-                              style={{
-                                color: eligibleToConfirmIds.has(activeLiked.schemeId)
-                                  ? 'var(--needs-info)'
-                                  : 'var(--eligible)',
-                              }}
-                            >
-                              {eligibleToConfirmIds.has(activeLiked.schemeId)
-                                ? 'Confirm conditions with office'
-                                : `${t(lang, 'statusEligibilityMatch')} (${activeLiked.conditions.filter((c) => c.status === 'satisfied').length}/${activeLiked.conditions.length})`}
-                            </div>
-                          </div>
-                          <div className="theater-meta-box">
-                            <div className="theater-meta-label">{t(lang, 'statusWindow')}</div>
-                            <div className="theater-meta-val">
-                              {getText(activeLiked.windowDetail, lang)}
-                            </div>
-                          </div>
-                          <div className="theater-meta-box">
-                            <div className="theater-meta-label">{t(lang, 'statusExistingBenefit')}</div>
-                            <div className="theater-meta-val">
-                              {getText(activeLiked.compatibilityDetail, lang)}
-                            </div>
-                          </div>
-                        </div>
-
-                        <ul className="theater-check-list">
-                          {activeLiked.conditions.map((cond) => (
-                            <li key={cond.id}>
-                              <CheckCircle2 size={15} aria-hidden="true" style={{ color: 'var(--eligible)', flexShrink: 0 }} />
-                              <span>{getText(cond.label, lang)}</span>
-                            </li>
-                          ))}
-                        </ul>
-
-                        <div className="theater-expanded-actions">
-                          <button
-                            type="button"
-                            className="btn btn-primary whole-details-mini-btn"
-                            onClick={() => onOpenScheme(activeLiked.schemeId, 'why')}
-                          >
-                            <span>{t(lang, 'wholeDetailsBtn')}</span>
-                            <ArrowRight size={14} className="btn-arrow-glide" aria-hidden="true" />
-                          </button>
-                          <button
-                            type="button"
-                            className="btn-quiet-link"
-                            style={{ minHeight: '36px', fontSize: '0.88rem' }}
-                            onClick={() => onOpenScheme(activeLiked.schemeId, 'need')}
-                          >
-                            {t(lang, 'docChecklistLink')} ({activeLiked.documents.filter((d) => d.status === 'needed').length} needed)
-                          </button>
-                        </div>
-                      </motion.article>
-                    </AnimatePresence>
-                  </div>
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-          </div>
-        </aside>
-
-        {/* FOREGROUND LAYER: Interactive Rotating Arches & AI Orb synced 1:1 with the Moving Wall */}
-        <motion.div
-          className="theater-wall-pan-fg"
-          data-stage-position={stagePosition}
-          initial={false}
-          animate={{ x: wallShiftX }}
-          transition={stageGlide}
-        >
-          <TravertineArchStage
-            lang={lang}
-            activePortalStep={activePortalStep}
-            onSelectTube={handleSelectTube}
-            onOpenChatbot={() => onOpenSaathi(primaryExplorationScheme)}
-          />
-        </motion.div>
-
-        {/* RIGHT ZONE: One Document Away (heading stays pinned at exact resting spot; cards expand below) */}
-        <aside
-          className="theater-side-pane theater-side-pane--right"
-          aria-label={t(lang, 'oneDocAwayHeading')}
-          aria-hidden={activeSide === 'liked'}
-        >
-          {/* Fixed Non-Moving Header (0px translation; stays pinned right at 72vw..100vw) */}
-          <div
-            className="theater-fixed-header theater-fixed-header--right"
-            style={{
-              opacity: activeSide === 'liked' ? 0 : 1,
-              pointerEvents: activeSide === 'liked' ? 'none' : 'auto',
-              transition: shouldReduceMotion ? 'none' : 'opacity 240ms ease',
-            }}
-          >
-            <h2 className="theater-pane-title">
-              <FileWarning size={18} style={{ color: 'var(--accent-primary)' }} aria-hidden="true" />
-              <span>{t(lang, 'oneDocAwayHeading')}</span>
-            </h2>
-            <p className="theater-pane-sub">{t(lang, 'oneDocAwaySub')}</p>
-          </div>
-
-          <div className="theater-pane-body">
-            {/* Layer A: Compact Resting Stack (Cards float right under stationary heading) */}
-            <motion.div
-              className="theater-compact-layer theater-compact-layer--right"
-              initial={false}
-              animate={{
-                opacity: activeSide === 'center' ? 1 : 0,
-                y: activeSide === 'center' ? 0 : 10,
-                scale: activeSide === 'center' ? 1 : 0.97,
-              }}
-              transition={
-                shouldReduceMotion ? { duration: 0 } : { duration: 0.32, ease: luxEase }
-              }
-              style={{
-                pointerEvents: activeSide === 'center' ? 'auto' : 'none',
-              }}
-              aria-hidden={activeSide !== 'center'}
+            <section
+              className="dash-pane panel"
+              aria-label={t(lang, 'oneDocAwayHeading')}
+              aria-hidden={focusPosition === 'right' ? true : undefined}
             >
-              <div className="theater-pane-scroll">
-              {oneDocOpportunities.length === 0 ? (
-                <div className="theater-empty-note">
-                  {lang === 'hi'
-                    ? 'आपके सभी आवश्यक दस्तावेज़ तैयार चिह्नित हैं।'
-                    : lang === 'pa'
-                      ? 'ਤੁਹਾਡੇ ਸਾਰੇ ਲੋੜੀਂਦੇ ਦਸਤਾਵੇਜ਼ ਤਿਆਰ ਹਨ।'
-                      : 'All required proofs for your active schemes are marked ready.'}
-                </div>
-              ) : (
-                <div className="theater-card-stack">
-                  {oneDocOpportunities.map((item, idx) => {
-                    const firstScheme = item.linkedSchemes[0];
-                    return (
-                      <motion.button
-                        key={item.doc.id}
-                        type="button"
-                        className="theater-card"
-                        initial={shouldReduceMotion ? false : { opacity: 0, y: 12 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        whileHover={shouldReduceMotion ? undefined : { y: -2 }}
-                        whileTap={shouldReduceMotion ? undefined : { scale: 0.985 }}
-                        transition={{
-                          duration: shouldReduceMotion ? 0 : 0.34,
-                          delay: shouldReduceMotion ? 0 : idx * 0.05,
-                          ease: luxEase,
-                        }}
-                        onClick={() => {
-                          setSelectedLikedId(null);
-                          setSelectedOneDocId(item.doc.id);
-                        }}
-                      >
-                        <div className="theater-card-top">
-                          <span className="theater-card-code">
-                            {firstScheme?.shortCode ?? 'PROOF'}
-                          </span>
-                          <ArrowRight size={15} className="theater-card-arrow" aria-hidden="true" />
-                        </div>
-                        <div className="theater-card-title">
-                          {getText(item.doc.name, lang)}
-                        </div>
-                        <div className="theater-card-context">
-                          {firstScheme
-                            ? `${getText(firstScheme.shortTitle ?? firstScheme.title, lang)} · ${getText(firstScheme.benefitSummary, lang).slice(0, 62)}${getText(firstScheme.benefitSummary, lang).length > 62 ? '…' : ''}`
-                            : getText(item.doc.purpose, lang)}
-                        </div>
-                      </motion.button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </motion.div>
+              <div className="panel-head">
+                <h2 className="dash-section-title">{t(lang, 'oneDocAwayHeading')}</h2>
+                {!activeOneDoc && (
+                  <button type="button" className="panel-link" onClick={onOpenDocuments}>
+                    {pick('Open checklist', 'सूची खोलें', 'ਸੂਚੀ ਖੋਲ੍ਹੋ')}
+                    <ChevronRight size={16} aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+              <p className="dash-section-sub">
+                {docCount === 0
+                  ? pick(
+                      'All required proofs for your active schemes are marked ready.',
+                      'आपके सभी आवश्यक दस्तावेज़ तैयार चिह्नित हैं।',
+                      'ਤੁਹਾਡੇ ਸਾਰੇ ਲੋੜੀਂਦੇ ਦਸਤਾਵੇਜ਼ ਤਿਆਰ ਹਨ।'
+                    )
+                  : pick(
+                      'Get one of these and another scheme opens up for you.',
+                      'इनमें से एक बनवाइए और आपके लिए एक और योजना खुल जाएगी।',
+                      'ਇਨ੍ਹਾਂ ਵਿੱਚੋਂ ਇੱਕ ਬਣਵਾਓ ਅਤੇ ਤੁਹਾਡੇ ਲਈ ਇੱਕ ਹੋਰ ਯੋਜਨਾ ਖੁੱਲ੍ਹ ਜਾਵੇਗੀ।'
+                    )}
+              </p>
 
-          {/* Layer B: Expanded One Document Away Detail View (About Doc + Schemes Unlocked + Advantages) */}
-          <AnimatePresence>
-            {activeOneDoc && (
-              <motion.div
-                key="onedoc-expanded-overlay"
-                className="theater-expanded-layer"
-                initial={shouldReduceMotion ? false : { opacity: 0, y: 12, scale: 0.985 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 10, scale: 0.985 }}
-                transition={
-                  shouldReduceMotion
-                    ? { duration: 0 }
-                    : { duration: 0.34, delay: 0.04, ease: luxEase }
-                }
-              >
-                <div className="theater-pane-scroll">
-                  <div className="theater-expanded-panel">
-                    <div className="theater-expanded-topbar">
+              {activeOneDoc ? (
+                <motion.div key={`doc-${activeOneDoc.doc.id}`} className="theater-expanded-panel" {...enter}>
+                  <div>
+                    <button
+                      type="button"
+                      className="back-link"
+                      onClick={() => setSelectedOneDocId(null)}
+                    >
+                      <ArrowLeft size={15} aria-hidden="true" />
+                      <span>{t(lang, 'backToStageCenter')}</span>
+                    </button>
+                  </div>
+
+                  <article className="theater-expanded-card">
+                    <p className="record-kicker">{t(lang, 'aboutThisDocHeading')}</p>
+                    <h3 className="theater-expanded-title">{getText(activeOneDoc.doc.name, lang)}</h3>
+                    <p className="theater-detail-copy">{getText(activeOneDoc.doc.purpose, lang)}</p>
+
+                    <dl className="record">
+                      <div>
+                        <dt>{pick('Issued by', 'जारीकर्ता', 'ਜਾਰੀ ਕਰਤਾ')}</dt>
+                        <dd>{getText(activeOneDoc.doc.issuingAuthority, lang)}</dd>
+                      </div>
+                      {activeOneDoc.doc.acceptedAlternatives && activeOneDoc.doc.acceptedAlternatives.length > 0 && (
+                        <div>
+                          <dt>{t(lang, 'docsAlternativesHeading')}</dt>
+                          <dd>{activeOneDoc.doc.acceptedAlternatives.map((a) => getText(a, lang)).join(', ')}</dd>
+                        </div>
+                      )}
+                    </dl>
+
+                    <h4 className="record-subhead">{t(lang, 'docOfficialSteps')}</h4>
+                    <ol className="record-steps">
+                      {activeOneDoc.doc.officialSteps.map((step, i) => (
+                        <li key={i}>{getText(step, lang)}</li>
+                      ))}
+                    </ol>
+
+                    <h4 className="record-subhead">
+                      {t(lang, 'schemesUnlockedHeading')} &amp; {t(lang, 'advantagesHeading')}
+                    </h4>
+                    <ul className="record-unlocks">
+                      {activeOneDoc.linkedSchemes.map((s) => (
+                        <li key={s.schemeId}>
+                          <strong>{getText(s.title, lang)}</strong>
+                          <span className="record-unlock-benefit">{getText(s.benefitSummary, lang)}</span>
+                          <span className="record-unlock-note">{getText(s.compatibilityDetail, lang)}</span>
+                        </li>
+                      ))}
+                    </ul>
+
+                    <div className="theater-expanded-actions">
                       <button
                         type="button"
-                        className="btn btn-secondary"
-                        style={{ minHeight: '36px', padding: '0.3rem 0.75rem', fontSize: '0.84rem', flexShrink: 0 }}
-                        onClick={() => setSelectedOneDocId(null)}
+                        className="btn btn-primary"
+                        onClick={() =>
+                          onOpenScheme(
+                            activeOneDoc.linkedSchemes[0]?.schemeId ?? 'pmayg-rural-housing',
+                            'need',
+                            activeOneDoc.doc.id
+                          )
+                        }
                       >
-                        <ArrowLeft size={14} aria-hidden="true" />
-                        <span>{t(lang, 'backToStageCenter')}</span>
+                        <span>{t(lang, 'howToGetDocBtn')}</span>
                       </button>
-                      <div className="theater-tab-pills">
-                        {oneDocOpportunities.map((item) => (
-                          <button
-                            key={item.doc.id}
-                            type="button"
-                            className={
-                              item.doc.id === activeOneDoc.doc.id
-                                ? 'theater-mini-pill theater-mini-pill--active'
-                                : 'theater-mini-pill'
-                            }
-                            onClick={() => setSelectedOneDocId(item.doc.id)}
-                          >
-                            {getText(item.doc.name, lang).slice(0, 26)}
-                            {getText(item.doc.name, lang).length > 26 ? '…' : ''}
-                          </button>
-                        ))}
-                      </div>
+                      {activeOneDoc.linkedSchemes[0] && (
+                        <button
+                          type="button"
+                          className="btn-quiet-link"
+                          onClick={() => onOpenScheme(activeOneDoc.linkedSchemes[0].schemeId, 'why')}
+                        >
+                          {t(lang, 'wholeDetailsBtn')}
+                        </button>
+                      )}
                     </div>
-
-                    <AnimatePresence mode="wait">
-                      <motion.article
-                        key={activeOneDoc.doc.id}
-                        initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
-                        transition={{ duration: shouldReduceMotion ? 0 : 0.22, ease: luxEase }}
-                        className="theater-expanded-card"
-                      >
-                        <div className="theater-code-eyebrow">
-                          {t(lang, 'aboutThisDocHeading')} · {getText(activeOneDoc.doc.issuingAuthority, lang)}
-                        </div>
-                        <h3 className="theater-expanded-title">
-                          {getText(activeOneDoc.doc.name, lang)}
-                        </h3>
-                        <p className="theater-detail-copy" style={{ marginBottom: '12px' }}>
-                          {getText(activeOneDoc.doc.purpose, lang)}
-                        </p>
-
-                        <div className="theater-meta-box" style={{ marginBottom: '14px' }}>
-                          <div className="theater-meta-label">
-                            {t(lang, 'docOfficialSteps')}
-                          </div>
-                          <ul className="theater-check-list" style={{ marginBottom: 0 }}>
-                            {activeOneDoc.doc.officialSteps.map((step, i) => (
-                              <li key={i}>
-                                <ArrowRight size={14} aria-hidden="true" style={{ color: 'var(--accent-primary)', flexShrink: 0 }} />
-                                <span>{getText(step, lang)}</span>
-                              </li>
-                            ))}
-                          </ul>
-                          {activeOneDoc.doc.acceptedAlternatives && activeOneDoc.doc.acceptedAlternatives.length > 0 && (
-                            <div style={{ marginTop: '8px', fontSize: '0.86rem', color: 'var(--ink-secondary)' }}>
-                              <strong>{t(lang, 'docsAlternativesHeading')}:</strong>{' '}
-                              {activeOneDoc.doc.acceptedAlternatives.map((a) => getText(a, lang)).join(' · ')}
-                            </div>
-                          )}
-                        </div>
-
-                        <div style={{ marginBottom: '14px' }}>
-                          <div className="theater-meta-label" style={{ marginBottom: '8px' }}>
-                            {t(lang, 'schemesUnlockedHeading')} &amp; {t(lang, 'advantagesHeading')}
-                          </div>
-                          <div style={{ display: 'grid', gap: '8px' }}>
-                            {activeOneDoc.linkedSchemes.map((s) => (
-                              <div key={s.schemeId} className="theater-unlock-box">
-                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '8px', flexWrap: 'wrap' }}>
-                                  <strong style={{ color: 'var(--ink-primary)' }}>
-                                    {getText(s.title, lang)}
-                                  </strong>
-                                  <span className="theater-card-code">{s.shortCode ?? ''}</span>
-                                </div>
-                                <div className="theater-highlight-strip" style={{ marginTop: '6px', marginBottom: '4px', padding: '8px 10px' }}>
-                                  <Sparkles size={15} aria-hidden="true" style={{ color: 'var(--accent-primary)', flexShrink: 0 }} />
-                                  <span>{getText(s.benefitSummary, lang)}</span>
-                                </div>
-                                <div style={{ fontSize: '0.86rem', color: 'var(--ink-secondary)' }}>
-                                  {getText(s.compatibilityDetail, lang)}
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-
-                        <div className="theater-expanded-actions">
-                          <button
-                            type="button"
-                            className="btn btn-primary whole-details-mini-btn"
-                            onClick={() =>
-                              onOpenScheme(
-                                activeOneDoc.linkedSchemes[0]?.schemeId ?? 'pmayg-rural-housing',
-                                'need',
-                                activeOneDoc.doc.id
-                              )
-                            }
-                          >
-                            <span>{t(lang, 'howToGetDocBtn')}</span>
-                            <ArrowRight size={14} className="btn-arrow-glide" aria-hidden="true" />
-                          </button>
-                          {activeOneDoc.linkedSchemes[0] && (
-                            <button
-                              type="button"
-                              className="btn-quiet-link"
-                              style={{ minHeight: '36px', fontSize: '0.88rem' }}
-                              onClick={() => onOpenScheme(activeOneDoc.linkedSchemes[0].schemeId, 'why')}
-                            >
-                              {t(lang, 'wholeDetailsBtn')}
-                            </button>
-                          )}
-                        </div>
-                      </motion.article>
-                    </AnimatePresence>
+                  </article>
+                </motion.div>
+              ) : (
+                docCount > 0 && (
+                  <div className="theater-card-stack theater-card-stack--checklist">
+                    {oneDocOpportunities.slice(0, 3).map((item) => {
+                      const firstScheme = item.linkedSchemes[0];
+                      return (
+                        <button
+                          key={item.doc.id}
+                          type="button"
+                          className="theater-card theater-card--doc"
+                          onClick={() => {
+                            setSelectedLikedId(null);
+                            setSelectedOneDocId(item.doc.id);
+                          }}
+                        >
+                          <span className="doc-box" aria-hidden="true" />
+                          <span className="theater-card-title">{getText(item.doc.name, lang)}</span>
+                          <span className="theater-card-context">
+                            {firstScheme
+                              ? neededFor(getText(firstScheme.shortTitle ?? firstScheme.title, lang))
+                              : getText(item.doc.purpose, lang)}
+                          </span>
+                        </button>
+                      );
+                    })}
                   </div>
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
+                )
+              )}
+            </section>
+          </div>
+        </div>
+
+        {/* Common tasks and help, each in its own area */}
+        <aside className="dash-side">
+          <section className="panel tasks-panel" aria-labelledby="dash-tasks-title">
+            <h2 id="dash-tasks-title" className="dash-section-title">
+              {pick('Common tasks', 'आम काम', 'ਆਮ ਕੰਮ')}
+            </h2>
+            <ul className="task-list">
+              {SERVICE_STEPS.map((service) => (
+                <li key={service.id} className="task-row">
+                  <span className="task-head">
+                    <span className="task-icon" aria-hidden="true">
+                      <ServiceIcon step={service.id} />
+                    </span>
+                    <button
+                      type="button"
+                      className="task-link arch-tube-btn"
+                      aria-describedby={`svc-desc-${service.id}`}
+                      onClick={(e) => handleSelectService(service.id, e.currentTarget.getBoundingClientRect())}
+                    >
+                      {t(lang, service.labelKey)}
+                    </button>
+                    <ChevronRight size={18} className="task-chevron" aria-hidden="true" />
+                  </span>
+                  <span id={`svc-desc-${service.id}`} className="task-desc">
+                    {serviceDescriptions[service.id]}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <div className="help-line">
+            <p>
+              <strong>{pick('Have a question?', 'कोई सवाल है?', 'ਕੋਈ ਸਵਾਲ ਹੈ?')}</strong>{' '}
+              {pick(
+                'Saathi answers in English, Hindi or Punjabi and shows the official source with each answer.',
+                'साथी हिन्दी, अंग्रेज़ी या पंजाबी में जवाब देता है और हर जवाब के साथ आधिकारिक स्रोत दिखाता है।',
+                'ਸਾਥੀ ਪੰਜਾਬੀ, ਹਿੰਦੀ ਜਾਂ ਅੰਗਰੇਜ਼ੀ ਵਿੱਚ ਜਵਾਬ ਦਿੰਦਾ ਹੈ ਅਤੇ ਹਰ ਜਵਾਬ ਨਾਲ ਅਧਿਕਾਰਤ ਸਰੋਤ ਦਿਖਾਉਂਦਾ ਹੈ।'
+              )}
+            </p>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => onOpenSaathi(primaryExplorationScheme)}
+            >
+              <MessageCircle size={18} aria-hidden="true" />
+              <span>{t(lang, 'archOpenChatbot')}</span>
+            </button>
           </div>
         </aside>
-      </section>
+      </div>
     </div>
   );
 }

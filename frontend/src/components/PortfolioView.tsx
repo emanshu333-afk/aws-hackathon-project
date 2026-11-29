@@ -6,11 +6,9 @@ import {
   Download,
   ExternalLink,
   HelpCircle,
-  Lock,
   RefreshCw,
   Scale,
   ShieldAlert,
-  Sparkles,
 } from 'lucide-react';
 import {
   describeApiError,
@@ -28,6 +26,25 @@ import type {
 import type { DataMode, Language } from '../types/yojana';
 import { sanitizeGovUrl } from '../utils/urlPolicy';
 import type { EvidenceTab } from './EvidenceSheet';
+
+/** Rule outcomes that mean the person qualifies (backend insights.classify). Everything else is hidden here. */
+const ELIGIBLE_STATUS: Record<string, { label: string; tone: string }> = {
+  ELIGIBLE_CONFIRMED: { label: 'Eligible', tone: '' },
+  ELIGIBLE_TO_CONFIRM: { label: 'Eligible, confirm with office', tone: 'row-status--confirm' },
+  WINDOW_CLOSED: { label: 'Eligible, applications closed', tone: 'row-status--confirm' },
+  STALE_REVIEW: { label: 'Eligible, source being rechecked', tone: 'row-status--confirm' },
+};
+
+const BENEFIT_KIND_LABEL: Record<string, string> = {
+  RECURRING_CASH: "Regular payment",
+  ONE_TIME_CASH: "One-time payment",
+  INSURANCE_COVER: "Insurance cover",
+  LOAN: "Loan",
+  IN_KIND: "Given in kind",
+  SUBSIDY: "Subsidy",
+  FUTURE_PENSION: "Pension later",
+  FINANCIAL_ACCESS: "Bank account access",
+};
 
 interface PortfolioViewProps {
   lang: Language;
@@ -50,6 +67,7 @@ export function PortfolioView({
   onOpenPricing,
   onRequireSignIn,
 }: PortfolioViewProps) {
+  void onOpenPricing; // plans are not shown yet
   const [portfolio, setPortfolio] = useState<PortfolioResponse | null>(null);
   const [conflicts, setConflicts] = useState<ConflictsResponse | null>(null);
   const [compatibility, setCompatibility] = useState<CompatibilityResponse | null>(null);
@@ -121,10 +139,10 @@ export function PortfolioView({
         </button>
         <section className="surface-panel" style={{ padding: '24px' }}>
           <h1 className="editorial-heading" style={{ fontSize: '1.65rem', marginBottom: '0.5rem' }}>
-            Benefit Portfolio &amp; Scheme Conflicts
+            My benefits
           </h1>
           <p className="readable-copy" style={{ color: 'var(--ink-secondary)', marginBottom: '1rem' }}>
-            Sign in with your FairShare backend account to inspect real benefit totals (separated by category without mixing uncombinable amounts), pairwise conflict citations, compatible-scheme optimization, and downloadable Markdown reports.
+            Sign in to see the schemes you are eligible for, what each one gives, and any scheme that clashes with one you already have.
           </p>
           <button type="button" className="btn btn-primary" onClick={onRequireSignIn}>
             Sign in / Create account
@@ -145,10 +163,8 @@ export function PortfolioView({
 
   const canExportReport = Boolean(billing?.entitlements?.reportExport);
   const conflictsObj = conflicts ?? portfolio?.conflicts ?? null;
-  const lockedRec =
-    portfolio?.recommendation && 'locked' in portfolio.recommendation && portfolio.recommendation.locked
-      ? portfolio.recommendation
-      : null;
+  const eligibleEntries = (portfolio?.entries ?? []).filter((e) => e.eligibility in ELIGIBLE_STATUS);
+  const hiddenCount = (portfolio?.entries ?? []).filter((e) => e.eligibility === 'NEEDS_INFO').length;
   const unlockedRec =
     portfolio?.recommendation && !('locked' in portfolio.recommendation && portfolio.recommendation.locked)
       ? (portfolio.recommendation as Extract<PortfolioResponse['recommendation'], { selected: string[] }>)
@@ -173,29 +189,26 @@ export function PortfolioView({
             <span>{loading ? 'Refreshing…' : 'Refresh'}</span>
           </button>
 
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => void handleDownloadReport()}
-            disabled={reportBusy}
-          >
-            {!canExportReport && <Lock size={14} aria-hidden="true" />}
-            <Download size={15} aria-hidden="true" />
-            <span>{reportBusy ? 'Preparing…' : 'Download report (.md)'}</span>
-          </button>
+          {/* Paid features stay hidden until plans launch; shown only to accounts that already have them */}
+          {canExportReport && (
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => void handleDownloadReport()}
+              disabled={reportBusy}
+            >
+              <Download size={15} aria-hidden="true" />
+              <span>{reportBusy ? 'Preparing…' : 'Download report (.md)'}</span>
+            </button>
+          )}
         </div>
       </div>
 
       <header>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginBottom: '6px' }}>
           <h1 className="page-heading" style={{ marginBottom: 0 }}>
-            Benefit Portfolio &amp; Conflicts
+            My benefits
           </h1>
-          {billing && (
-            <span className={billing.planId === 'plus' ? 'badge badge-sage' : 'badge badge-neutral'}>
-              {billing.planName}
-            </span>
-          )}
         </div>
         <p className="readable-copy" style={{ color: 'var(--ink-secondary)', marginBottom: 0 }}>
           {portfolio?.totals?.note ||
@@ -204,17 +217,8 @@ export function PortfolioView({
       </header>
 
       {reportNotice && (
-        <div
-          role="status"
-          className="surface-panel"
-          style={{ padding: '12px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}
-        >
-          <span>{reportNotice}</span>
-          {!canExportReport && (
-            <button type="button" className="btn btn-primary" onClick={onOpenPricing}>
-              See FairShare Plus (optional)
-            </button>
-          )}
+        <div role="status" className="surface-panel" style={{ padding: '12px 16px' }}>
+          {reportNotice}
         </div>
       )}
 
@@ -232,7 +236,7 @@ export function PortfolioView({
           aria-pressed={activeTab === 'portfolio'}
           onClick={() => setActiveTab('portfolio')}
         >
-          Portfolio &amp; Optimizer ({portfolio?.entries?.length ?? 0})
+          Benefits ({eligibleEntries.length})
         </button>
         <button
           type="button"
@@ -279,29 +283,8 @@ export function PortfolioView({
             </div>
           )}
 
-          {/* Compatible-Scheme Optimizer (Free locked preview vs Plus active selection) */}
-          {lockedRec ? (
-            <section className="featured-match-card" style={{ padding: '20px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-                <div>
-                  <div className="badge badge-marigold" style={{ marginBottom: '8px' }}>
-                    <Lock size={12} aria-hidden="true" />
-                    <span>FairShare Plus Feature</span>
-                  </div>
-                  <h2 className="standard-scheme-title" style={{ marginBottom: '6px' }}>
-                    Compatible-scheme optimizer
-                  </h2>
-                  <p style={{ marginBottom: '12px', color: 'var(--ink-secondary)' }}>
-                    {lockedRec.message}
-                  </p>
-                </div>
-                <button type="button" className="btn btn-primary" onClick={onOpenPricing}>
-                  <Sparkles size={15} aria-hidden="true" />
-                  <span>Compare Free vs Plus</span>
-                </button>
-              </div>
-            </section>
-          ) : unlockedRec ? (
+          {/* Compatible-scheme optimizer: shown only to accounts that already have it (no upsell while plans are off) */}
+          {unlockedRec ? (
             <section className="featured-match-card" style={{ padding: '20px' }}>
               <div className="eyebrow">
                 Compatible Combination Optimizer · {unlockedRec.method || 'EXACT'}
@@ -342,63 +325,68 @@ export function PortfolioView({
             </section>
           ) : null}
 
-          {/* Portfolio Entries Table/List */}
-          <section className="surface-panel" style={{ padding: '18px' }}>
-            <h2 className="standard-scheme-title" style={{ marginBottom: '12px' }}>
-              All Evaluated Schemes ({portfolio.entries.length})
-            </h2>
-            <div className="compact-scheme-list">
-              {portfolio.entries.map((entry) => {
-                const firstAction = entry.nextActions?.[0];
-                const isBlocked = entry.benefitStatus === 'BLOCKED_BY_EXISTING_ENROLMENT';
-                return (
-                  <div
-                    key={entry.schemeId}
-                    className="compact-scheme-row"
-                    style={{
-                      padding: '14px 16px',
-                      alignItems: 'flex-start',
-                      flexDirection: 'column',
-                      gap: '6px',
-                    }}
-                  >
-                    <div style={{ display: 'flex', width: '100%', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
-                      <div>
+          {/* Only schemes the official rules say you qualify for */}
+          <section className="panel" aria-labelledby="eligible-title">
+            <div className="panel-head">
+              <h2 id="eligible-title" className="dash-section-title">
+                Schemes you are eligible for ({eligibleEntries.length})
+              </h2>
+            </div>
+            {eligibleEntries.length === 0 ? (
+              <p className="theater-empty-note">
+                No scheme is confirmed for you yet. Answer the open questions on your profile and this list updates.
+              </p>
+            ) : (
+              <ul className="benefit-list">
+                {eligibleEntries.map((entry) => {
+                  const firstAction = entry.nextActions?.[0];
+                  const isBlocked = entry.benefitStatus === 'BLOCKED_BY_EXISTING_ENROLMENT';
+                  const status = ELIGIBLE_STATUS[entry.eligibility];
+                  const windowStatus = entry.application?.windowStatus;
+                  return (
+                    <li key={entry.schemeId} className="benefit-row">
+                      <div className="benefit-main">
                         <button
                           type="button"
-                          className="btn-quiet-link"
-                          style={{ fontWeight: 700, fontSize: '1.02rem', padding: 0, minHeight: '28px' }}
+                          className="benefit-name"
                           onClick={() => onOpenScheme(entry.schemeId, 'why')}
                         >
                           {entry.name}
                         </button>
-                        <div style={{ fontSize: '0.86rem', color: 'var(--ink-secondary)' }}>
+                        <p className="benefit-what">
                           {entry.benefit.text}
-                          {entry.benefit.annualInr ? ` · Est. ${inrFormat(entry.benefit.annualInr)}/yr` : ''}
                           {entry.benefit.scopeNote ? ` (${entry.benefit.scopeNote})` : ''}
-                        </div>
+                        </p>
+                        {entry.benefit.annualInr ? (
+                          <p className="benefit-amount">About {inrFormat(entry.benefit.annualInr)} a year</p>
+                        ) : null}
+                        {(firstAction || windowStatus === 'OPEN' || windowStatus === 'CLOSED') && (
+                          <p className="benefit-next">
+                            {windowStatus === 'OPEN' || windowStatus === 'CLOSED'
+                              ? `${windowStatusLabel(windowStatus)}. `
+                              : ''}
+                            {firstAction ? `Next: ${firstAction.text}` : ''}
+                          </p>
+                        )}
                       </div>
-                      <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                        <span className={isBlocked ? 'badge badge-danger' : 'badge badge-neutral'}>
-                          {entry.benefitStatus.replace(/_/g, ' ')}
+                      <div className="benefit-side">
+                        <span className={isBlocked ? 'row-status row-status--blocked' : `row-status ${status.tone}`}>
+                          {isBlocked ? 'Clashes with a scheme you have' : status.label}
                         </span>
-                        <span className="badge badge-neutral">
-                          {entry.benefit.kind.replace(/_/g, ' ')}
-                        </span>
+                        <span className="benefit-kind">{BENEFIT_KIND_LABEL[entry.benefit.kind] ?? entry.benefit.kind.replace(/_/g, ' ').toLowerCase()}</span>
                       </div>
-                    </div>
-
-                    <div style={{ fontSize: '0.84rem', color: 'var(--ink-muted)' }}>
-                      Window: {windowStatusLabel(entry.application?.windowStatus)}
-                      {firstAction ? ` · Next step: ${firstAction.text}` : ''}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-            <p style={{ margin: '14px 0 0', fontSize: '0.85rem', color: 'var(--ink-muted)' }}>
-              {portfolio.disclaimer}
-            </p>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            {hiddenCount > 0 && (
+              <p className="benefit-hidden-note">
+                {hiddenCount === 1 ? '1 more scheme needs' : `${hiddenCount} more schemes need`} more information from you before
+                we can say. Answer the questions on your profile to check {hiddenCount === 1 ? 'it' : 'them'}.
+              </p>
+            )}
+            <p className="benefit-disclaimer">{portfolio.disclaimer}</p>
           </section>
         </>
       )}
@@ -425,7 +413,7 @@ export function PortfolioView({
           {/* Enrolment Conflicts */}
           <section className="surface-panel" style={{ padding: '18px' }}>
             <h2 className="standard-scheme-title" style={{ marginBottom: '10px' }}>
-              Enrolment Conflicts (Free)
+              Clashes with schemes you have
             </h2>
             {conflictsObj.enrolmentConflicts.length === 0 ? (
               <p style={{ marginBottom: 0, color: 'var(--ink-secondary)' }}>

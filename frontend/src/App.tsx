@@ -298,11 +298,11 @@ export function App() {
         setPortalTransition((prev) =>
           prev && prev.step === step ? { ...prev, phase: 'settling' } : prev
         );
-      }, 500);
+      }, 260);
 
       const cleanTimer = window.setTimeout(() => {
         setPortalTransition(null);
-      }, 760);
+      }, 420);
 
       portalTimersRef.current = [navTimer, cleanTimer];
     },
@@ -1127,9 +1127,10 @@ export function App() {
       >
         <motion.div
           key={openScheme ? `scheme-${openScheme.schemeId}` : `route-${loc.route}`}
-          initial={shouldReduceMotion ? false : { opacity: 0.72, scale: 0.985, y: 10 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          transition={{ duration: shouldReduceMotion ? 0 : 0.32, ease: [0.22, 1, 0.36, 1] }}
+          className={!openScheme && loc.route !== 'matches' ? 'page-surface' : undefined}
+          initial={shouldReduceMotion ? false : { opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: shouldReduceMotion ? 0 : 0.22, ease: [0.2, 0.8, 0.2, 1] }}
         >
           {openScheme ? (
             <EvidenceSheet

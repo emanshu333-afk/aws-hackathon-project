@@ -32,6 +32,42 @@ describe("local assistant routes", () => {
     expect(translate).not.toHaveBeenCalled();
   });
 });
+describe("everyday phrasing, Hinglish and typos", () => {
+  const ask = (message, language = "en", profile) =>
+    makeAssistant({
+      ai: { generate: vi.fn() },
+      translator: { translate: vi.fn() },
+      store: { activeSchemes: async () => schemes },
+    }).chat({ message, language, profile });
+
+  it.each([
+    ["Ujjwala me kitna milta hai?", "BENEFIT", "pmuy"],
+    ["Mudra loan kaise milega", "HOW_TO_APPLY", "pmmy"],
+    ["ujwala ke kagaz", "DOCUMENTS", "pmuy"],
+    ["How do I apply for Vishwakrma?", "HOW_TO_APPLY", "pm_vishwakarma"],
+    ["Vidhwa pension kab tak milegi", "DEADLINE", "ignwps"],
+  ])("%s", async (message, intent, schemeId) => {
+    const answer = await ask(message);
+    expect(answer.intent).toBe(intent);
+    expect(answer.schemesDiscussed.map((s) => s.id)).toContain(schemeId);
+  });
+
+  it("does not let fuzzy matching turn short codes into false matches", async () => {
+    const answer = await ask("How do I apply for APX?");
+    expect(answer.schemesDiscussed).toEqual([]);
+  });
+
+  it("says plainly when a question is off topic", async () => {
+    const answer = await ask("Suggest a movie");
+    expect(answer.answer).toContain("I can only help with government schemes.");
+  });
+
+  it("ends a how-to-apply answer with one useful follow-up question", async () => {
+    const answer = await ask("How do I apply for Ujjwala?");
+    expect(answer.answer).toContain("Which documents do I need for Pradhan Mantri Ujjwala Yojana?");
+  });
+});
+
 it("bounds a stalled custom provider and falls back with official evidence", async () => {
   vi.useFakeTimers();
   try {

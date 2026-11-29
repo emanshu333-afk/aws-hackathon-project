@@ -529,11 +529,16 @@ describe('FairShare Connected Views (Backend Integration & Edge States)', () => 
 
     expect(await screen.findByText(/₹6,000 \/ year/i)).toBeInTheDocument();
     expect(screen.getByText(/₹3,600–₹7,200 \(combinability not stated officially\) \/ year/i)).toBeInTheDocument();
-    expect(screen.getByText(/Compatible-scheme optimizer/i)).toBeInTheDocument();
 
-    // Free plan 402 on report shows optional upgrade notice cleanly
-    fireEvent.click(screen.getByRole('button', { name: /Download report/i }));
-    expect(await screen.findByText(/FairShare Plus required for report export/i)).toBeInTheDocument();
+    // Only schemes the rules confirm are listed, with a plain status
+    expect(screen.getByRole('heading', { name: /Schemes you are eligible for \(1\)/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'PMSBY' })).toBeInTheDocument();
+    expect(screen.getByText('Eligible')).toBeInTheDocument();
+
+    // Plans are not offered yet: no locked optimizer teaser and no Plus-only download on a Free account
+    expect(screen.queryByText(/Compatible-scheme optimizer/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Download report/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/FairShare Plus/i)).not.toBeInTheDocument();
 
     // Switch to Conflicts tab and check withdrawalAdvice & UNKNOWN policy
     fireEvent.click(screen.getByRole('tab', { name: /Conflicts/i }));

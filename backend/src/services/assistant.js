@@ -44,32 +44,55 @@ const answerValidator = z.object({
 });
 
 export const ALIASES = {
-  pmsby: ["pmsby", "suraksha bima", "accident insurance"],
-  pmjjby: ["pmjjby", "jeevan jyoti", "life insurance"],
-  apy: ["apy", "atal pension"],
-  pmjdy: ["pmjdy", "jan dhan", "bank account"],
-  pmuy: ["pmuy", "ujjwala", "lpg", "gas connection", "उज्ज्वला", "ਉੱਜਵਲਾ"],
+  pmsby: ["pmsby", "suraksha bima", "accident insurance", "durghatna bima", "सुरक्षा बीमा"],
+  pmjjby: ["pmjjby", "jeevan jyoti", "life insurance", "jivan bima", "जीवन ज्योति"],
+  apy: ["apy", "atal pension", "अटल पेंशन"],
+  pmjdy: ["pmjdy", "jan dhan", "jandhan", "bank account", "zero balance", "जन धन", "ਜਨ ਧਨ"],
+  pmuy: ["pmuy", "ujjwala", "ujwala", "lpg", "gas connection", "gas cylinder", "उज्ज्वला", "ਉੱਜਵਲਾ"],
   stand_up_india: ["stand-up", "stand up india", "standup"],
-  pmmy: ["mudra", "pmmy"],
-  ignoaps: ["old age pension", "ignoaps", "वृद्धावस्था"],
-  ignwps: ["widow pension", "ignwps", "विधवा"],
-  igndps: ["disability pension", "igndps", "विकलांग", "दिव्यांग"],
-  nfbs: ["family benefit", "nfbs"],
-  pm_vishwakarma: ["vishwakarma", "artisan"],
+  pmmy: ["mudra", "pmmy", "mudra loan", "मुद्रा"],
+  ignoaps: ["old age pension", "ignoaps", "vridha pension", "vriddha pension", "budhapa pension", "वृद्धावस्था", "बुढ़ापा पेंशन"],
+  ignwps: ["widow pension", "ignwps", "vidhwa pension", "विधवा"],
+  igndps: ["disability pension", "igndps", "viklang pension", "divyang pension", "विकलांग", "दिव्यांग"],
+  nfbs: ["family benefit", "nfbs", "parivarik labh", "पारिवारिक लाभ"],
+  pm_vishwakarma: ["vishwakarma", "artisan", "विश्वकर्मा", "ਵਿਸ਼ਵਕਰਮਾ"],
   pmay_u: ["pmay", "awas", "housing", "आवास", "ਆਵਾਸ"],
-  pm_svanidhi: ["svanidhi", "street vendor", "स्वनिधि"],
+  pmay_g: ["pmay-g", "pmay g", "gramin awas", "awas gramin", "rural housing", "ग्रामीण आवास"],
+  pm_svanidhi: ["svanidhi", "street vendor", "rehri", "rehdi", "thela", "स्वनिधि", "रेहड़ी"],
   pb_old_age_pension: ["punjab old age", "budhapa", "ਬੁਢਾਪਾ", "ਪੈਨਸ਼ਨ"],
   pb_widow_assistance: ["punjab widow", "ਵਿਧਵਾ"],
   pb_dependent_children: ["dependent children", "ਆਸ਼ਰਿਤ"],
   pb_disabled_assistance: ["punjab disab", "ਅਪਾਹਜ", "ਦਿਵਿਆਂਗ"],
   pb_acid_attack_assistance: ["acid", "ਤੇਜ਼ਾਬ"],
-  pmmvy: ["matru vandana", "pmmvy", "maternity", "pregnan", "मातृ"],
+  pmmvy: ["matru vandana", "pmmvy", "maternity", "pregnan", "pregnancy", "garbhvati", "मातृ", "गर्भवती"],
 };
+
+/** True when a and b differ by at most one insertion, deletion or substitution. */
+function withinOneEdit(a, b) {
+  if (a === b) return true;
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0, j = 0, edits = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) { i++; j++; continue; }
+    if (++edits > 1) return false;
+    if (a.length > b.length) i++;
+    else if (b.length > a.length) j++;
+    else { i++; j++; }
+  }
+  return edits + (a.length - i) + (b.length - j) <= 1;
+}
 
 export function detectSchemes(message, schemes) {
   const words=text=>text.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu," ").trim();
   const m=" "+words(message)+" ";
-  return schemes.filter(s=>[s.id,s.name.split(" (")[0],...(ALIASES[s.id]??[])].some(alias=>m.includes(" "+words(alias)+" "))).map(s=>s.id);
+  const tokens=m.trim().split(" ").filter(w=>w.length>=6);
+  const matches=alias=>{
+    const a=words(alias);
+    if (m.includes(" "+a+" ")) return true;
+    // Typos such as "ujwalla" or "vishwakrma": single-word aliases of 6+ letters only, never short codes.
+    return !a.includes(" ") && a.length>=6 && tokens.some(t=>withinOneEdit(t,a));
+  };
+  return schemes.filter(s=>[s.id,s.name.split(" (")[0],...(ALIASES[s.id]??[])].some(matches)).map(s=>s.id);
 }
 
 /** Build numbered, citation-backed context. Contains rule outcomes, never raw personal values. */
@@ -121,12 +144,12 @@ const INTENTS = [
   ["DEADLINE", /currently open|still open|applications open|खुली|ਖੁੱਲ੍ਹੀ/i],
   ["ELIGIBILITY", /additional information|more information|जानकारी चाहिए|ਹੋਰ ਜਾਣਕਾਰੀ/i],
   ["GOAL", /(?:scheme|योजना|ਸਕੀਮ).*(?:goal|education|housing|employment|लक्ष्य|ਟੀਚਾ)/i],
-  ["BENEFIT", /\bbenefits?\b|लाभ|लाभांश|ਲਾਭ/i],
+  ["BENEFIT", /\bbenefits?\b|how much|what (?:do|will|would) i get|\bamount\b|\bkitna\b|\bkitne\b|\bkitni\b|kya milta|kya milega|लाभ|लाभांश|कितना|कितने|क्या मिलेगा|ਲਾਭ|ਕਿੰਨਾ|ਕਿੰਨੇ|ਕੀ ਮਿਲੇਗਾ/i],
   ["COMPATIBILITY", /\b(together|both|combine|along with|at the same time)\b|साथ में|दोनों|ਇਕੱਠੇ|ਦੋਵੇਂ/i],
-  ["DOCUMENTS", /\b(document|documents|papers?|certificate|proof)\b|दस्तावेज़|दस्तावेज|कागज|प्रमाण|ਦਸਤਾਵੇਜ਼|ਕਾਗਜ਼|ਸਰਟੀਫਿਕੇਟ/i],
-  ["HOW_TO_APPLY", /\b(apply|application|register|registration|how to get|where to go)\b|आवेदन|अर्जी|पंजीकरण|ਅਰਜ਼ੀ|ਅਪਲਾਈ|ਰਜਿਸਟ੍ਰੇਸ਼ਨ/i],
-  ["DEADLINE", /\b(deadline|last date|till when|until when)\b|अंतिम तिथि|आखिरी तारीख|ਆਖਰੀ ਮਿਤੀ/i],
-  ["ELIGIBILITY", /\b(eligible|eligibility|qualify|can i get|am i)\b|पात्र|योग्य|मिल सकता|ਯੋਗ|ਮਿਲ ਸਕਦ/i],
+  ["DOCUMENTS", /\b(document|documents|docs|papers?|certificate|proof|kagaz|kaagaz|kagzat|dastavej|dastavez)\b|दस्तावेज़|दस्तावेज|कागज|प्रमाण|ਦਸਤਾਵੇਜ਼|ਕਾਗਜ਼|ਸਰਟੀਫਿਕੇਟ/i],
+  ["HOW_TO_APPLY", /\b(apply|application|register|registration|how to get|where to go|which office|kaise milega|kaise milegi|kaise le|kahan jaye|kahan jana|form kaise)\b|आवेदन|अर्जी|पंजीकरण|कैसे मिलेगा|कहाँ जाएं|ਕਿਵੇਂ ਮਿਲੇਗਾ|ਅਰਜ਼ੀ|ਅਪਲਾਈ|ਰਜਿਸਟ੍ਰੇਸ਼ਨ/i],
+  ["DEADLINE", /\b(deadline|last date|till when|until when|kab tak|antim tithi)\b|अंतिम तिथि|आखिरी तारीख|कब तक|ਆਖਰੀ ਮਿਤੀ|ਕਦੋਂ ਤੱਕ/i],
+  ["ELIGIBILITY", /\b(eligible|eligibility|qualify|can i get|am i|why not|rejected|milega|milegi|mil sakta|mil sakti|paatra|patra)\b|पात्र|योग्य|मिल सकता|मिलेगा|क्यों नहीं|ਯੋਗ|ਮਿਲ ਸਕਦ|ਮਿਲੇਗਾ|ਕਿਉਂ ਨਹੀਂ/i],
   ["HELP", /\b(how (do i|to) use|help|what can you do|start)\b|मदद|कैसे इस्तेमाल|ਮਦਦ/i],
 ];
 export function detectIntent(message) {
@@ -140,6 +163,14 @@ const T = {
   hi: { guidance:"सामान्य दस्तावेज़ मार्गदर्शन", unknownFact:"स्रोत में जानकारी उपलब्ध नहीं है।", eligible: "{s} के लिए हमारे द्वारा जाँचे गए सभी सरकारी नियम आप पूरे करते हैं।", partial: "{s} के जाँचे गए सभी नियम पूरे होते हैं, लेकिन कुछ सरकारी शर्तें हम नहीं जाँच पाते — कार्यालय से पुष्टि करें।", needs: "{s} की जाँच के लिए कृपया बताएं:", not: "{s} के ये नियम आप पूरे नहीं करते:", apply: "{s} के लिए आवेदन कैसे करें:", docs: "{s} के लिए दस्तावेज़:", have: "आपके पास है", missing: "नहीं है", alt: "या", noDocs: "हमारे सरकारी स्रोत में {s} के दस्तावेज़ नहीं दिए गए हैं। कार्यालय से पूछें।", deadline: "{s} की आवेदन अवधि:", noDeadline: "हमारे सरकारी स्रोतों में {s} की कोई अंतिम तिथि नहीं दी गई है; कार्यालय से पुष्टि करें।", compat: "{a} और {b} को साथ लेना:", unknownCompat: "कोई सरकारी नियम नहीं बताता कि इन्हें साथ लिया जा सकता है या नहीं — कार्यालय से पुष्टि करें।", summary: "सरकारी नियमों के अनुसार आप अभी इनके लिए पात्र हैं: {list}।", none: "अभी कोई पुष्ट मिलान नहीं है। प्रोफ़ाइल पूरी करने से मदद मिल सकती है।", help: "मैं बता सकता हूँ कि आप किन योजनाओं के पात्र हैं, क्यों, कौन से दस्तावेज़ चाहिए और आवेदन कैसे करें। पूछें: 'उज्ज्वला के लिए आवेदन कैसे करें?'", approval: "अंतिम मंज़ूरी सरकारी कार्यालय देता है।", pick: "आप किस योजना के बारे में पूछ रहे हैं? जैसे: {list}।" },
   pa: { guidance:"ਆਮ ਦਸਤਾਵੇਜ਼ ਸੇਧ", unknownFact:"ਸਰੋਤ ਵਿੱਚ ਜਾਣਕਾਰੀ ਉਪਲਬਧ ਨਹੀਂ ਹੈ।", eligible: "{s} ਲਈ ਸਾਡੇ ਵੱਲੋਂ ਜਾਂਚੇ ਸਾਰੇ ਸਰਕਾਰੀ ਨਿਯਮ ਤੁਸੀਂ ਪੂਰੇ ਕਰਦੇ ਹੋ।", partial: "{s} ਦੇ ਜਾਂਚੇ ਸਾਰੇ ਨਿਯਮ ਪੂਰੇ ਹੁੰਦੇ ਹਨ, ਪਰ ਕੁਝ ਸਰਕਾਰੀ ਸ਼ਰਤਾਂ ਅਸੀਂ ਨਹੀਂ ਜਾਂਚਦੇ — ਦਫ਼ਤਰ ਤੋਂ ਪੁਸ਼ਟੀ ਕਰੋ।", needs: "{s} ਦੀ ਜਾਂਚ ਲਈ ਕਿਰਪਾ ਕਰਕੇ ਦੱਸੋ:", not: "{s} ਦੇ ਇਹ ਨਿਯਮ ਤੁਸੀਂ ਪੂਰੇ ਨਹੀਂ ਕਰਦੇ:", apply: "{s} ਲਈ ਅਰਜ਼ੀ ਕਿਵੇਂ ਦੇਣੀ ਹੈ:", docs: "{s} ਲਈ ਦਸਤਾਵੇਜ਼:", have: "ਤੁਹਾਡੇ ਕੋਲ ਹੈ", missing: "ਨਹੀਂ ਹੈ", alt: "ਜਾਂ", noDocs: "ਸਾਡੇ ਸਰਕਾਰੀ ਸਰੋਤ ਵਿੱਚ {s} ਦੇ ਦਸਤਾਵੇਜ਼ ਨਹੀਂ ਦਿੱਤੇ ਗਏ। ਦਫ਼ਤਰ ਤੋਂ ਪੁੱਛੋ।", deadline: "{s} ਦੀ ਅਰਜ਼ੀ ਮਿਆਦ:", noDeadline: "ਸਾਡੇ ਸਰਕਾਰੀ ਸਰੋਤਾਂ ਵਿੱਚ {s} ਦੀ ਕੋਈ ਆਖਰੀ ਮਿਤੀ ਨਹੀਂ ਦਿੱਤੀ ਗਈ; ਦਫ਼ਤਰ ਤੋਂ ਪੁਸ਼ਟੀ ਕਰੋ।", compat: "{a} ਅਤੇ {b} ਇਕੱਠੇ ਲੈਣਾ:", unknownCompat: "ਕੋਈ ਸਰਕਾਰੀ ਨਿਯਮ ਨਹੀਂ ਦੱਸਦਾ ਕਿ ਇਹ ਇਕੱਠੇ ਲਏ ਜਾ ਸਕਦੇ ਹਨ ਜਾਂ ਨਹੀਂ — ਦਫ਼ਤਰ ਤੋਂ ਪੁਸ਼ਟੀ ਕਰੋ।", summary: "ਸਰਕਾਰੀ ਨਿਯਮਾਂ ਅਨੁਸਾਰ ਤੁਸੀਂ ਹੁਣ ਇਹਨਾਂ ਲਈ ਯੋਗ ਹੋ: {list}।", none: "ਹਾਲੇ ਕੋਈ ਪੁਸ਼ਟੀ ਕੀਤਾ ਮੇਲ ਨਹੀਂ ਹੈ। ਪ੍ਰੋਫਾਈਲ ਪੂਰੀ ਕਰਨ ਨਾਲ ਮਦਦ ਮਿਲ ਸਕਦੀ ਹੈ।", help: "ਮੈਂ ਦੱਸ ਸਕਦਾ ਹਾਂ ਕਿ ਤੁਸੀਂ ਕਿਹੜੀਆਂ ਸਕੀਮਾਂ ਲਈ ਯੋਗ ਹੋ, ਕਿਉਂ, ਕਿਹੜੇ ਦਸਤਾਵੇਜ਼ ਚਾਹੀਦੇ ਹਨ ਅਤੇ ਅਰਜ਼ੀ ਕਿਵੇਂ ਦੇਣੀ ਹੈ। ਪੁੱਛੋ: 'ਉੱਜਵਲਾ ਲਈ ਅਰਜ਼ੀ ਕਿਵੇਂ ਦੇਣੀ ਹੈ?'", approval: "ਅੰਤਿਮ ਮਨਜ਼ੂਰੀ ਸਰਕਾਰੀ ਦਫ਼ਤਰ ਦਿੰਦਾ ਹੈ।", pick: "ਤੁਸੀਂ ਕਿਹੜੀ ਸਕੀਮ ਬਾਰੇ ਪੁੱਛ ਰਹੇ ਹੋ? ਜਿਵੇਂ: {list}।" },
 };
+// Follow-up suggestions: tell the person what they can usefully ask or do next.
+const NEXT = {
+  en: { eligible: "Next you can ask: “How do I apply for {s}?” or “Which documents do I need for {s}?”", needs: "Add these answers on your Profile page and the result updates straight away.", apply: "You can also ask: “Which documents do I need for {s}?”", docs: "To get a missing paper, ask: “How do I get a missing document for {s}?”", offTopic: "I can only help with government schemes." },
+  hi: { eligible: "आगे आप पूछ सकते हैं: “{s} के लिए आवेदन कैसे करें?” या “{s} के लिए कौन से दस्तावेज़ चाहिए?”", needs: "ये जवाब अपनी प्रोफ़ाइल में जोड़ें, परिणाम तुरंत अपडेट हो जाएगा।", apply: "आप यह भी पूछ सकते हैं: “{s} के लिए कौन से दस्तावेज़ चाहिए?”", docs: "कोई दस्तावेज़ नहीं है तो पूछें: “{s} का प्रमाण पत्र कैसे बनवाएँ?”", offTopic: "मैं केवल सरकारी योजनाओं के बारे में मदद कर सकता हूँ।" },
+  pa: { eligible: "ਅੱਗੇ ਤੁਸੀਂ ਪੁੱਛ ਸਕਦੇ ਹੋ: “{s} ਲਈ ਅਰਜ਼ੀ ਕਿਵੇਂ ਦੇਣੀ ਹੈ?” ਜਾਂ “{s} ਲਈ ਕਿਹੜੇ ਦਸਤਾਵੇਜ਼ ਚਾਹੀਦੇ ਹਨ?”", needs: "ਇਹ ਜਵਾਬ ਆਪਣੀ ਪ੍ਰੋਫਾਈਲ ਵਿੱਚ ਜੋੜੋ, ਨਤੀਜਾ ਤੁਰੰਤ ਅੱਪਡੇਟ ਹੋ ਜਾਵੇਗਾ।", apply: "ਤੁਸੀਂ ਇਹ ਵੀ ਪੁੱਛ ਸਕਦੇ ਹੋ: “{s} ਲਈ ਕਿਹੜੇ ਦਸਤਾਵੇਜ਼ ਚਾਹੀਦੇ ਹਨ?”", docs: "ਕੋਈ ਦਸਤਾਵੇਜ਼ ਨਹੀਂ ਹੈ ਤਾਂ ਪੁੱਛੋ: “{s} ਦਾ ਸਰਟੀਫਿਕੇਟ ਕਿਵੇਂ ਬਣਵਾਉਣਾ ਹੈ?”", offTopic: "ਮੈਂ ਸਿਰਫ਼ ਸਰਕਾਰੀ ਸਕੀਮਾਂ ਬਾਰੇ ਮਦਦ ਕਰ ਸਕਦਾ ਹਾਂ।" },
+};
+const HELP_REQUEST = /\b(how (do i|to) use|help|what can you do|start)\b|मदद|कैसे इस्तेमाल|ਮਦਦ/i;
+const shortName = (name) => name.replace(/\s*\(.*\)$/, "");
 const fill = (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? "");
 
 // ---------------------------------------------------------------------------
@@ -169,7 +200,10 @@ export function validateClaims(answer, evidenceText) {
 export function makeAssistant({ ai, translator, store, deadlineMs=3000 }) {
   async function templateAnswer({ intent, focus, evaluations, language, schemes, message = "" }) {
     const L = T[language] ?? T.en;
+    const N = NEXT[language] ?? NEXT.en;
     const lines = [];
+    const nextSteps = [];
+    const confirmed = evaluations.filter((e) => classify(e.scheme, e.result) === "ELIGIBLE_CONFIRMED");
     const cites = [];
     const cite = (c) => {
       if (!c?.quote) return "";
@@ -184,11 +218,24 @@ export function makeAssistant({ ai, translator, store, deadlineMs=3000 }) {
       const matches = evaluations.filter(({scheme,result}) => classify(scheme,result)==="ELIGIBLE_CONFIRMED" && scheme.categories.some(c=>words.includes(c.toLowerCase()) || goals.includes(c.toLowerCase())));
       lines.push(matches.length ? fill(L.summary,{list:matches.map(e=>e.scheme.name).join(", ")}) : L.none);
     } else if (intent === "HELP" || (!focus.length && intent !== "ELIGIBILITY")) {
-      if (intent === "HELP") lines.push(L.help);
-      else lines.push(fill(L.pick, { list: schemes.slice(0, 4).map((s) => s.name.replace(/\s*\(.*\)$/, "")).join(", ") }));
+      if (intent === "HELP") {
+        if (message && !HELP_REQUEST.test(message)) lines.push(N.offTopic);
+        lines.push(L.help);
+      } else {
+        // Suggest the person's own confirmed matches first, then other schemes.
+        const ordered = [...confirmed.map((e) => e.scheme), ...schemes.filter((s) => !confirmed.some((e) => e.scheme.id === s.id))];
+        lines.push(fill(L.pick, { list: ordered.slice(0, 4).map((s) => shortName(s.name)).join(", ") }));
+      }
     } else if (!focus.length) {
-      const el = evaluations.filter((e) => classify(e.scheme,e.result) === "ELIGIBLE_CONFIRMED").map((e) => e.scheme.name);
-      lines.push(el.length ? fill(L.summary, { list: el.join(", ") }) : L.none);
+      if (!confirmed.length) lines.push(L.none);
+      else {
+        lines.push(fill(L.summary, { list: confirmed.map((e) => shortName(e.scheme.name)).join(", ") }));
+        // One cited benefit line per scheme, so the answer says what each one gives.
+        for (const { scheme } of confirmed) {
+          const b = scheme.version.benefits.find((x) => x.citation?.quote);
+          if (b) lines.push(`- ${shortName(scheme.name)}: ${b.text}${cite(b.citation)}`);
+        }
+      }
     } else if (intent === "COMPATIBILITY" && focus.length >= 2) {
       const [a, b] = focus;
       const entries = [...(a.scheme.version.compatibility ?? []).filter((c) => c.with === b.scheme.id), ...(b.scheme.version.compatibility ?? []).filter((c) => c.with === a.scheme.id)];
@@ -206,6 +253,7 @@ export function makeAssistant({ ai, translator, store, deadlineMs=3000 }) {
           lines.push(fill(L.apply, { s }));
           scheme.version.procedure.filter(p=>p.citation?.quote).forEach((p, i) => lines.push(`${i + 1}. ${p.citation.quote}${cite(p.citation)}`));
           if (!scheme.version.procedure.some(p=>p.citation?.quote)) lines.push(`- ${scheme.applicationUrl ?? scheme.sourceUrl}`);
+          if (result.documentReadiness.items.length) nextSteps.push(fill(N.apply, { s: shortName(s) }));
         } else if (intent === "DOCUMENTS" || intent === "GET_DOCUMENT") {
           lines.push(fill(L.docs, { s }));
           if (!result.documentReadiness.items.length) lines.push(fill(L.noDocs, { s }));
@@ -214,15 +262,20 @@ export function makeAssistant({ ai, translator, store, deadlineMs=3000 }) {
             const names = [d.docType, ...(d.alternatives ?? [])].map((x) => DOCUMENTS[x]?.name ?? x);
             lines.push(`- ${names.join(` ${L.alt} `)} — ${d.status === "AVAILABLE" ? L.have : L.missing}${d.citation ? cite(d.citation) : " ("+L.guidance+")"}`);
           }
+          if (intent === "DOCUMENTS" && result.documentReadiness.items.some((d) => d.status !== "AVAILABLE")) nextSteps.push(fill(N.docs, { s: shortName(s) }));
         } else if (intent === "DEADLINE") {
           const w = scheme.version.assurance?.applicationWindow;
           if (w?.until) lines.push(`${fill(L.deadline, { s })} ${w.until}${cite(w.citation)}`);
           else lines.push(fill(L.noDeadline, { s }));
         } else {
-          if (result.status === ELIGIBLE) { lines.push(fill(result.assurance.completeness === "PARTIAL" ? L.partial : L.eligible, { s })); for (const l of result.rules.filter(l=>l.citation && !l.negated && l.result==="PASS")) lines.push(`- ${l.label}${cite(l.citation)}`); }
-          else if (result.status === NEEDS_INFO) {
+          if (result.status === ELIGIBLE) {
+            lines.push(fill(result.assurance.completeness === "PARTIAL" ? L.partial : L.eligible, { s }));
+            for (const l of result.rules.filter(l=>l.citation && !l.negated && l.result==="PASS")) lines.push(`- ${l.label}${cite(l.citation)}`);
+            nextSteps.push(fill(N.eligible, { s: shortName(s) }));
+          } else if (result.status === NEEDS_INFO) {
             lines.push(fill(L.needs, { s }));
             result.missingInformation.forEach((q) => lines.push(`- ${q.question}`));
+            nextSteps.push(N.needs);
           } else {
             lines.push(fill(L.not, { s }));
             result.failed.forEach((l) => lines.push(`- ${l.label}${cite(l.citation)}`));
@@ -231,6 +284,8 @@ export function makeAssistant({ ai, translator, store, deadlineMs=3000 }) {
       }
     }
     lines.push(L.approval);
+    // At most one follow-up line, so answers stay short.
+    if (nextSteps.length) lines.push("", nextSteps[0]);
     return { answer: lines.join("\n"), citations: cites.map((c, i) => ({ n: i + 1, ...c })), schemeTextTranslated: language === "en" };
   }
 

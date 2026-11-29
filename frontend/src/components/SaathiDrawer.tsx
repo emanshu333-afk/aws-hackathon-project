@@ -410,8 +410,18 @@ export function SaathiDrawer({
   const [familyMembers, setFamilyMembers] = useState<FamilyMemberSummary[]>([]);
   const [selectedMemberId, setSelectedMemberId] = useState<string>(initialMemberId);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
+  const streamEndRef = useRef<HTMLDivElement>(null);
 
   const isLiveCitizen = mode === 'api' && authenticated && !isDemoSession;
+
+  // Keep the newest message in view as the conversation grows.
+  useEffect(() => {
+    if (!open || messages.length === 0) return;
+    streamEndRef.current?.scrollIntoView?.({
+      block: 'end',
+      behavior: shouldReduceMotion ? 'auto' : 'smooth',
+    });
+  }, [messages.length, sending, open, shouldReduceMotion]);
 
   useEffect(() => {
     setSelectedMemberId(initialMemberId);
@@ -619,10 +629,14 @@ export function SaathiDrawer({
             className="saathi-drawer-panel"
             initial={shouldReduceMotion ? false : { x: '100%' }}
             animate={{ x: 0 }}
-            exit={shouldReduceMotion ? { x: 0 } : { x: '100%' }}
+            exit={
+              shouldReduceMotion
+                ? { x: 0 }
+                : { x: '100%', transition: { duration: 0.17, ease: [0.4, 0, 1, 1] } }
+            }
             transition={{
               duration: shouldReduceMotion ? 0 : 0.24,
-              ease: [0.22, 1, 0.36, 1],
+              ease: [0.2, 0.8, 0.2, 1],
             }}
           >
             {/* Header */}
@@ -941,8 +955,11 @@ export function SaathiDrawer({
                     {messages.map((msg) => {
                       const quotaLine = summarizeAssistantQuota(msg.quota);
                       return (
-                        <div
+                        <motion.div
                           key={msg.id}
+                          initial={shouldReduceMotion ? false : { opacity: 0, y: 6 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ duration: 0.18, ease: [0.2, 0.8, 0.2, 1] }}
                           style={{
                             alignSelf: msg.role === 'citizen' ? 'flex-end' : 'stretch',
                             maxWidth: msg.role === 'citizen' ? '85%' : '100%',
@@ -1110,7 +1127,7 @@ export function SaathiDrawer({
                               )}
                             </div>
                           )}
-                        </div>
+                        </motion.div>
                       );
                     })}
 
@@ -1119,6 +1136,9 @@ export function SaathiDrawer({
                         role="status"
                         aria-live="polite"
                         style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '10px',
                           padding: '0.8rem 0.95rem',
                           borderRadius: 'var(--radius-md)',
                           background: 'var(--bg-surface)',
@@ -1127,9 +1147,15 @@ export function SaathiDrawer({
                           color: 'var(--ink-secondary)',
                         }}
                       >
-                        Checking official sources &amp; waiting for Saathi backend response…
+                        <span className="typing-dots" aria-hidden="true">
+                          <span />
+                          <span />
+                          <span />
+                        </span>
+                        <span>Checking official sources &amp; waiting for Saathi backend response…</span>
                       </div>
                     )}
+                    <div ref={streamEndRef} aria-hidden="true" />
                   </div>
                 </>
               )}

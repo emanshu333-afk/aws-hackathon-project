@@ -60,14 +60,13 @@ const SAMPLE_CONDITIONS: EligibilityCondition[] = [
 ];
 
 const SWATCHES = [
-  { name: 'Warm Ivory Canvas (--bg-canvas)', hex: '#FBF8F2', ink: '#1A1715', ratio: '16.8:1 with Charcoal Ink' },
-  { name: 'Header Bone (--bg-header)', hex: '#FAF7F1', ink: '#1A1715', ratio: '16.5:1 with Charcoal Ink' },
-  { name: 'Press Sheet (--bg-surface)', hex: '#FFFFFF', ink: '#1A1715', ratio: '17.8:1 with Charcoal Ink' },
-  { name: 'Travertine Card (--bg-surface-subtle)', hex: '#EFE7D8', ink: '#1A1715', ratio: '14.5:1 with Charcoal Ink' },
-  { name: 'Burnt Terracotta (--accent-primary)', hex: '#B8431B', ink: '#FFFFFF', ratio: '5.4:1 White on Terracotta' },
-  { name: 'Positive Outcome (--eligible)', hex: '#1A6343', ink: '#FFFFFF', ratio: '7.1:1 with White' },
-  { name: 'Attention (--needs-info)', hex: '#855208', ink: '#FFFFFF', ratio: '5.8:1 on Canvas' },
-  { name: 'Blocking Error (--error)', hex: '#982D26', ink: '#FFFFFF', ratio: '6.9:1 on Canvas' },
+  { name: 'Paper (--paper)', hex: '#F3F5F8', ink: '#16213E', ratio: '14.6:1 with Ink' },
+  { name: 'Sheet (--sheet)', hex: '#FFFFFF', ink: '#16213E', ratio: '15.9:1 with Ink' },
+  { name: 'Neel tint (--neel-tint)', hex: '#E9EDF8', ink: '#22397D', ratio: '9.2:1 with Neel' },
+  { name: 'Neel (--neel)', hex: '#22397D', ink: '#FFFFFF', ratio: '10.8:1 White on Neel' },
+  { name: 'Eligible (--eligible)', hex: '#17703A', ink: '#FFFFFF', ratio: '6.1:1 with White' },
+  { name: 'Needs information (--needs-info)', hex: '#8A4F00', ink: '#FFFFFF', ratio: '6.6:1 with White' },
+  { name: 'Error (--error)', hex: '#B42318', ink: '#FFFFFF', ratio: '6.6:1 with White' },
 ];
 
 export function DesignLabView({

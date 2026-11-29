@@ -352,7 +352,7 @@ export function ApplicationGuidePanel({
                   ? 'var(--bg-sage)'
                   : 'var(--bg-marigold-tint)',
                 border: customResponse.foundInSources
-                  ? '1px solid #b4d2c0'
+                  ? '1px solid #c9e4d2'
                   : '1px solid var(--accent-marigold)',
                 fontSize: '0.88rem',
               }}

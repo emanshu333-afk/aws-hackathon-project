@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { Cake, HelpCircle, RotateCcw, Users } from 'lucide-react';
+import { Cake, HelpCircle, Users } from 'lucide-react';
 import { BENEFIT_OPTIONS, DEMO_PROFILES, WHY_WE_ASK } from '../data/fixtures';
 import type { CitizenProfile, DataMode, Language } from '../types/yojana';
 import { getText } from '../types/yojana';
 import { t } from '../i18n/translations';
 import { describeApiError } from '../lib/fairshareApi';
+import { buildFactsPatch } from '../utils/profileFormLogic';
+import { ProfileQuestionForm } from './ProfileQuestionForm';
 import type {
   DocumentValidityItem,
   MetaFieldDef,
@@ -121,12 +123,7 @@ export function ProfileDrawer({
     }
   }
 
-  const nextPrioritySet = new Set(nextQuestions.map((q) => q.field));
-  const sortedFieldKeys = Object.keys(mergedFields).sort((a, b) => {
-    const aPrio = nextPrioritySet.has(a) ? 0 : 1;
-    const bPrio = nextPrioritySet.has(b) ? 0 : 1;
-    return aPrio - bPrio;
-  });
+  const sortedFieldKeys = Object.keys(mergedFields);
 
   const handleBackendFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -135,12 +132,11 @@ export function ProfileDrawer({
     setFieldErrors({});
 
     try {
-      const payload: Record<string, unknown> = {};
-      for (const [k, def] of Object.entries(mergedFields)) {
-        if (k in factsDraft) {
-          payload[k] = normalizeFactValue(def, factsDraft[k]);
-        }
-      }
+      // Visible answers as given, strictly implied answers filled in,
+      // and stale answers to questions that no longer apply cleared.
+      const payload = buildFactsPatch(Object.keys(mergedFields), factsDraft, (k, raw) =>
+        normalizeFactValue(mergedFields[k], raw)
+      );
       if (isTemporaryProfile && onRunAnonymousEligibility) {
         // Strip nulls for anonymous check
         const clean: Record<string, unknown> = {};
@@ -175,8 +171,8 @@ export function ProfileDrawer({
           </h1>
           <p style={{ color: 'var(--ink-secondary)', marginBottom: 0 }}>
             {isTemporaryProfile
-              ? 'Anonymous eligibility check (`POST /eligibility/check`). Nothing is stored in your saved profile.'
-              : 'Questions below come live from the FairShare backend catalog. Leave anything blank or click Clear ("I don’t know") — unanswered questions show "needs more information", never false disqualification.'}
+              ? 'Answer for the person you are helping. Nothing here is saved to your own profile.'
+              : 'Answer what you know. Questions that do not apply to you are skipped as you go. If you are not sure, choose Not sure: it never counts against you.'}
           </p>
         </header>
 
@@ -240,121 +236,15 @@ export function ProfileDrawer({
           style={{ padding: 'clamp(18px, 3vw, 28px)' }}
         >
           {sortedFieldKeys.length === 0 ? (
-            <p style={{ color: 'var(--ink-secondary)' }}>
-              No field definitions loaded from <code>GET /meta</code> yet.
-            </p>
+            <p style={{ color: 'var(--ink-secondary)' }}>The questions could not be loaded. Check that the FairShare server is running, then reload.</p>
           ) : (
-            sortedFieldKeys.map((fieldKey) => {
-              const def = mergedFields[fieldKey];
-              const currentVal = factsDraft[fieldKey];
-              const isHighPriority = nextPrioritySet.has(fieldKey);
-              const fErr = fieldErrors[fieldKey];
-
-              return (
-                <div key={fieldKey} className="field-group">
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                    <label htmlFor={`meta-${fieldKey}`} className="field-label">
-                      {def.label}{' '}
-                      {isHighPriority && (
-                        <span className="badge badge-marigold" style={{ marginLeft: '6px', fontSize: '0.72rem' }}>
-                          High impact
-                        </span>
-                      )}
-                    </label>
-                    {currentVal !== undefined && currentVal !== null && currentVal !== '' && (
-                      <button
-                        type="button"
-                        className="btn-quiet-link"
-                        style={{ minHeight: '28px', fontSize: '0.8rem', padding: 0 }}
-                        onClick={() => setFactsDraft((prev) => ({ ...prev, [fieldKey]: null }))}
-                      >
-                        <RotateCcw size={12} aria-hidden="true" />
-                        <span>Clear (I don’t know)</span>
-                      </button>
-                    )}
-                  </div>
-                  <div style={{ fontSize: '0.84rem', color: 'var(--ink-secondary)' }}>
-                    {def.question}
-                  </div>
-
-                  {def.type === 'enum' && Array.isArray(def.values) ? (
-                    <select
-                      id={`meta-${fieldKey}`}
-                      className="field-select"
-                      aria-invalid={fErr ? 'true' : undefined}
-                      value={currentVal === null || currentVal === undefined ? '' : String(currentVal)}
-                      onChange={(e) =>
-                        setFactsDraft((prev) => ({
-                          ...prev,
-                          [fieldKey]: e.target.value === '' ? null : e.target.value,
-                        }))
-                      }
-                    >
-                      <option value="">Not answered (leave blank)</option>
-                      {def.values.map((val) => (
-                        <option key={val} value={val}>
-                          {val.replace(/_/g, ' ')}
-                        </option>
-                      ))}
-                    </select>
-                  ) : def.type === 'boolean' ? (
-                    <select
-                      id={`meta-${fieldKey}`}
-                      className="field-select"
-                      aria-invalid={fErr ? 'true' : undefined}
-                      value={
-                        currentVal === true
-                          ? 'true'
-                          : currentVal === false
-                            ? 'false'
-                            : ''
-                      }
-                      onChange={(e) =>
-                        setFactsDraft((prev) => ({
-                          ...prev,
-                          [fieldKey]:
-                            e.target.value === 'true'
-                              ? true
-                              : e.target.value === 'false'
-                                ? false
-                                : null,
-                        }))
-                      }
-                    >
-                      <option value="">I don’t know / Not answered</option>
-                      <option value="true">{t(lang, 'yesLabel')}</option>
-                      <option value="false">{t(lang, 'noLabel')}</option>
-                    </select>
-                  ) : (
-                    <input
-                      id={`meta-${fieldKey}`}
-                      type={def.type === 'date' ? 'date' : def.type === 'number' ? 'number' : 'text'}
-                      className="field-input"
-                      aria-invalid={fErr ? 'true' : undefined}
-                      value={
-                        currentVal === null || currentVal === undefined
-                          ? ''
-                          : Array.isArray(currentVal)
-                            ? currentVal.join(', ')
-                            : String(currentVal)
-                      }
-                      onChange={(e) =>
-                        setFactsDraft((prev) => ({
-                          ...prev,
-                          [fieldKey]: e.target.value,
-                        }))
-                      }
-                    />
-                  )}
-
-                  {fErr && (
-                    <span role="alert" className="field-error">
-                      {fErr}
-                    </span>
-                  )}
-                </div>
-              );
-            })
+            <ProfileQuestionForm
+              fields={mergedFields}
+              facts={factsDraft}
+              setFacts={setFactsDraft}
+              fieldErrors={fieldErrors}
+              priority={nextQuestions}
+            />
           )}
 
           <button type="submit" className="btn btn-primary" disabled={saving}>
