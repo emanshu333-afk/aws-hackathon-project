@@ -441,9 +441,22 @@ export function ApplicationGuidePanel({
         }}
       >
         <div style={{ flex: '1 1 280px' }}>
-          <div style={{ fontWeight: 700, fontSize: '0.98rem' }}>
+          <div style={{ fontWeight: 700, fontSize: '0.98rem', display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
             {getText(scheme.applyDestinationName, lang)}
+            {scheme.applyModeLabel && (
+              <span className={`badge ${scheme.applyMode === 'ONLINE_DIRECT' ? 'badge-sage' : scheme.applyMode === 'UNKNOWN' || scheme.applyMode === 'CLOSED' ? 'badge-danger' : 'badge-neutral'}`}>
+                {scheme.applyModeLabel}
+              </span>
+            )}
           </div>
+          {scheme.applyNote && (
+            <p style={{ fontSize: '0.86rem', color: 'var(--ink-primary)', margin: '0.35rem 0 0' }}>{scheme.applyNote}</p>
+          )}
+          {!safeApplyUrl && (
+            <p style={{ fontSize: '0.84rem', color: 'var(--ink-secondary)', margin: '0.35rem 0 0' }}>
+              No verified online application link is available for this scheme. Follow the official steps above and confirm with the office.
+            </p>
+          )}
           <p style={{ fontSize: '0.84rem', color: 'var(--ink-secondary)', margin: '0.25rem 0 0' }}>
             {t(lang, 'guideExternalWarning')}
           </p>
@@ -456,7 +469,14 @@ export function ApplicationGuidePanel({
             className="btn btn-primary"
           >
             <span>
-              {t(lang, 'guideExternalButton')} ({getDisplayHost(safeApplyUrl)})
+              {scheme.applyMode === 'ONLINE_DIRECT'
+                ? lang === 'hi' ? 'ऑनलाइन आवेदन करें' : lang === 'pa' ? 'ਆਨਲਾਈਨ ਅਰਜ਼ੀ ਦਿਓ' : 'Apply online'
+                : scheme.applyMode === 'REGISTRATION_ENTRY'
+                  ? lang === 'hi' ? 'पंजीकरण / लॉगिन करें' : lang === 'pa' ? 'ਰਜਿਸਟਰ / ਲੌਗਇਨ ਕਰੋ' : 'Register / log in to apply'
+                  : scheme.applyMode === 'OFFLINE' || scheme.applyMode === 'OFFICIAL_INSTRUCTIONS'
+                    ? lang === 'hi' ? 'सरकारी निर्देश पढ़ें' : lang === 'pa' ? 'ਸਰਕਾਰੀ ਹਦਾਇਤਾਂ ਪੜ੍ਹੋ' : 'Read official instructions'
+                    : t(lang, 'guideExternalButton')}{' '}
+              ({getDisplayHost(safeApplyUrl)})
             </span>
             <ExternalLink size={16} aria-hidden="true" />
           </a>

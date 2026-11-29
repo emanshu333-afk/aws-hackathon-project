@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Bell, CheckCheck, RefreshCw, Settings } from 'lucide-react';
+import { ArrowLeft, Bell, CheckCheck, ExternalLink, RefreshCw, Settings } from 'lucide-react';
 import { describeApiError, fairshareApi } from '../lib/fairshareApi';
 import type { NotificationItem } from '../types/backend';
 import type { DataMode, Language } from '../types/yojana';
@@ -11,6 +11,8 @@ interface NotificationsViewProps {
   isDemoSession: boolean;
   onBack: () => void;
   onOpenScheme: (schemeId: string) => void;
+  /** Open Explore Schemes (live catalogue) for catalogue-discovery alerts. */
+  onOpenExplore?: () => void;
   onOpenSettings: () => void;
   onUnreadCountChange: (count: number) => void;
   onRequireSignIn: () => void;
@@ -23,6 +25,7 @@ export function NotificationsView({
   isDemoSession,
   onBack,
   onOpenScheme,
+  onOpenExplore,
   onOpenSettings,
   onUnreadCountChange,
   onRequireSignIn,
@@ -171,18 +174,45 @@ export function NotificationsView({
               >
                 <div style={{ flex: 1 }}>
                   <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap', marginBottom: '4px' }}>
-                    <span className="badge badge-neutral">
-                      {n.type.replace(/_/g, ' ')}
+                    <span className={`badge ${n.type === 'CATALOG_DISCOVERY' ? 'badge-marigold' : 'badge-neutral'}`}>
+                      {n.type === 'CATALOG_DISCOVERY' ? 'NEW IN OFFICIAL REGISTERS' : n.type.replace(/_/g, ' ')}
                     </span>
                     <span style={{ fontSize: '0.8rem', color: 'var(--ink-muted)' }}>
-                      {new Date(n.createdAt).toLocaleString()}
+                      {n.type === 'CATALOG_DISCOVERY' ? 'Found by FairShare: ' : ''}
+                      {new Date(n.createdAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}
                     </span>
+                    {n.meta?.sourcePublishedAt && (
+                      <span style={{ fontSize: '0.8rem', color: 'var(--ink-muted)' }} title={n.meta.dateMeaning}>
+                        · Publisher updated dataset: {new Date(n.meta.sourcePublishedAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })} (not an announcement date)
+                      </span>
+                    )}
                   </div>
                   <div style={{ fontWeight: 700, marginBottom: '4px' }}>{n.title}</div>
                   <p style={{ fontSize: '0.9rem', color: 'var(--ink-secondary)', marginBottom: '8px' }}>
                     {n.body}
                   </p>
                   <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                    {n.sourceUrl && /^https:\/\/([a-z0-9-]+\.)*(?:gov|nic)\.in\//i.test(n.sourceUrl) && (
+                      <a
+                        className="btn btn-ghost"
+                        style={{ minHeight: '34px', padding: '0.25rem 0.75rem', fontSize: '0.84rem' }}
+                        href={n.sourceUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        Official source <ExternalLink size={13} aria-hidden="true" />
+                      </a>
+                    )}
+                    {n.type === 'CATALOG_DISCOVERY' && onOpenExplore && (
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        style={{ minHeight: '34px', padding: '0.25rem 0.75rem', fontSize: '0.84rem' }}
+                        onClick={onOpenExplore}
+                      >
+                        Explore new schemes
+                      </button>
+                    )}
                     {n.schemeId && (
                       <button
                         type="button"

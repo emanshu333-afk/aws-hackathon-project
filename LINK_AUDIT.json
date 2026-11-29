@@ -1,0 +1,696 @@
+{
+  "checkedAt": "2026-11-29T05:20:34.755Z",
+  "schemes": 21,
+  "urlsChecked": 38,
+  "working": 16,
+  "report": [
+    {
+      "schemeId": "pmsby",
+      "name": "Pradhan Mantri Suraksha Bima Yojana (PMSBY)",
+      "classification": "OFFLINE",
+      "checkedAt": "2026-11-29T05:20:24.305Z",
+      "entryOk": true,
+      "checks": [
+        {
+          "role": "APPLICATION_ENTRY",
+          "url": "https://financialservices.gov.in/pradhan-mantri-suraksha-bima-yojana-pmsby",
+          "ok": true,
+          "httpStatus": 200,
+          "finalUrl": "https://financialservices.gov.in/pradhan-mantri-suraksha-bima-yojana-pmsby",
+          "redirects": [],
+          "title": "Pradhan Mantri Suraksha Bima Yojana (PMSBY) | Department of Financial Services | Minsitry of Finance | Government of India",
+          "contentType": "text/html",
+          "latencyMs": 239,
+          "checkedAt": "2026-11-29T05:20:24.115Z",
+          "error": null
+        },
+        {
+          "role": "LEGACY_APPLICATION_URL",
+          "url": "https://jansuraksha.gov.in/",
+          "ok": false,
+          "httpStatus": null,
+          "finalUrl": null,
+          "redirects": [],
+          "title": null,
+          "latencyMs": 190,
+          "checkedAt": "2026-11-29T05:20:24.305Z",
+          "error": "TLS_ERROR"
+        }
+      ]
+    },
+    {
+      "schemeId": "pmjjby",
+      "name": "Pradhan Mantri Jeevan Jyoti Bima Yojana (PMJJBY)",
+      "classification": "OFFLINE",
+      "checkedAt": "2026-11-29T05:20:24.673Z",
+      "entryOk": true,
+      "checks": [
+        {
+          "role": "APPLICATION_ENTRY",
+          "url": "https://financialservices.gov.in/pradhan-mantri-jeevan-jyoti-bima-yojana-pmjjby",
+          "ok": true,
+          "httpStatus": 200,
+          "finalUrl": "https://financialservices.gov.in/pradhan-mantri-jeevan-jyoti-bima-yojana-pmjjby",
+          "redirects": [],
+          "title": "Pradhan Mantri Jeevan Jyoti Bima Yojana (PMJJBY)  | Department of Financial Services | Minsitry of Finance | Government of India",
+          "contentType": "text/html",
+          "latencyMs": 78,
+          "checkedAt": "2026-11-29T05:20:24.506Z",
+          "error": null
+        },
+        {
+          "role": "LEGACY_APPLICATION_URL",
+          "url": "https://jansuraksha.gov.in/",
+          "ok": false,
+          "httpStatus": null,
+          "finalUrl": null,
+          "redirects": [],
+          "title": null,
+          "latencyMs": 167,
+          "checkedAt": "2026-11-29T05:20:24.673Z",
+          "error": "TLS_ERROR"
+        }
+      ]
+    },
+    {
+      "schemeId": "apy",
+      "name": "Atal Pension Yojana (APY)",
+      "classification": "OFFICIAL_INSTRUCTIONS",
+      "checkedAt": "2026-11-29T05:20:24.760Z",
+      "entryOk": true,
+      "checks": [
+        {
+          "role": "APPLICATION_ENTRY",
+          "url": "https://financialservices.gov.in/atal-pension-yojana-apy",
+          "ok": true,
+          "httpStatus": 200,
+          "finalUrl": "https://financialservices.gov.in/atal-pension-yojana-apy",
+          "redirects": [],
+          "title": "Atal Pension Yojana (APY) | Department of Financial Services | Minsitry of Finance | Government of India",
+          "contentType": "text/html",
+          "latencyMs": 86,
+          "checkedAt": "2026-11-29T05:20:24.760Z",
+          "error": null
+        }
+      ]
+    },
+    {
+      "schemeId": "pmjdy",
+      "name": "Pradhan Mantri Jan Dhan Yojana (PMJDY)",
+      "classification": "OFFLINE",
+      "checkedAt": "2026-11-29T05:20:25.056Z",
+      "entryOk": true,
+      "checks": [
+        {
+          "role": "APPLICATION_ENTRY",
+          "url": "https://pmjdy.gov.in/scheme",
+          "ok": true,
+          "httpStatus": 200,
+          "finalUrl": "https://pmjdy.gov.in/scheme",
+          "redirects": [],
+          "title": "Pradhan Mantri Jan-Dhan Yojana | Department of Financial Services | Ministry of Finance",
+          "contentType": "text/html",
+          "latencyMs": 295,
+          "checkedAt": "2026-11-29T05:20:25.056Z",
+          "error": null
+        }
+      ]
+    },
+    {
+      "schemeId": "pmuy",
+      "name": "Pradhan Mantri Ujjwala Yojana (PMUY)",
+      "classification": "OFFICIAL_INSTRUCTIONS",
+      "checkedAt": "2026-11-29T05:20:25.341Z",
+      "entryOk": true,
+      "checks": [
+        {
+          "role": "APPLICATION_ENTRY",
+          "url": "https://www.pmuy.gov.in/ujjwala2.html",
+          "ok": true,
+          "httpStatus": 200,
+          "finalUrl": "https://www.pmuy.gov.in/ujjwala2.html",
+          "redirects": [],
+          "title": "PMUY : New Ujjwala 2.0 Connection",
+          "contentType": "text/html",
+          "latencyMs": 162,
+          "checkedAt": "2026-11-29T05:20:25.219Z",
+          "error": null
+        },
+        {
+          "role": "LEGACY_APPLICATION_URL",
+          "url": "https://www.pmuy.gov.in/",
+          "ok": true,
+          "httpStatus": 200,
+          "finalUrl": "https://www.pmuy.gov.in/index.aspx",
+          "redirects": [
+            {
+              "from": "https://www.pmuy.gov.in/",
+              "status": 302,
+              "to": "https://www.pmuy.gov.in/index.aspx"
+            }
+          ],
+          "title": "PMUY : Home",
+          "contentType": "text/html",
+          "latencyMs": 82,
+          "checkedAt": "2026-11-29T05:20:25.301Z",
+          "error": null
+        },
+        {
+          "role": "OFFICIAL_SOURCE",
+          "url": "https://www.pmuy.gov.in/about.html",
+          "ok": true,
+          "httpStatus": 200,
+          "finalUrl": "https://www.pmuy.gov.in/about.html",
+          "redirects": [],
+          "title": "PMUY : About",
+          "contentType": "text/html",
+          "latencyMs": 40,
+          "checkedAt": "2026-11-29T05:20:25.341Z",
+          "error": null
+        }
+      ]
+    },
+    {
+      "schemeId": "stand_up_india",
+      "name": "Stand-Up India",
+      "classification": "OFFICIAL_INSTRUCTIONS",
+      "checkedAt": "2026-11-29T05:20:25.421Z",
+      "entryOk": true,
+      "checks": [
+        {
+          "role": "APPLICATION_ENTRY",
+          "url": "https://financialservices.gov.in/stand-india-scheme-supi",
+          "ok": true,
+          "httpStatus": 200,
+          "finalUrl": "https://financialservices.gov.in/stand-india-scheme-supi",
+          "redirects": [],
+          "title": "Stand Up India Scheme (SUPI) | Department of Financial Services | Minsitry of Finance | Government of India",
+          "contentType": "text/html",
+          "latencyMs": 79,
+          "checkedAt": "2026-11-29T05:20:25.421Z",
+          "error": null
+        }
+      ]
+    },
+    {
+      "schemeId": "pmmy",
+      "name": "Pradhan Mantri MUDRA Yojana (PMMY)",
+      "classification": "OFFLINE",
+      "checkedAt": "2026-11-29T05:20:25.505Z",
+      "entryOk": true,
+      "checks": [
+        {
+          "role": "APPLICATION_ENTRY",
+          "url": "https://financialservices.gov.in/pradhan-mantri-mudra-yojana-pmmy",
+          "ok": true,
+          "httpStatus": 200,
+          "finalUrl": "https://financialservices.gov.in/pradhan-mantri-mudra-yojana-pmmy",
+          "redirects": [],
+          "title": "Pradhan Mantri MUDRA Yojana (PMMY) | Department of Financial Services | Minsitry of Finance | Government of India",
+          "contentType": "text/html",
+          "latencyMs": 83,
+          "checkedAt": "2026-11-29T05:20:25.505Z",
+          "error": null
+        }
+      ]
+    },
+    {
+      "schemeId": "ignoaps",
+      "name": "Indira Gandhi National Old Age Pension Scheme (IGNOAPS)",
+      "classification": "OFFLINE",
+      "checkedAt": "2026-11-29T05:20:25.963Z",
+      "entryOk": true,
+      "checks": [
+        {
+          "role": "APPLICATION_ENTRY",
+          "url": "https://nsap.dord.gov.in/",
+          "ok": true,
+          "httpStatus": 200,
+          "finalUrl": "https://nsap.dord.gov.in/",
+          "redirects": [],
+          "title": "National Social Assistance Programme (NSAP)|Ministry of Rural Development | GoI",
+          "contentType": "text/html",
+          "latencyMs": 178,
+          "checkedAt": "2026-11-29T05:20:25.685Z",
+          "error": null
+        },
+        {
+          "role": "OFFICIAL_SOURCE",
+          "url": "https://nsap.dord.gov.in/Guidelines/nsap_guidelines_oct2014.pdf",
+          "ok": true,
+          "httpStatus": 200,
+          "finalUrl": "https://nsap.dord.gov.in/Guidelines/nsap_guidelines_oct2014.pdf",
+          "redirects": [],
+          "title": null,
+          "contentType": "application/pdf",
+          "latencyMs": 278,
+          "checkedAt": "2026-11-29T05:20:25.963Z",
+          "error": null
+        }
+      ]
+    },
+    {
+      "schemeId": "ignwps",
+      "name": "Indira Gandhi National Widow Pension Scheme (IGNWPS)",
+      "classification": "OFFLINE",
+      "checkedAt": "2026-11-29T05:20:26.304Z",
+      "entryOk": true,
+      "checks": [
+        {
+          "role": "APPLICATION_ENTRY",
+          "url": "https://nsap.dord.gov.in/",
+          "ok": true,
+          "httpStatus": 200,
+          "finalUrl": "https://nsap.dord.gov.in/",
+          "redirects": [],
+          "title": "National Social Assistance Programme (NSAP)|Ministry of Rural Development | GoI",
+          "contentType": "text/html",
+          "latencyMs": 115,
+          "checkedAt": "2026-11-29T05:20:26.079Z",
+          "error": null
+        },
+        {
+          "role": "OFFICIAL_SOURCE",
+          "url": "https://nsap.dord.gov.in/Guidelines/nsap_guidelines_oct2014.pdf",
+          "ok": true,
+          "httpStatus": 200,
+          "finalUrl": "https://nsap.dord.gov.in/Guidelines/nsap_guidelines_oct2014.pdf",
+          "redirects": [],
+          "title": null,
+          "contentType": "application/pdf",
+          "latencyMs": 225,
+          "checkedAt": "2026-11-29T05:20:26.304Z",
+          "error": null
+        }
+      ]
+    },
+    {
+      "schemeId": "igndps",
+      "name": "Indira Gandhi National Disability Pension Scheme (IGNDPS)",
+      "classification": "OFFLINE",
+      "checkedAt": "2026-11-29T05:20:26.662Z",
+      "entryOk": true,
+      "checks": [
+        {
+          "role": "APPLICATION_ENTRY",
+          "url": "https://nsap.dord.gov.in/",
+          "ok": true,
+          "httpStatus": 200,
+          "finalUrl": "https://nsap.dord.gov.in/",
+          "redirects": [],
+          "title": "National Social Assistance Programme (NSAP)|Ministry of Rural Development | GoI",
+          "contentType": "text/html",
+          "latencyMs": 190,
+          "checkedAt": "2026-11-29T05:20:26.496Z",
+          "error": null
+        },
+        {
+          "role": "OFFICIAL_SOURCE",
+          "url": "https://nsap.dord.gov.in/Guidelines/nsap_guidelines_oct2014.pdf",
+          "ok": true,
+          "httpStatus": 200,
+          "finalUrl": "https://nsap.dord.gov.in/Guidelines/nsap_guidelines_oct2014.pdf",
+          "redirects": [],
+          "title": null,
+          "contentType": "application/pdf",
+          "latencyMs": 166,
+          "checkedAt": "2026-11-29T05:20:26.662Z",
+          "error": null
+        }
+      ]
+    },
+    {
+      "schemeId": "pm_vishwakarma",
+      "name": "PM Vishwakarma",
+      "classification": "OFFICIAL_INSTRUCTIONS",
+      "checkedAt": "2026-11-29T05:20:28.755Z",
+      "entryOk": true,
+      "checks": [
+        {
+          "role": "APPLICATION_ENTRY",
+          "url": "https://pmvishwakarma.gov.in/Home/HowToRegister",
+          "ok": true,
+          "httpStatus": 200,
+          "finalUrl": "https://pmvishwakarma.gov.in/Home/HowToRegister",
+          "redirects": [],
+          "title": "PM Vishwakarma",
+          "contentType": "text/html",
+          "latencyMs": 260,
+          "checkedAt": "2026-11-29T05:20:26.924Z",
+          "error": null
+        },
+        {
+          "role": "LEGACY_APPLICATION_URL",
+          "url": "https://pmvishwakarma.gov.in/",
+          "ok": true,
+          "httpStatus": 200,
+          "finalUrl": "https://pmvishwakarma.gov.in/",
+          "redirects": [],
+          "title": "PM Vishwakarma",
+          "contentType": "text/html",
+          "latencyMs": 202,
+          "checkedAt": "2026-11-29T05:20:27.126Z",
+          "error": null
+        },
+        {
+          "role": "OFFICIAL_SOURCE",
+          "url": "https://pmvishwakarma.gov.in/cdn/MiscFiles/eng_v30.0_PM_Vishwakarma_Guidelines_final.pdf",
+          "ok": true,
+          "httpStatus": null,
+          "finalUrl": "https://pmvishwakarma.gov.in/cdn/MiscFiles/eng_v30.0_PM_Vishwakarma_Guidelines_final.pdf",
+          "redirects": [],
+          "title": null,
+          "latencyMs": 1629,
+          "checkedAt": "2026-11-29T05:20:28.755Z",
+          "error": null,
+          "note": "Responded; body larger than the 2 MB audit limit (typically a PDF)"
+        }
+      ]
+    },
+    {
+      "schemeId": "pmmvy",
+      "name": "Pradhan Mantri Matru Vandana Yojana (PMMVY)",
+      "classification": "OFFICIAL_INSTRUCTIONS",
+      "checkedAt": "2026-11-29T05:20:29.725Z",
+      "entryOk": true,
+      "checks": [
+        {
+          "role": "APPLICATION_ENTRY",
+          "url": "https://pmmvy.wcd.gov.in/",
+          "ok": true,
+          "httpStatus": 200,
+          "finalUrl": "https://pmmvy.wcd.gov.in/",
+          "redirects": [],
+          "title": "Pradhan Mantri Matru Vandana Yojana - Home",
+          "contentType": "text/html",
+          "latencyMs": 275,
+          "checkedAt": "2026-11-29T05:20:29.032Z",
+          "error": null
+        },
+        {
+          "role": "OFFICIAL_SOURCE",
+          "url": "https://pmmvy.wcd.gov.in/Content/assets/PDF/MissionShaktiGuidelines.pdf",
+          "ok": true,
+          "httpStatus": null,
+          "finalUrl": "https://pmmvy.wcd.gov.in/Content/assets/PDF/MissionShaktiGuidelines.pdf",
+          "redirects": [],
+          "title": null,
+          "latencyMs": 693,
+          "checkedAt": "2026-11-29T05:20:29.725Z",
+          "error": null,
+          "note": "Responded; body larger than the 2 MB audit limit (typically a PDF)"
+        }
+      ]
+    },
+    {
+      "schemeId": "pmay_u",
+      "name": "Pradhan Mantri Awas Yojana – Urban 2.0 (PMAY-U 2.0)",
+      "classification": "ONLINE_DIRECT",
+      "checkedAt": "2026-11-29T05:20:31.923Z",
+      "entryOk": true,
+      "checks": [
+        {
+          "role": "APPLICATION_ENTRY",
+          "url": "https://pmaymis.gov.in/PMAYMIS2_2024/PMAY_SURVEY/EligiblityCheck.aspx",
+          "ok": true,
+          "httpStatus": 200,
+          "finalUrl": "https://pmaymis.gov.in/PMAYMIS2_2024/PMAY_SURVEY/EligiblityCheck.aspx",
+          "redirects": [],
+          "title": "PMAY-HFA(Urban)",
+          "contentType": "text/html",
+          "latencyMs": 594,
+          "checkedAt": "2026-11-29T05:20:30.320Z",
+          "error": null
+        },
+        {
+          "role": "LEGACY_APPLICATION_URL",
+          "url": "https://pmay-urban.gov.in/",
+          "ok": true,
+          "httpStatus": 200,
+          "finalUrl": "https://pmay-urban.gov.in/",
+          "redirects": [],
+          "title": "PMAY (U)",
+          "contentType": "text/html",
+          "latencyMs": 980,
+          "checkedAt": "2026-11-29T05:20:31.300Z",
+          "error": null
+        },
+        {
+          "role": "OFFICIAL_SOURCE",
+          "url": "https://pmay-urban.gov.in/uploads/guidelines/Operational-Guidelines-of-PMAY-U-2.pdf",
+          "ok": true,
+          "httpStatus": null,
+          "finalUrl": "https://pmay-urban.gov.in/uploads/guidelines/Operational-Guidelines-of-PMAY-U-2.pdf",
+          "redirects": [],
+          "title": null,
+          "latencyMs": 623,
+          "checkedAt": "2026-11-29T05:20:31.923Z",
+          "error": null,
+          "note": "Responded; body larger than the 2 MB audit limit (typically a PDF)"
+        }
+      ]
+    },
+    {
+      "schemeId": "pm_svanidhi",
+      "name": "PM Street Vendor's AtmaNirbhar Nidhi (PM SVANidhi)",
+      "classification": "REGISTRATION_ENTRY",
+      "checkedAt": "2026-11-29T05:20:32.914Z",
+      "entryOk": true,
+      "checks": [
+        {
+          "role": "APPLICATION_ENTRY",
+          "url": "https://pmsvanidhi.mohua.gov.in/LoginLoRCumLoan",
+          "ok": true,
+          "httpStatus": 200,
+          "finalUrl": "https://pmsvanidhi.mohua.gov.in/LoginLoRCumLoan",
+          "redirects": [],
+          "title": "Login - PM SVA Nidhi",
+          "contentType": "text/html",
+          "latencyMs": 197,
+          "checkedAt": "2026-11-29T05:20:32.121Z",
+          "error": null
+        },
+        {
+          "role": "LEGACY_APPLICATION_URL",
+          "url": "https://pmsvanidhi.mohua.gov.in/",
+          "ok": true,
+          "httpStatus": 200,
+          "finalUrl": "https://pmsvanidhi.mohua.gov.in/",
+          "redirects": [],
+          "title": "PM SVANidhi",
+          "contentType": "text/html",
+          "latencyMs": 251,
+          "checkedAt": "2026-11-29T05:20:32.372Z",
+          "error": null
+        },
+        {
+          "role": "OFFICIAL_SOURCE",
+          "url": "https://pmsvanidhi.mohua.gov.in/Default/ViewFile/?id=Scheme+Guidelines.pdf&path=MiscFiles",
+          "ok": true,
+          "httpStatus": 200,
+          "finalUrl": "https://pmsvanidhi.mohua.gov.in/Default/ViewFile/?id=Scheme+Guidelines.pdf&path=MiscFiles",
+          "redirects": [],
+          "title": null,
+          "contentType": "application/pdf",
+          "latencyMs": 542,
+          "checkedAt": "2026-11-29T05:20:32.914Z",
+          "error": null
+        }
+      ]
+    },
+    {
+      "schemeId": "pb_old_age_pension",
+      "name": "Punjab Old Age Pension",
+      "classification": "UNKNOWN",
+      "checkedAt": "2026-11-29T05:20:33.000Z",
+      "entryOk": false,
+      "checks": [
+        {
+          "role": "LEGACY_APPLICATION_URL",
+          "url": "https://sswcd.punjab.gov.in/en/social-security/pensionsfinancial-assistance",
+          "ok": false,
+          "httpStatus": null,
+          "finalUrl": null,
+          "redirects": [],
+          "title": null,
+          "latencyMs": 85,
+          "checkedAt": "2026-11-29T05:20:33.000Z",
+          "error": "NETWORK_ERROR"
+        }
+      ]
+    },
+    {
+      "schemeId": "pb_widow_assistance",
+      "name": "Punjab Financial Assistance to Widows and Destitute Women",
+      "classification": "UNKNOWN",
+      "checkedAt": "2026-11-29T05:20:33.062Z",
+      "entryOk": false,
+      "checks": [
+        {
+          "role": "LEGACY_APPLICATION_URL",
+          "url": "https://sswcd.punjab.gov.in/en/social-security/pensionsfinancial-assistance",
+          "ok": false,
+          "httpStatus": null,
+          "finalUrl": null,
+          "redirects": [],
+          "title": null,
+          "latencyMs": 59,
+          "checkedAt": "2026-11-29T05:20:33.062Z",
+          "error": "NETWORK_ERROR"
+        }
+      ]
+    },
+    {
+      "schemeId": "pb_dependent_children",
+      "name": "Punjab Financial Assistance to Dependent Children",
+      "classification": "UNKNOWN",
+      "checkedAt": "2026-11-29T05:20:33.123Z",
+      "entryOk": false,
+      "checks": [
+        {
+          "role": "LEGACY_APPLICATION_URL",
+          "url": "https://sswcd.punjab.gov.in/en/social-security/pensionsfinancial-assistance",
+          "ok": false,
+          "httpStatus": null,
+          "finalUrl": null,
+          "redirects": [],
+          "title": null,
+          "latencyMs": 60,
+          "checkedAt": "2026-11-29T05:20:33.123Z",
+          "error": "NETWORK_ERROR"
+        }
+      ]
+    },
+    {
+      "schemeId": "pb_disabled_assistance",
+      "name": "Punjab Financial Assistance to Disabled Persons",
+      "classification": "UNKNOWN",
+      "checkedAt": "2026-11-29T05:20:33.210Z",
+      "entryOk": false,
+      "checks": [
+        {
+          "role": "LEGACY_APPLICATION_URL",
+          "url": "https://sswcd.punjab.gov.in/en/social-security/pensionsfinancial-assistance",
+          "ok": false,
+          "httpStatus": null,
+          "finalUrl": null,
+          "redirects": [],
+          "title": null,
+          "latencyMs": 86,
+          "checkedAt": "2026-11-29T05:20:33.210Z",
+          "error": "NETWORK_ERROR"
+        }
+      ]
+    },
+    {
+      "schemeId": "pb_acid_attack_assistance",
+      "name": "Punjab Financial Assistance to Acid Victims",
+      "classification": "UNKNOWN",
+      "checkedAt": "2026-11-29T05:20:33.317Z",
+      "entryOk": false,
+      "checks": [
+        {
+          "role": "LEGACY_APPLICATION_URL",
+          "url": "https://sswcd.punjab.gov.in/en/wcd/state-schemes",
+          "ok": false,
+          "httpStatus": null,
+          "finalUrl": null,
+          "redirects": [],
+          "title": null,
+          "latencyMs": 105,
+          "checkedAt": "2026-11-29T05:20:33.317Z",
+          "error": "NETWORK_ERROR"
+        }
+      ]
+    },
+    {
+      "schemeId": "nfbs",
+      "name": "National Family Benefit Scheme (NFBS)",
+      "classification": "OFFLINE",
+      "checkedAt": "2026-11-29T05:20:33.630Z",
+      "entryOk": true,
+      "checks": [
+        {
+          "role": "APPLICATION_ENTRY",
+          "url": "https://nsap.dord.gov.in/",
+          "ok": true,
+          "httpStatus": 200,
+          "finalUrl": "https://nsap.dord.gov.in/",
+          "redirects": [],
+          "title": "National Social Assistance Programme (NSAP)|Ministry of Rural Development | GoI",
+          "contentType": "text/html",
+          "latencyMs": 123,
+          "checkedAt": "2026-11-29T05:20:33.442Z",
+          "error": null
+        },
+        {
+          "role": "OFFICIAL_SOURCE",
+          "url": "https://nsap.dord.gov.in/Guidelines/nsap_guidelines_oct2014.pdf",
+          "ok": true,
+          "httpStatus": 200,
+          "finalUrl": "https://nsap.dord.gov.in/Guidelines/nsap_guidelines_oct2014.pdf",
+          "redirects": [],
+          "title": null,
+          "contentType": "application/pdf",
+          "latencyMs": 188,
+          "checkedAt": "2026-11-29T05:20:33.630Z",
+          "error": null
+        }
+      ]
+    },
+    {
+      "schemeId": "pmay_g",
+      "name": "Pradhan Mantri Awas Yojana – Gramin (PMAY-G)",
+      "classification": "OFFICIAL_INSTRUCTIONS",
+      "checkedAt": "2026-11-29T05:20:34.754Z",
+      "entryOk": true,
+      "checks": [
+        {
+          "role": "APPLICATION_ENTRY",
+          "url": "https://pmayg.dord.gov.in/netiayHome/Home.aspx",
+          "ok": true,
+          "httpStatus": 200,
+          "finalUrl": "https://pmayg.dord.gov.in/netiayHome/Home.aspx",
+          "redirects": [],
+          "title": "Home | Pradhan Mantri Awaas Yojana - Gramin | Ministry of Rural Development | GOI",
+          "contentType": "text/html",
+          "latencyMs": 275,
+          "checkedAt": "2026-11-29T05:20:33.908Z",
+          "error": null
+        },
+        {
+          "role": "LEGACY_APPLICATION_URL",
+          "url": "https://pmayg.dord.gov.in/",
+          "ok": true,
+          "httpStatus": 200,
+          "finalUrl": "https://pmayg.dord.gov.in/netiayHome/Home.aspx",
+          "redirects": [
+            {
+              "from": "https://pmayg.dord.gov.in/",
+              "status": 301,
+              "to": "https://pmayg.dord.gov.in/netiayHome/Home.aspx"
+            }
+          ],
+          "title": "Home | Pradhan Mantri Awaas Yojana - Gramin | Ministry of Rural Development | GOI",
+          "contentType": "text/html",
+          "latencyMs": 145,
+          "checkedAt": "2026-11-29T05:20:34.053Z",
+          "error": null
+        },
+        {
+          "role": "OFFICIAL_SOURCE",
+          "url": "https://pmayg.dord.gov.in/netiayHome/Uploaded/Guidelines-English_Book_Final.pdf",
+          "ok": true,
+          "httpStatus": null,
+          "finalUrl": "https://pmayg.dord.gov.in/netiayHome/Uploaded/Guidelines-English_Book_Final.pdf",
+          "redirects": [],
+          "title": null,
+          "latencyMs": 701,
+          "checkedAt": "2026-11-29T05:20:34.754Z",
+          "error": null,
+          "note": "Responded; body larger than the 2 MB audit limit (typically a PDF)"
+        }
+      ]
+    }
+  ]
+}

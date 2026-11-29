@@ -128,6 +128,14 @@ export function settings(input = process.env) {
       // System Lab / Judge Demo Mode: admin-only fault injection on synthetic fixtures. Never in production.
       DEMO_LAB_ENABLED: flag("false"),
       NOTIFICATION_DAILY_CAP: z.coerce.number().int().min(1).max(100).default(10),
+      // Live catalogue synchronisation (authorised data.gov.in OGD API registers).
+      CATALOG_SYNC_ENABLED: flag("true"),
+      CATALOG_SYNC_CRON: z.string().default("20 */6 * * *"),
+      // Minimum gap between two requests to the source (politeness / rate limits).
+      CATALOG_REQUEST_DELAY_MS: z.coerce.number().int().min(0).max(30000).default(1100),
+      // Fractional usage credits: cost in half-credit units (1 credit = 2 units).
+      CREDIT_UNITS_SMALL_TALK: z.coerce.number().int().min(0).max(20).default(1),
+      CREDIT_UNITS_STANDARD: z.coerce.number().int().min(0).max(20).default(2),
       DEADLINE_REMINDER_DAYS: days("14,3"),
       FEATURE_ONBOARDING_TOUR: flag("true"),
       FEATURE_ELIGIBILITY_POPUP: flag("true"),

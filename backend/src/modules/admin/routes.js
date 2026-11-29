@@ -8,7 +8,7 @@ import { citationsOf } from "../../services/sources.js";
 import { humanReviewItems } from "../../services/review-queue.js";
 import { unitEconomics } from "../../services/economics.js";
 
-export function adminRoutes({ db, config, store, ingestion, citizen, ai, dataGov, translator, economics, billing, notifications }) {
+export function adminRoutes({ db, config, store, ingestion, citizen, ai, dataGov, translator, economics, billing, notifications, catalog = null, linkAudit = null }) {
   const r = Router();
   const uuid = z.uuid();
 
@@ -124,6 +124,21 @@ export function adminRoutes({ db, config, store, ingestion, citizen, ai, dataGov
     if (req.body.asOf && config.NODE_ENV === "production") throw new ApiError(400, "VALIDATION_ERROR", "asOf is only available outside production");
     const now = req.body.asOf ? new Date(`${req.body.asOf}T06:00:00Z`) : new Date();
     ok(res, { reminders: await notifications.runReminders({ now }), subscriptions: await billing.expireDue(now) });
+  });
+  // ---------------- Live catalogue (authorised manual refresh) ----------------
+  const syncBody = z.strictObject({ force: z.boolean().default(false), wait: z.boolean().default(false) });
+  r.post("/catalog/sync", validate(syncBody), async (req, res) => {
+    if (!catalog) throw new ApiError(503, "UNAVAILABLE", "Catalogue service unavailable");
+    if (!catalog.enabled()) throw new ApiError(503, "SOURCE_NOT_CONFIGURED", "data.gov.in access is not configured");
+    await db.auditLog.create({ data: { actorId: req.user.id, action: "CATALOG_SYNC_REQUESTED", target: "catalog", meta: { force: req.body.force } } });
+    const job = catalog.sync({ trigger: "manual", force: req.body.force });
+    if (req.body.wait) return ok(res, await job);
+    job.catch(() => {});
+    ok(res, { status: "STARTED", note: "Synchronisation runs in the background. Poll GET /api/v1/catalog/status." }, "Catalogue sync started");
+  });
+  r.post("/links/audit", async (req, res) => {
+    if (!linkAudit) throw new ApiError(503, "UNAVAILABLE", "Link audit unavailable");
+    ok(res, await linkAudit.run());
   });
   return r;
 }

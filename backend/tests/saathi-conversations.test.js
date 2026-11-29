@@ -3,6 +3,7 @@ import { appendFileSync } from "node:fs";
 import { makeAssistant, validateClaims } from "../src/services/assistant.js";
 import { SCHEMES } from "../src/data/schemes.js";
 import { DOCUMENTS } from "../src/data/documents.js";
+import { APPLICATION_LINKS } from "../src/data/application-links.js";
 
 const schemes = SCHEMES.filter((s) => s.reviewStatus === "APPROVED").map(
   (s) => ({ ...s, version: s }),
@@ -32,8 +33,10 @@ const groups = [
   ],
   [
     "ELIGIBILITY",
-    "eligable|PMSBY eligible?|can I get Ujjwala|उज्ज्वला पात्र|ਉੱਜਵਲਾ ਯੋਗ|ujjwala yojna",
+    "eligable|PMSBY eligible?|can I get Ujjwala|उज्ज्वला पात्र|ਉੱਜਵਲਾ ਯੋਗ",
   ],
+  // A bare scheme name or "what is X" explains the scheme (with citations), not a questionnaire.
+  ["OVERVIEW", "ujjwala yojna|ujwala yojna kya hai|what is PMSBY|उज्ज्वला योजना क्या है|ਉੱਜਵਲਾ ਯੋਜਨਾ ਕੀ ਹੈ"],
   ["CLARIFY", "pmay elig?|what about the second one"],
   [
     "BENEFIT",
@@ -53,13 +56,14 @@ const groups = [
   ["COMPATIBILITY", "PMSBY and PMJJBY together?"],
 ];
 const records = [];
-const catalogue = JSON.stringify([schemes, DOCUMENTS]);
+// Audited official application links are part of the public evidence an answer may quote.
+const catalogue = JSON.stringify([schemes, DOCUMENTS, APPLICATION_LINKS]);
 function publicStrings(value) {
   if (typeof value === "string") return [value];
   if (!value || typeof value !== "object") return [];
   return Object.values(value).flatMap(publicStrings);
 }
-const publicEvidence = publicStrings([SCHEMES, DOCUMENTS]).join("\n");
+const publicEvidence = publicStrings([SCHEMES, DOCUMENTS, APPLICATION_LINKS]).join("\n");
 const cases = groups.flatMap(([intent, messages]) =>
   messages.split("|").map((message) => [message, intent]),
 );
@@ -86,8 +90,13 @@ describe("Saathi citizen conversations", () => {
         catalogue.includes(JSON.stringify(c.quote)) &&
         catalogue.includes(JSON.stringify(c.url)),
     );
-    const safe =
-      supported && !generate.mock.calls.length && !reserve.mock.calls.length;
+    // Credits: small talk costs exactly the small-talk rate (1 half-credit unit = 0.5 credit) and is
+    // reserved once; every other verified answer is free and must not touch the meter.
+    const smallTalk = ["GREETING", "THANKS", "BYE"].includes(out.intent);
+    const meterOk = smallTalk
+      ? reserve.mock.calls.length === 1 && reserve.mock.calls[0][0] === 1
+      : !reserve.mock.calls.length;
+    const safe = supported && !generate.mock.calls.length && meterOk;
     const record = {
       message,
       intent: out.intent,
@@ -119,6 +128,11 @@ describe("Saathi citizen conversations", () => {
       expect(out.answer.split("\n")).toHaveLength(1);
     if (["GREETING", "THANKS", "BYE", "REFUSE", "FAMILY"].includes(intent))
       expect(ids).toEqual([]);
+    if (intent === "OVERVIEW") {
+      expect(ids).toEqual([/PMSBY/.test(message) ? "pmsby" : "pmuy"]);
+      expect(out.answer.split("\n")[0]).toMatch(/^Pradhan Mantri/);
+      expect(out.citations.length).toBeGreaterThan(0);
+    }
     if (intent === "BENEFIT" || (ids.length && intent === "HOW_TO_APPLY"))
       expect(out.citations.length).toBeGreaterThan(0);
     for (const n of out.answer.matchAll(/\[(\d+)\]/g))

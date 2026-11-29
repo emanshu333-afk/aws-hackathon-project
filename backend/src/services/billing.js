@@ -96,26 +96,47 @@ export function makeBillingService(db, config, { notifications = null, now: cloc
    * (idempotent) for when no upstream cost was incurred. Concurrency-safe: the increment and the
    * limit check are one SQL statement guarded by the row lock taken by ON CONFLICT.
    */
-  async function reserve(userId, feature = "aiAssistant", now = clock()) {
+  /**
+   * Fractional credits. Accounting is done in exact integer half-credit UNITS (1 credit = 2 units),
+   * so 0.5-credit requests never accumulate floating-point error. The daily limit is configured in
+   * whole credits; `used`/`remaining` are reported in credits (multiples of 0.5, exactly
+   * representable). The increment and the limit check are one conditional upsert, so concurrent
+   * requests can never overspend.
+   * @param {number} units cost in half-credit units (default: one standard request = 2 units)
+   */
+  async function reserve(userId, feature = "aiAssistant", now = clock(), { units = config.CREDIT_UNITS_STANDARD ?? 2 } = {}) {
+    if (!Number.isInteger(units) || units < 0) throw new Error("units must be a non-negative integer");
     const ent = await entitlements(userId, now);
     const limit = ent.entitlements[`${feature}Daily`] ?? 0;
+    const limitUnits = limit * 2;
     const p = period(now);
-    const base = { feature, limit, period: p, resetsAt: resetsAt(now), planId: ent.planId };
-    if (limit <= 0) return { ok: false, used: 0, remaining: 0, ...base, release: async () => {} };
+    const base = { feature, limit, period: p, resetsAt: resetsAt(now), planId: ent.planId, units, cost: units / 2, limitUnits };
+    if (limit <= 0) return { ok: false, used: 0, usedUnits: 0, remaining: 0, ...base, release: async () => {} };
+    if (units === 0) {
+      const row = await db.usageCounter.findUnique({ where: { userId_feature_period: { userId, feature, period: p } } });
+      const usedUnits = Math.min(row?.usedUnits ?? 0, limitUnits);
+      return { ok: true, used: usedUnits / 2, usedUnits, remaining: (limitUnits - usedUnits) / 2, ...base, release: async () => {} };
+    }
     const rows = await db.$queryRaw`
-      INSERT INTO "UsageCounter" ("userId", "feature", "period", "used") VALUES (${userId}::uuid, ${feature}, ${p}, 1)
-      ON CONFLICT ("userId", "feature", "period") DO UPDATE SET "used" = "UsageCounter"."used" + 1
-      WHERE "UsageCounter"."used" < ${limit}
-      RETURNING "used"`;
-    if (!rows.length) return { ok: false, used: limit, remaining: 0, ...base, release: async () => {} };
+      INSERT INTO "UsageCounter" ("userId", "feature", "period", "used", "usedUnits")
+      SELECT ${userId}::uuid, ${feature}, ${p}, 1, ${units}::int WHERE ${units}::int <= ${limitUnits}::int
+      ON CONFLICT ("userId", "feature", "period") DO UPDATE
+        SET "used" = "UsageCounter"."used" + 1, "usedUnits" = "UsageCounter"."usedUnits" + ${units}::int
+        WHERE "UsageCounter"."usedUnits" + ${units}::int <= ${limitUnits}::int
+      RETURNING "usedUnits"`;
+    if (!rows.length) {
+      const row = await db.usageCounter.findUnique({ where: { userId_feature_period: { userId, feature, period: p } } });
+      const usedUnits = Math.min(row?.usedUnits ?? 0, limitUnits);
+      return { ok: false, used: usedUnits / 2, usedUnits, remaining: (limitUnits - usedUnits) / 2, ...base, release: async () => {} };
+    }
     let released = false;
-    const used = Number(rows[0].used);
+    const usedUnits = Number(rows[0].usedUnits);
     return {
-      ok: true, used, remaining: Math.max(0, limit - used), ...base,
+      ok: true, used: usedUnits / 2, usedUnits, remaining: Math.max(0, limitUnits - usedUnits) / 2, ...base,
       release: async () => {
         if (released) return;
         released = true;
-        await db.$executeRaw`UPDATE "UsageCounter" SET "used" = "used" - 1 WHERE "userId" = ${userId}::uuid AND "feature" = ${feature} AND "period" = ${p} AND "used" > 0`;
+        await db.$executeRaw`UPDATE "UsageCounter" SET "used" = GREATEST("used" - 1, 0), "usedUnits" = "usedUnits" - ${units}::int WHERE "userId" = ${userId}::uuid AND "feature" = ${feature} AND "period" = ${p} AND "usedUnits" >= ${units}::int`;
       },
     };
   }
@@ -124,8 +145,18 @@ export function makeBillingService(db, config, { notifications = null, now: cloc
     const ent = await entitlements(userId, now);
     const row = await db.usageCounter.findUnique({ where: { userId_feature_period: { userId, feature: "aiAssistant", period: period(now) } } });
     const limit = ent.entitlements.aiAssistantDaily;
-    const used = Math.min(row?.used ?? 0, limit);
-    return { planId: ent.planId, period: period(now), resetsAt: resetsAt(now), features: { aiAssistant: { used, limit, remaining: Math.max(0, limit - used), unit: "AI explanations per day", note: "Verified answers do not count against this limit." } } };
+    const usedUnits = Math.min(row?.usedUnits ?? 0, limit * 2);
+    return {
+      planId: ent.planId, period: period(now), resetsAt: resetsAt(now),
+      features: {
+        aiAssistant: {
+          used: usedUnits / 2, limit, remaining: (limit * 2 - usedUnits) / 2, usedUnits, limitUnits: limit * 2, requests: row?.used ?? 0,
+          unit: "FairShare credits per day",
+          costs: { greeting: (config.CREDIT_UNITS_SMALL_TALK ?? 1) / 2, aiConversation: (config.CREDIT_UNITS_STANDARD ?? 2) / 2, offTopicRefusal: 0, failedRequest: 0, verifiedAnswer: 0 },
+          note: "Greetings cost 0.5 credit and AI conversations 1 credit. Verified answers, refused off-topic messages and failed requests are free.",
+        },
+      },
+    };
   }
 
   /** Free users keep entries, conflicts and their own reported totals; the optimizer is Plus. */

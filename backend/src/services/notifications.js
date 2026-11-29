@@ -15,6 +15,7 @@ export const NOTIFICATION_TYPES = {
   DEADLINE_APPROACHING: { canDisable: true, description: "A verified application deadline is approaching" },
   DOCUMENT_EXPIRING: { canDisable: true, description: "A document you saved is about to expire" },
   APPLICATION_REMINDER: { canDisable: true, description: "Reminder to continue an application you started" },
+  CATALOG_DISCOVERY: { canDisable: true, description: "New schemes found in official government registers (eligibility not yet verified)" },
   // Transactional notices about your own subscription cannot be disabled and are not capped.
   SUBSCRIPTION: { canDisable: false, description: "Changes to your FairShare subscription" },
 };

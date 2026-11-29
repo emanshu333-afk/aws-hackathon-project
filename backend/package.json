@@ -31,7 +31,9 @@
     "lab": "node --env-file=.env scripts/lab-server.js",
     "demo:fairshare": "node --env-file=.env scripts/demo-fairshare.js",
     "benchmark": "node scripts/benchmark.js && node scripts/benchmark-portfolio.js",
-    "docs:openapi": "node scripts/build-openapi.js"
+    "docs:openapi": "node scripts/build-openapi.js",
+    "catalog:sync": "node --env-file=.env scripts/catalog-sync.js",
+    "links:audit": "node --env-file=.env scripts/audit-links.js"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",

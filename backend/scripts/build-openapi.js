@@ -40,6 +40,13 @@ const E = [
   ["post","/api/v1/admin/economics/unit",A,"Admin","Unit economics from explicit, labelled assumptions; INCOMPLETE when AI cost is unknown",{conversionRatePct:3,aiCostPerRequestInr:0.05}],
   ["post","/api/v1/admin/users/{id}/subscription",A,"Admin","Grant a plan for testing without payment (audit-logged)",{planId:"plus",days:7,reason:"Judge demo account"}],
   ["post","/api/v1/admin/notifications/run-reminders",A,"Admin","Run deadline/document/application reminders and subscription expiry now (asOf outside production)",{asOf:"2026-12-01"}],
+  // Live government catalogue (data.gov.in OGD registers) — browsable, never used for eligibility
+  ["get","/api/v1/catalog",P,"Catalog","Discovered schemes from official registers (query: search, level, state, category, page, pageSize, new, all). Includes verified[] curated schemes on page 1"],
+  ["get","/api/v1/catalog/status",P,"Catalog","Last successful sync, last attempt, refreshing flag, cache source, counts, per-register status and unconnected sources"],
+  ["get","/api/v1/catalog/facets",P,"Catalog","Counts by level, state and inferred category"],
+  ["get","/api/v1/catalog/{id}",P,"Catalog","One discovered catalogue entry (eligibility verification pending unless linked to verified rules)"],
+  ["post","/api/v1/admin/catalog/sync",A,"Admin","Authorised manual catalogue refresh (background unless wait=true; audit-logged)",{force:false,wait:false}],
+  ["post","/api/v1/admin/links/audit",A,"Admin","Live audit of every curated application/source URL through the SSRF-safe official-domain fetcher"],
   ["post","/api/v1/tools/scam-check",P,"Tools","Local claim and URL analysis. No raw message retention or external lookup.",{message:"PMSBY: annual premium ₹20",language:"en"}],
   ["get","/api/v1/me/pathfinder",B,"Documents","Hypothetical plan with default constraints"],
   ["post","/api/v1/me/pathfinder",B,"Documents","Compare feasible document acquisition plans",{budgetInr:100,allowUnknownCostWithBudget:false}],

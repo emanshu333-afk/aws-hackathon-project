@@ -1,4 +1,7 @@
-import { detectIntent, detectSchemes, frames, isGovernmentRelevant, isOffTopic, namedDocument, normalize, pmayVariant, topicSchemes, words } from "./assistant-language.js";
+import { detectIntent, detectSchemes, frames, isGovernmentRelevant, isOffTopic, namedDocument, normalize, pmayVariant, topicSchemes, words, HINGLISH_SMALL_TALK, HOW_ARE_YOU, MARRIAGE_TOPIC } from "./assistant-language.js";
+import { applicationRoute } from "../data/application-links.js";
+import { verifiedDeadline } from "./notifications.js";
+import { STATES } from "../engine/fields.js";
 export { ALIASES, detectIntent, detectSchemes } from "./assistant-language.js";
 // Multilingual welfare-navigation assistant.
 // - Eligibility comes ONLY from the deterministic engine; the model just explains it.
@@ -96,6 +99,7 @@ const ADVISOR_SYSTEM = [
   "Scope limit: you may engage in warm, natural conversation when greeted or asked for guidance, while keeping every topic focused on Indian government schemes, eligibility rules, benefits, required documents, and application steps.",
   "If the citizen asks anything off-topic or unrelated to government welfare schemes, refuse politely in one line and ask which scheme or document they need.",
   "Never invent schemes, rupee amounts, ages, dates, documents, or URLs. Never decide eligibility yourself; use only the provided engineStatus labels.",
+  "Use ONLY facts written in the evidence quotes. Do not add launch dates, years, statistics, interest rates or any other number from your own knowledge — every digit in your answer must appear in a cited quote, otherwise the answer is discarded. Do not repeat numbers from the citizen's question.",
   "Reply naturally in the requested language (en=English, hi=Hindi, pa=Punjabi). When giving steps or comparisons, put each numbered pointer on its own new line (1. ..., 2. ..., 3. ...) easy for a first-time smartphone user.",
   "Write citations individually like [1] or [1][2], NEVER combined like [1, 2]. Cite every factual statement or number with [n] matching the provided evidence numbers and list all used n values in citations. End with one short followUp question.",
 ].join(" ");
@@ -207,11 +211,13 @@ const T = {
 };
 // Follow-up suggestions: tell the person what they can usefully ask or do next.
 const NEXT = {
-  en: { eligible: "Next you can ask: “How do I apply for {s}?” or “Which documents do I need for {s}?”", needs: "Add these answers on your Profile page and the result updates straight away.", apply: "You can also ask: “Which documents do I need for {s}?”", docs: "To get a missing paper, ask: “How do I get a missing document for {s}?”", offTopic: "I can only help with government schemes." },
-  hi: { eligible: "आगे आप पूछ सकते हैं: “{s} के लिए आवेदन कैसे करें?” या “{s} के लिए कौन से दस्तावेज़ चाहिए?”", needs: "ये जवाब अपनी प्रोफ़ाइल में जोड़ें, परिणाम तुरंत अपडेट हो जाएगा।", apply: "आप यह भी पूछ सकते हैं: “{s} के लिए कौन से दस्तावेज़ चाहिए?”", docs: "कोई दस्तावेज़ नहीं है तो पूछें: “{s} का प्रमाण पत्र कैसे बनवाएँ?”", offTopic: "मैं केवल सरकारी योजनाओं के बारे में मदद कर सकता हूँ।" },
-  pa: { eligible: "ਅੱਗੇ ਤੁਸੀਂ ਪੁੱਛ ਸਕਦੇ ਹੋ: “{s} ਲਈ ਅਰਜ਼ੀ ਕਿਵੇਂ ਦੇਣੀ ਹੈ?” ਜਾਂ “{s} ਲਈ ਕਿਹੜੇ ਦਸਤਾਵੇਜ਼ ਚਾਹੀਦੇ ਹਨ?”", needs: "ਇਹ ਜਵਾਬ ਆਪਣੀ ਪ੍ਰੋਫਾਈਲ ਵਿੱਚ ਜੋੜੋ, ਨਤੀਜਾ ਤੁਰੰਤ ਅੱਪਡੇਟ ਹੋ ਜਾਵੇਗਾ।", apply: "ਤੁਸੀਂ ਇਹ ਵੀ ਪੁੱਛ ਸਕਦੇ ਹੋ: “{s} ਲਈ ਕਿਹੜੇ ਦਸਤਾਵੇਜ਼ ਚਾਹੀਦੇ ਹਨ?”", docs: "ਕੋਈ ਦਸਤਾਵੇਜ਼ ਨਹੀਂ ਹੈ ਤਾਂ ਪੁੱਛੋ: “{s} ਦਾ ਸਰਟੀਫਿਕੇਟ ਕਿਵੇਂ ਬਣਵਾਉਣਾ ਹੈ?”", offTopic: "ਮੈਂ ਸਿਰਫ਼ ਸਰਕਾਰੀ ਸਕੀਮਾਂ ਬਾਰੇ ਮਦਦ ਕਰ ਸਕਦਾ ਹਾਂ।" },
+  en: { eligible: "Next you can ask: “How do I apply for {s}?” or “Which documents do I need for {s}?”", needs: "Add these answers on your Profile page and the result updates straight away.", apply: "You can also ask: “Which documents do I need for {s}?”", docs: "To get a missing paper, ask: “How do I get a missing document for {s}?”", offTopic: "I’m here to help with government schemes, eligibility, documents and applications. I can’t assist with unrelated topics." },
+  hi: { eligible: "आगे आप पूछ सकते हैं: “{s} के लिए आवेदन कैसे करें?” या “{s} के लिए कौन से दस्तावेज़ चाहिए?”", needs: "ये जवाब अपनी प्रोफ़ाइल में जोड़ें, परिणाम तुरंत अपडेट हो जाएगा।", apply: "आप यह भी पूछ सकते हैं: “{s} के लिए कौन से दस्तावेज़ चाहिए?”", docs: "कोई दस्तावेज़ नहीं है तो पूछें: “{s} का प्रमाण पत्र कैसे बनवाएँ?”", offTopic: "मैं सरकारी योजनाओं, पात्रता, दस्तावेज़ों और आवेदन में मदद के लिए हूँ। दूसरे विषयों में मदद नहीं कर सकता।" },
+  pa: { eligible: "ਅੱਗੇ ਤੁਸੀਂ ਪੁੱਛ ਸਕਦੇ ਹੋ: “{s} ਲਈ ਅਰਜ਼ੀ ਕਿਵੇਂ ਦੇਣੀ ਹੈ?” ਜਾਂ “{s} ਲਈ ਕਿਹੜੇ ਦਸਤਾਵੇਜ਼ ਚਾਹੀਦੇ ਹਨ?”", needs: "ਇਹ ਜਵਾਬ ਆਪਣੀ ਪ੍ਰੋਫਾਈਲ ਵਿੱਚ ਜੋੜੋ, ਨਤੀਜਾ ਤੁਰੰਤ ਅੱਪਡੇਟ ਹੋ ਜਾਵੇਗਾ।", apply: "ਤੁਸੀਂ ਇਹ ਵੀ ਪੁੱਛ ਸਕਦੇ ਹੋ: “{s} ਲਈ ਕਿਹੜੇ ਦਸਤਾਵੇਜ਼ ਚਾਹੀਦੇ ਹਨ?”", docs: "ਕੋਈ ਦਸਤਾਵੇਜ਼ ਨਹੀਂ ਹੈ ਤਾਂ ਪੁੱਛੋ: “{s} ਦਾ ਸਰਟੀਫਿਕੇਟ ਕਿਵੇਂ ਬਣਵਾਉਣਾ ਹੈ?”", offTopic: "ਮੈਂ ਸਰਕਾਰੀ ਸਕੀਮਾਂ, ਯੋਗਤਾ, ਦਸਤਾਵੇਜ਼ਾਂ ਅਤੇ ਅਰਜ਼ੀਆਂ ਵਿੱਚ ਮਦਦ ਲਈ ਹਾਂ। ਹੋਰ ਵਿਸ਼ਿਆਂ ਵਿੱਚ ਮਦਦ ਨਹੀਂ ਕਰ ਸਕਦਾ।" },
 };
 const HELP_REQUEST = /\b(how (do i|to) use|help|what can you do|start)\b|मदद|कैसे इस्तेमाल|ਮਦਦ/i;
+/** Curated benefit summary when every number in it appears in the cited quote; else the quote. */
+const benefitLine = (b) => (b.text && validateClaims(b.text, b.citation.quote).ok ? b.text : b.citation.quote);
 const shortName = (name) => name.replace(/\s*\(.*\)$/, "");
 const fill = (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? "");
 
@@ -249,8 +255,11 @@ export function validateClaims(answer, evidenceText) {
   return { ok: unsupported.length === 0, unsupported, checked: numbers.length + urls.length };
 }
 
-export function makeAssistant({ ai, translator, store, deadlineMs=3000 }) {
-  async function templateAnswer({ intent, focus, evaluations, language, schemes, profile, now, message = "" }) {
+export function makeAssistant({ ai, translator, store, deadlineMs=3000, catalog: initialCatalog = null }) {
+  // Live government catalogue (browsable discovered schemes). Used only to name official entries
+  // when no curated scheme matches; never for eligibility decisions.
+  let catalog = initialCatalog;
+  async function templateAnswer({ intent, focus, evaluations, language, schemes, profile, now, message = "", catalogHits = null, smallTalk = null, pmayClarify = false, variantHint = null }) {
     const L = T[language] ?? T.en;
     const N = NEXT[language] ?? NEXT.en;
     const lines = [];
@@ -302,12 +311,28 @@ export function makeAssistant({ ai, translator, store, deadlineMs=3000 }) {
       }
       if (!alternatives) lines.push(F.noAlt);
       followUp=F.more;
+    } else if (intent === "GREETING" && smallTalk) {
+      lines.push(smallTalk === "HINGLISH" ? F.HINGLISH_GREETING : F.HOW_ARE_YOU);
+    } else if (intent === "CLARIFY" && pmayClarify) {
+      lines.push(F.PMAY_CLARIFY, `1. ${F.PMAY_URBAN}`, `2. ${F.PMAY_GRAMIN}`, F.PMAY_ASK);
+    } else if (intent === "CATALOG" || (intent === "UNAVAILABLE" && catalogHits?.length)) {
+      const hits = catalogHits ?? [];
+      if (!hits.length) lines.push(F.CATALOG_NONE);
+      else {
+        lines.push(F.CATALOG_FOUND);
+        hits.slice(0, 5).forEach((h, i) => lines.push(`${i + 1}. ${h.name}${h.state ? ` (${STATES[h.state] ?? h.state})` : h.level === "CENTRAL" ? " (Central)" : ""}${h.ministry ? ` — ${h.ministry}` : ""}`));
+        lines.push(`${F.OVERVIEW_SOURCE}: ${hits[0].sourceUrl}`);
+        lines.push(F.CATALOG_NOTE);
+        if (!profile?.state && hits.some((h) => h.level === "STATE")) lines.push(F.CATALOG_ASK_STATE);
+      }
     } else if (["GREETING","THANKS","BYE","REFUSE","FAMILY","UNAVAILABLE"].includes(intent)) {
       lines.push(F[intent]);
-      const variant = pmayVariant(words(message));
+      const variant = variantHint ?? pmayVariant(words(message));
       if (intent === "UNAVAILABLE" && variant) {
-        const page = SCHEMES.find(s => s.id === variant)?.applicationUrl;
+        const route = applicationRoute(variant);
+        const page = route.url ?? SCHEMES.find(s => s.id === variant)?.applicationUrl;
         if (page) lines.push(F.link+": "+page);
+        if (route.note && route.mode !== "UNKNOWN") lines.push(route.note);
       }
     } else if (intent==="CLARIFY" || (intent==="GUIDE" && !focus.length)) {
       const pool=focus.length ? focus : evaluations;
@@ -364,11 +389,70 @@ export function makeAssistant({ ai, translator, store, deadlineMs=3000 }) {
           const benefits=scheme.version.benefits.filter(b=>b.citation?.quote);
           lines.push(s, ...benefits.map(b=>b.citation.quote+cite(b.citation)));
           if (!benefits.length) lines.push(L.unknownFact);
+        } else if (intent === "OVERVIEW") {
+          // Concise overview: what it is, what you get, who can apply, your status, where to apply.
+          lines.push(s);
+          if (scheme.description) lines.push(scheme.description);
+          const benefit = scheme.version.benefits.find((b) => b.citation?.quote);
+          if (benefit) lines.push(`${F.OVERVIEW_BENEFIT}: ${benefitLine(benefit)}${cite(benefit.citation)}`);
+          // Structure-preserving summary: required conditions, and "one of" for OR-groups.
+          const root = scheme.version.rules;
+          const top = root?.all ?? (root?.field ? [root] : []);
+          const who = [];
+          for (const node of top.slice(0, 5)) {
+            if (node.field && node.label) who.push(`- ${node.label}${cite(node.citation)}`);
+            else if (node.any) {
+              const opts = node.any.filter((n) => n.field && n.label);
+              if (opts.length) who.push(`- ${({ en: "One of", hi: "इनमें से एक", pa: "ਇਹਨਾਂ ਵਿੱਚੋਂ ਇੱਕ" })[language] ?? "One of"}: ${opts.map((n) => n.label + cite(n.citation)).join("; ")}`);
+            }
+          }
+          if (who.length) lines.push(`${F.OVERVIEW_WHO}:`, ...who);
+          if (profile && Object.keys(profile).length) lines.push(`${F.OVERVIEW_STATUS}: ${statusStep(result, language)}`);
+          const route = applicationRoute(scheme.id, scheme.applicationLinkCheck);
+          lines.push(`${F.APPLY_LINK} (${route.modeLabel ?? route.mode}): ${route.url ?? route.note}`);
+          lines.push(`${F.OVERVIEW_SOURCE}: ${scheme.sourceUrl}`);
+          followUp = `${F.apply} ${shortName(s)}?`;
         } else if (intent === "HOW_TO_APPLY") {
+          // Actionable guide: benefit, status, documents, missing papers, numbered steps, link, deadline.
           lines.push(fill(L.apply, { s }));
-          scheme.version.procedure.filter(p=>p.citation?.quote).forEach((p, i) => lines.push(`${i + 1}. ${p.citation.quote}${cite(p.citation)}`));
-          if (!scheme.version.procedure.some(p=>p.citation?.quote)) lines.push(L.unknownFact, scheme.applicationUrl ?? scheme.sourceUrl);
-          if (result.documentReadiness.items.length) nextSteps.push(fill(N.apply, { s: shortName(s) }));
+          const benefit = scheme.version.benefits.find((b) => b.citation?.quote);
+          if (benefit) lines.push(`${F.OVERVIEW_BENEFIT}: ${benefitLine(benefit)}${cite(benefit.citation)}`);
+          if (profile && Object.keys(profile).length) {
+            lines.push(`${F.OVERVIEW_STATUS}: ${statusStep(result, language)}`);
+            if (result.status === NEEDS_INFO) result.missingInformation.slice(0, 3).forEach((q) => lines.push("- " + (fieldQuestions[q.field]?.[language] ?? q.question)));
+            if (result.status === NOT_ELIGIBLE) result.failed.slice(0, 3).forEach((l) => lines.push(`- ${l.label}${cite(l.citation)}`));
+          }
+          const items = result.documentReadiness.items;
+          if (items.length) {
+            lines.push(`${F.DOCS_HEAD}:`);
+            for (const d of items) {
+              const names = [d.docType, ...(d.alternatives ?? [])].map((x) => DOCUMENTS[x]?.name ?? x);
+              lines.push(`- ${names.join(` ${L.alt} `)} — ${d.status === "AVAILABLE" ? L.have : d.required === false ? ({en:"optional",hi:"वैकल्पिक",pa:"ਵਿਕਲਪਿਕ"}[language] ?? "optional") : L.missing}${d.citation ? cite(d.citation) : ""}`);
+            }
+            const missing = items.filter((d) => d.status === "MISSING" && d.required !== false && DOCUMENTS[d.docType]);
+            if (missing.length && profile && Object.keys(profile).length) {
+              lines.push(`${F.MISSING_DOCS}:`);
+              for (const d of missing.slice(0, 3)) {
+                const doc = DOCUMENTS[d.docType];
+                lines.push(`- ${doc.name}: ${guidanceText(doc.howToGet[0], language)}${doc.officialLinks?.[0] ? ` (${doc.officialLinks[0]})` : ""}`);
+              }
+            }
+          }
+          const steps = scheme.version.procedure.filter((p) => p.citation?.quote);
+          if (steps.length) {
+            lines.push(`${F.STEPS}:`);
+            steps.forEach((p, i) => lines.push(`${i + 1}. ${p.step ?? p.citation.quote}${cite(p.citation)}`));
+          } else lines.push(L.unknownFact);
+          const route = applicationRoute(scheme.id, scheme.applicationLinkCheck);
+          lines.push(`${F.APPLY_LINK} (${route.modeLabel ?? route.mode}): ${route.url ?? "—"}`);
+          if (route.note) lines.push(route.note);
+          const dl = verifiedDeadline(scheme);
+          const w = scheme.version.assurance?.applicationWindow;
+          if (dl) lines.push(`${F.DEADLINE_LINE}: ${dl.date}${dl.citation ? cite(dl.citation) : ""}`);
+          else if (w?.status === "CLOSED" && w.citation?.quote) lines.push(`${F.DEADLINE_LINE}: ${w.citation.quote}${cite(w.citation)}`);
+          else lines.push(`${F.DEADLINE_LINE}: ${F.NO_DEADLINE}`);
+          lines.push(`${F.OVERVIEW_SOURCE}: ${scheme.sourceUrl}`, L.approval);
+          if (items.length) nextSteps.push(fill(N.apply, { s: shortName(s) }));
         } else if (intent === "DOCUMENTS" || intent === "GET_DOCUMENT") {
           lines.push(fill(L.docs, { s }));
           if (!result.documentReadiness.items.length) lines.push(fill(L.noDocs, { s }));
@@ -446,6 +530,8 @@ export function makeAssistant({ ai, translator, store, deadlineMs=3000 }) {
     else if (/[\u0900-\u097f]/u.test(message) || /^namaste[!. ]*$/i.test(message)) language="hi";
     const t0 = performance.now();
     const timings = {};
+    // Small talk is answered locally (no provider call) in the person's register.
+    const smallTalk = HINGLISH_SMALL_TALK.test(message.trim()) ? "HINGLISH" : HOW_ARE_YOU.test(message.trim()) ? "HOW_ARE_YOU" : null;
     const mark = (k, since) => (timings[k] = Math.round(performance.now() - since));
     let t = performance.now();
     const schemes = await store.activeSchemes();
@@ -461,7 +547,7 @@ export function makeAssistant({ ai, translator, store, deadlineMs=3000 }) {
       message = firstSentence;
     }
     const m=normalize(message);
-    const directIds=detectSchemes(message,schemes);
+    let directIds=detectSchemes(message,schemes);
     const previous=[...history].reverse();
     const lastReply=previous.find(h=>h.role==="assistant")?.text ?? "";
     const choices=lastReply.split("\n").flatMap(line=>{
@@ -472,6 +558,16 @@ export function makeAssistant({ ai, translator, store, deadlineMs=3000 }) {
     const selected=ordinal && choices[["first","second","third"].indexOf(ordinal[1])];
     let intent=detectIntent(message);
     const previousIntent=previous.filter(h=>h.role==="user").map(h=>detectIntent(h.text)).find(i=>i && !["THANKS","BYE","GREETING"].includes(i));
+    // Answer to the PMAY Urban/Gramin clarification ("city" / "village").
+    let pmayHint = null;
+    if (Object.values(frames).some((f) => f.PMAY_ASK && lastReply.includes(f.PMAY_ASK)) && !directIds.length) {
+      if (/\b(?:village|gaon|gaun|gramin|rural|pind)\b|गाँव|गांव|ग्रामीण|ਪਿੰਡ/iu.test(message)) pmayHint = "pmay_g";
+      else if (/\b(?:city|town|shehar|shahar|urban|nagar)\b|शहर|कस्बा|शहरी|ਸ਼ਹਿਰ/iu.test(message)) pmayHint = "pmay_u";
+      if (pmayHint) {
+        intent = previousIntent && !["CLARIFY", "HELP"].includes(previousIntent) ? previousIntent : "HOW_TO_APPLY";
+        if (schemes.some((s) => s.id === pmayHint)) directIds = [pmayHint];
+      }
+    }
     const resume=/^(?:next|continue|done|updated|check again|आगे|ਅੱਗੇ)$/u.test(m);
     if (resume && previousIntent) {
       const frame=frames[language]??frames.en;
@@ -480,16 +576,21 @@ export function makeAssistant({ ai, translator, store, deadlineMs=3000 }) {
       else intent=previousIntent==="DOCUMENTS" ? "HOW_TO_APPLY" : previousIntent;
     }
     if (!intent && !directIds.length && previousIntent==="GUIDE" && lastReply.includes((frames[language]??frames.en).profile)) intent="GUIDE";
+    // "What is X?" about something that is neither a known scheme nor a government topic is off topic
+    // (the live catalogue, when attached, gets a chance to recognise an official scheme first).
+    if (intent === "OVERVIEW" && !directIds.length && !catalog && !isGovernmentRelevant(message, schemes, history)) intent = null;
     const topicIds = directIds.length ? [] : topicSchemes(message, schemes);
     const explicitOverview = /\b(?:explain|overview|tell me about)\b|जानकारी|ਬਾਰੇ/iu.test(message) && directIds.length && !detectIntent(message);
     const openQuestionWords = /\b(how does|what is|work|works|compare|difference|step by step|detail|details|about)\b/iu.test(m);
     const reasoningCue = (/\b(?:compare|comparison|difference|versus|vs|better|best|choose|pick|prefer|confused|which one|should i|neither|worth|pros|cons|advise|advice|recommend|trade[- ]?off)\b|कौन सी बेहतर|किहड़ी वधीआ|तुलना/iu.test(m) || (/\bwhich scheme\b/iu.test(m) && !/\bgoal\b/iu.test(m)));
     const liveAi = typeof ai?.enabled === "function" && ai.enabled();
+    // Plain greetings are answered locally; only explicit requests to chat go to the model.
     const conversationalCue =
       liveAi &&
       !isOffTopic(message) &&
-      (intent === "GREETING" ||
-        /\b(?:talk to me|lets? talk|can we talk|chat with me|talk normally|hello|hi+|hey|how are you|kaise ho|kya haal)\b/iu.test(m));
+      !smallTalk &&
+      intent !== "GREETING" &&
+      /\b(?:talk to me|lets? talk|can we talk|chat with me|talk normally)\b/iu.test(m);
     let advisorMode = false;
     let conversationalMode = false;
     if (explicitOverview) {
@@ -505,7 +606,8 @@ export function makeAssistant({ ai, translator, store, deadlineMs=3000 }) {
       advisorMode = true;
       intent = null;
     } else if (!intent && (selected || directIds.length)) {
-      intent = previousIntent ?? "ELIGIBILITY";
+      // A bare scheme name ("PMSBY", "ujjwala yojna") asks what the scheme is.
+      intent = previousIntent ?? (!selected && words(message).split(" ").length <= 5 ? "OVERVIEW" : "ELIGIBILITY");
     } else if ((!intent || (["HOW_TO_APPLY", "ELIGIBILITY"].includes(intent) && !directIds.length && topicIds.length > 0)) && !isOffTopic(message) && isGovernmentRelevant(message, schemes, history)) {
       advisorMode = true;
       intent = null;
@@ -532,14 +634,21 @@ export function makeAssistant({ ai, translator, store, deadlineMs=3000 }) {
             : advisorMode
               ? (prior.length ? prior : broadTopIds)
               : [];
-    const variant=pmayVariant(words(message));
+    let variant=pmayHint ?? pmayVariant(words(message));
+    // "PMAY" / "Awas Yojana" without Urban or Gramin: use the profile's area if known, else ask.
+    const pmayGeneric = !variant && (/\bpmay\b/.test(m) || (directIds.includes("pmay_u") && /\b(?:awas|awaas)\b|आवास|ਆਵਾਸ/iu.test(message) && !/\burban|shehar|shahar|city|शहरी|ਸ਼ਹਿਰੀ/iu.test(message)));
+    if (pmayGeneric && profile?.areaType) variant = profile.areaType === "rural" ? "pmay_g" : "pmay_u";
+    let pmayClarify = false;
     if (!["REFUSE","FAMILY"].includes(intent)) {
       if ((variant && !schemes.some(s=>s.id===variant)) || (!directIds.length && /\bkisan\b|ayushman|आयुष्मान|ਆਯੁਸ਼ਮਾਨ/u.test(m))) {
         intent="UNAVAILABLE";
         advisorMode = false;
-      } else if ((ordinal && !selected) || (!variant && /\bpmay\b/.test(m)) || (!advisorMode && focusIds.length>1 && intent!=="COMPATIBILITY")) {
+      } else if ((ordinal && !selected) || (pmayGeneric && !variant) || (!advisorMode && focusIds.length>1 && intent!=="COMPATIBILITY")) {
+        pmayClarify = pmayGeneric && !variant;
         intent="CLARIFY";
         advisorMode = false;
+      } else if (pmayGeneric && variant === "pmay_u") {
+        focusIds = ["pmay_u"];
       }
     }
     const subjectTurn=previous.find(h=>h.role==="user" && (detectIntent(h.text)==="FAMILY" || /for myself|मेरे लिए|ਮੇਰੇ ਲਈ/iu.test(h.text)));
@@ -549,17 +658,56 @@ export function makeAssistant({ ai, translator, store, deadlineMs=3000 }) {
       advisorMode = false;
     }
     if (["UNAVAILABLE","REFUSE","FAMILY","HELP","GREETING","THANKS","BYE"].includes(intent)) focusIds=[];
-    const focus=evaluations.filter(e=>focusIds.includes(e.scheme.id));
+    let focus=evaluations.filter(e=>focusIds.includes(e.scheme.id));
     mark("evaluationMs", t);
-    const base = { schemesDiscussed: focus.map((e) => ({ id: e.scheme.id, status: e.result.status })), intent, language, translationReview: language === "en" ? "ORIGINAL" : "DRAFT_FRAME_ORIGINAL_EVIDENCE" };
+    // Live catalogue: name official entries for marriage-type or unknown-scheme questions instead
+    // of guessing. Entries are from official registers; eligibility is explicitly not verified.
+    let catalogHits = null;
+    // Follow-up to "Which State do you live in?": repeat the previous catalogue search for that State.
+    const askedState = Object.values(frames).some((f) => f.CATALOG_ASK_STATE && lastReply.includes(f.CATALOG_ASK_STATE));
+    const stateReply = askedState ? Object.entries(STATES).find(([code, name]) => new RegExp(`^\\s*(?:${name}|${code})\\s*[.!]?\\s*$`, "i").test(message)) : null;
+    const catalogProfile = stateReply ? { ...(profile ?? {}), state: stateReply[0] } : profile;
+    const catalogQuery = stateReply ? previous.find((h) => h.role === "user")?.text ?? message : message;
+    if (stateReply) { intent = "OVERVIEW"; directIds = []; focus = []; advisorMode = false; }
+    const marriage = MARRIAGE_TOPIC.test(catalogQuery);
+    if (catalog && !isOffTopic(message) && !["REFUSE","FAMILY","GREETING","THANKS","BYE","HELP","COMPATIBILITY","GET_DOCUMENT"].includes(intent ?? "") && !directIds.length) {
+      const wants = intent === "UNAVAILABLE" ? !variant : marriage || (intent === "OVERVIEW" && !focus.length);
+      if (wants) {
+        t = performance.now();
+        let hits = await catalog.searchByName(marriage ? "marriage" : catalogQuery, 8).catch(() => []);
+        if (catalogProfile?.state) {
+          const local = hits.filter((h) => h.level === "CENTRAL" || h.state === catalogProfile.state);
+          hits = stateReply ? local : local.length ? local : hits;
+        }
+        catalogHits = hits;
+        mark("catalogMs", t);
+        if (!hits.length && intent === "OVERVIEW" && !isGovernmentRelevant(catalogQuery, schemes, history)) {
+          intent = "HELP";
+          focus = [];
+        } else if (intent !== "UNAVAILABLE") {
+          intent = "CATALOG";
+          advisorMode = false;
+          focus = [];
+        }
+      }
+    }
+    const base = { schemesDiscussed: focus.map((e) => ({ id: e.scheme.id, status: e.result.status })), ...(catalogHits?.length ? { catalogMatches: catalogHits.slice(0, 5).map((h) => ({ id: h.id, name: h.name, level: h.level, state: h.state, sourceUrl: h.sourceUrl, eligibility: h.eligibility })) } : {}), intent, language, translationReview: language === "en" ? "ORIGINAL" : "DRAFT_FRAME_ORIGINAL_EVIDENCE" };
 
     // 1. Deterministic, cited answer for recognised intents (no generative AI involved).
     if (intent) {
       t = performance.now();
-      const out = await templateAnswer({ intent, focus, evaluations, language, schemes, profile, now, message });
+      const out = await templateAnswer({ intent, focus, evaluations, language, schemes, profile: stateReply ? catalogProfile : profile, now, message, catalogHits, smallTalk, pmayClarify, variantHint: variant });
       mark("templateMs", t);
+      // Fractional credits: greetings/acknowledgements cost the small-talk rate (default 0.5).
+      // Verified answers and refusals are free. If the balance is exhausted the greeting is still
+      // answered (no provider cost was incurred) and nothing is charged.
+      let quota;
+      if (meter && ["GREETING","THANKS","BYE"].includes(intent)) {
+        const r = await Promise.resolve(meter.reserve(meter.smallTalkUnits ?? 1)).catch(() => null);
+        if (r) quota = quotaView(r, r.ok);
+      }
       timings.totalMs = Math.round(performance.now() - t0);
-      return { ...base, answer: out.answer, citations: out.citations, grounded: out.citations.length > 0 || ["HELP","GREETING","THANKS","BYE","UNAVAILABLE","REFUSE","FAMILY","CLARIFY"].includes(intent), groundingNote: null, followUp:out.followUp, navigateTo: out.askField ? {route:"profile", description:ROUTES.profile} : navFor(intent), askField: out.askField ?? null, mode: "verified_template", schemeTextTranslated: out.schemeTextTranslated, timings };
+      return { ...base, ...(quota ? { quota } : {}), answer: out.answer, citations: out.citations, grounded: out.citations.length > 0 || ["HELP","GREETING","THANKS","BYE","UNAVAILABLE","REFUSE","FAMILY","CLARIFY","CATALOG"].includes(intent), groundingNote: null, followUp:out.followUp, navigateTo: out.askField ? {route:"profile", description:ROUTES.profile} : navFor(intent), askField: out.askField ?? null, mode: "verified_template", schemeTextTranslated: out.schemeTextTranslated, timings };
     }
 
     // 2. Open questions: AI explains strictly from evidence; claims are validated.
@@ -729,13 +877,17 @@ export function makeAssistant({ ai, translator, store, deadlineMs=3000 }) {
     return { language, translated: t.translated, provider: t.provider, steps: TOUR_STEPS.map((s, i) => ({ ...s, text: t.texts[i], route: s.target, routeDescription: ROUTES[s.target] })) };
   }
 
-  return { chat, tour };
+  return { chat, tour, attachCatalog: (c) => { catalog = c; } };
 }
 
 /** Quota as the citizen should see it after any release (uncharged requests do not count). */
 const quotaView = (r, charged) => {
-  const used = !r.ok ? r.limit : charged ? r.used : r.used - 1;
-  return { used, limit: r.limit, remaining: Math.max(0, r.limit - used), resetsAt: r.resetsAt, charged, planId: r.planId };
+  // Exact half-credit units; reservations without units (legacy/fakes) count one whole credit.
+  const units = r.units ?? 2;
+  const usedUnits = r.usedUnits ?? (!r.ok ? r.limit : r.used) * 2;
+  const finalUnits = !r.ok ? usedUnits : charged ? usedUnits : usedUnits - units;
+  const limitUnits = r.limitUnits ?? r.limit * 2;
+  return { used: finalUnits / 2, limit: r.limit, remaining: Math.max(0, limitUnits - finalUnits) / 2, resetsAt: r.resetsAt, charged, cost: charged ? units / 2 : 0, planId: r.planId };
 };
 
 const navFor = (intent) => ({ DOCUMENTS: { route: "documents", description: ROUTES.documents }, COMPATIBILITY: { route: "compatibility", description: ROUTES.compatibility }, ELIGIBILITY: { route: "dashboard", description: ROUTES.dashboard }, HOW_TO_APPLY: { route: "applications", description: ROUTES.applications } })[intent] ?? null;

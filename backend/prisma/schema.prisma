@@ -91,6 +91,8 @@ model Scheme {
   sourceCheckedAt DateTime?           @db.Timestamptz(3)
   sourceChangedAt DateTime?           @db.Timestamptz(3)
   sourceStatus    String?             @db.VarChar(30)
+  // Last automated audit of applicationUrl: {checkedAt, ok, httpStatus, finalUrl, redirects[], error}
+  applicationLinkCheck Json?
   createdAt       DateTime            @default(now()) @db.Timestamptz(3)
   updatedAt       DateTime            @updatedAt @db.Timestamptz(3)
   versions        SchemeRuleVersion[] @relation("SchemeVersions")
@@ -210,6 +212,9 @@ model Notification {
   title     String    @db.VarChar(200)
   body      String
   readAt    DateTime? @db.Timestamptz(3)
+  // Official source of the event and provenance (e.g. discovery time vs. source publication time).
+  sourceUrl String?   @db.VarChar(2048)
+  meta      Json?
   dedupeKey String?   @db.VarChar(160)
   createdAt DateTime  @default(now()) @db.Timestamptz(3)
 
@@ -388,9 +393,64 @@ model UsageCounter {
   user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
   feature String @db.VarChar(30)
   period  String @db.VarChar(10)
+  // Number of charged requests (historical meaning, unchanged).
   used    Int    @default(0)
+  // Credits consumed in exact half-credit units (1 credit = 2 units). Integer, so no float drift.
+  usedUnits Int  @default(0)
 
   @@id([userId, feature, period])
+}
+
+// ---------------------------------------------------------------------------
+// Live government catalogue. Schemes DISCOVERED from authorised official sources (data.gov.in OGD
+// API registers). Browsable only: never read by the eligibility engine. A catalogue entry may be
+// linked to a curated scheme whose rules were verified separately (linkedSchemeId).
+// ---------------------------------------------------------------------------
+model CatalogScheme {
+  id                String      @id @db.VarChar(80)
+  dedupeKey         String      @unique @db.VarChar(200)
+  name              String      @db.VarChar(300)
+  ministry          String?     @db.VarChar(300)
+  level             SchemeLevel @default(CENTRAL)
+  state             String?     @db.VarChar(2)
+  categories        String[]
+  description       String?
+  source            String      @db.VarChar(40)
+  sourceDatasetId   String      @db.VarChar(120)
+  sourceTitle       String      @db.VarChar(300)
+  sourceOrg         String?     @db.VarChar(300)
+  sourceUrl         String      @db.VarChar(2048)
+  // Only ever set from an official source; null means not established.
+  applicationUrl    String?     @db.VarChar(2048)
+  applicationMode   String      @default("UNKNOWN") @db.VarChar(30)
+  // When the source dataset was last updated by its publisher (not a scheme announcement date).
+  sourcePublishedAt DateTime?   @db.Timestamptz(3)
+  registers         Json        @default("[]")
+  linkedSchemeId    String?     @db.VarChar(60)
+  // LISTED | NOT_IN_LATEST_SOURCE
+  status            String      @default("LISTED") @db.VarChar(30)
+  contentHash       String      @db.Char(64)
+  firstSeenRunId    String?     @db.Uuid
+  firstSeenAt       DateTime    @default(now()) @db.Timestamptz(3)
+  lastSeenAt        DateTime    @db.Timestamptz(3)
+  lastChangedAt     DateTime    @db.Timestamptz(3)
+
+  @@index([level, state])
+  @@index([firstSeenAt])
+  @@index([status])
+}
+
+model CatalogSyncRun {
+  id         String    @id @default(uuid()) @db.Uuid
+  trigger    String    @db.VarChar(20)
+  // RUNNING | SUCCEEDED | PARTIAL | FAILED
+  status     String    @db.VarChar(20)
+  stats      Json      @default("{}")
+  error      String?   @db.VarChar(300)
+  startedAt  DateTime  @default(now()) @db.Timestamptz(3)
+  finishedAt DateTime? @db.Timestamptz(3)
+
+  @@index([status, startedAt])
 }
 
 // Operating-cost analytics. No prompt, answer or message text is ever stored here.

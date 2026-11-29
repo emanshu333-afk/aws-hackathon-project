@@ -136,6 +136,8 @@ export interface SchemeListItem {
   categories: string[];
   sourceUrl: string;
   applicationUrl?: string | null;
+  /** Audited application route (see backend data/application-links.js). */
+  application?: ApplicationRoute;
   status: string;
   deadline: string | null;
   verification: {
@@ -972,6 +974,15 @@ export interface NotificationItem {
   body: string;
   readAt: string | null;
   createdAt: string;
+  /** Official source of the event (e.g. the data.gov.in register a scheme was found in). */
+  sourceUrl?: string | null;
+  meta?: {
+    discoveredAt?: string;
+    sourcePublishedAt?: string | null;
+    sourceTitle?: string;
+    newCount?: number;
+    dateMeaning?: string;
+  } | null;
 }
 
 export interface NotificationPreferenceItem {
@@ -1016,6 +1027,8 @@ export interface AssistantChatResponse {
     remaining: number;
     resetsAt: string;
     charged: boolean;
+    /** Credits charged for this request (0.5 for greetings, 1 for AI answers, 0 when not charged). */
+    cost?: number;
     planId: string;
   } | null;
   timings?: {
@@ -1146,4 +1159,65 @@ export interface OnboardingResponse {
     route: string;
     text: string;
   }>;
+}
+
+// ---------------- Live government catalogue & application routes ----------------
+export type ApplicationMode = "ONLINE_DIRECT" | "REGISTRATION_ENTRY" | "OFFICIAL_INSTRUCTIONS" | "OFFLINE" | "CLOSED" | "UNKNOWN";
+
+export interface ApplicationRoute {
+  mode: ApplicationMode | string;
+  modeLabel?: string;
+  label?: string | null;
+  online?: boolean;
+  url: string | null;
+  note?: string | null;
+  linkStatus?: "WORKING" | "BROKEN" | "UNCHECKED" | "NO_LINK" | string;
+  lastChecked?: string | null;
+}
+
+export interface CatalogEntry {
+  id: string;
+  name: string;
+  ministry: string | null;
+  level: "CENTRAL" | "STATE" | string;
+  state: string | null;
+  categories: string[];
+  categoriesInferred?: boolean;
+  description: string | null;
+  source: string;
+  sourceTitle: string;
+  sourceOrg: string | null;
+  sourceUrl: string;
+  sourcePublishedAt: string | null;
+  discoveredAt: string;
+  lastSeenAt: string;
+  status: string;
+  application: { mode: string; url: string | null; note: string | null };
+  linkedSchemeId: string | null;
+  eligibility: "VERIFICATION_PENDING" | "VERIFIED_RULES_AVAILABLE" | string;
+  eligibilityNote: string;
+}
+
+export interface CatalogListResponse {
+  items: CatalogEntry[];
+  total: number;
+  page: number;
+  pageSize: number;
+  pages: number;
+  verified: Array<SchemeListItem & { eligibility: string; eligibilityNote: string }>;
+  servedFrom: string;
+}
+
+export interface CatalogStatusResponse {
+  source: { name: string; api: string; authorised: boolean; kind: string };
+  lastSuccessfulSyncAt: string | null;
+  lastSuccessfulStatus: string | null;
+  lastAttempt: { status: string; startedAt: string; finishedAt: string | null; trigger: string; error: string | null } | null;
+  refreshing: boolean;
+  servedFrom: string;
+  cacheNote: string;
+  schedule: string | null;
+  counts: { discovered: number; citizenFacing: number; administrativeProgrammes: number; notInLatestSource: number; linkedToVerifiedRules: number; verifiedEligibilityRules: number; browsable: number };
+  registers: Array<{ datasetId: string; label: string; title: string | null; publisher: string | null; publisherUpdatedAt: string | null; records: number | null; schemes: number | null; status: string; url: string | null }>;
+  notConnected: Array<{ source: string; reason: string }>;
 }

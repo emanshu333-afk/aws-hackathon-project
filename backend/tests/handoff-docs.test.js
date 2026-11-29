@@ -16,7 +16,7 @@ function mountedRoutes() {
     for (const l of stack) {
       if (l.route) for (const m of Object.keys(l.route.methods)) out.add(`${m.toUpperCase()} ${(base + l.route.path).replace(/\/$/, "").replace(/:(\w+)/g, "{$1}")}`);
       else if (l.handle?.stack) {
-        const mount = ["/api/v1", "/auth", "/users", "/schemes", "/eligibility", "/billing", "/me/billing", "/me/family", "/me/household", "/me", "/admin", "/lab"].find((p) => l.matchers?.some((mm) => mm(p)?.path === p));
+        const mount = ["/api/v1", "/auth", "/users", "/schemes", "/catalog", "/eligibility", "/billing", "/me/billing", "/me/family", "/me/household", "/me", "/admin", "/lab"].find((p) => l.matchers?.some((mm) => mm(p)?.path === p));
         collect(l.handle.stack, base + (mount ?? ""));
       }
     }

@@ -7,13 +7,17 @@ import { evaluateAll, rankEligible, classify } from "../../engine/insights.js";
 import { NEEDS_INFO } from "../../engine/eligibility.js";
 import { DOCUMENTS } from "../../data/documents.js";
 import { limiter } from "../citizen/routes.js";
+import { applicationRoute, APPLICATION_LINKS } from "../../data/application-links.js";
 
 const schemeId = z.string().regex(/^[a-z0-9_]{2,60}$/);
 
 export function publicScheme(s) {
+  const application = applicationRoute(s.id, s.applicationLinkCheck);
   return {
     id: s.id, name: s.name, description: s.description, ministry: s.ministry, level: s.level, state: s.state,
-    categories: s.categories, sourceUrl: s.sourceUrl, applicationUrl: s.applicationUrl, status: s.status, deadline: s.deadline,
+    categories: s.categories, sourceUrl: s.sourceUrl,
+    // Only an audited, working official link is offered as the application URL.
+    applicationUrl: APPLICATION_LINKS[s.id] ? application.url : s.applicationUrl, application, status: s.status, deadline: s.deadline,
     verification: {
       reviewStatus: "APPROVED", humanVerified: s.version.humanVerified, humanVerifiedAt: s.version.humanVerifiedAt, completeness:s.version.assurance?.completeness ?? "UNKNOWN", knownGaps:s.version.assurance?.knownGaps ?? [], verificationMethod:s.version.assurance?.verificationMethod ?? "UNSPECIFIED", ruleVersion: s.version.version, origin: s.version.origin, reviewedAt: s.version.reviewedAt,
       lastVerifiedAt: s.lastVerifiedAt, sourceStatus: s.sourceStatus ?? "UNCHECKED", sourceCheckedAt: s.sourceCheckedAt, sourceChangedAt: s.sourceChangedAt,

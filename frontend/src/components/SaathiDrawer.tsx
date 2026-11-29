@@ -485,18 +485,23 @@ function officialLinks(text: string) {
 }
 
 function AnswerText({ text }: { text: string }) {
-  const blocks: Array<{ list: boolean; lines: string[] }> = [];
+  // Numbered steps → <ol>, "- " bullets → <ul>, everything else → paragraphs.
+  const blocks: Array<{ kind: 'ol' | 'ul' | 'p'; lines: string[] }> = [];
   for (const line of text.split('\n')) {
     const item = /^(\d+)[.)]\s+(.+)/.exec(line.trim());
+    const bullet = !item && /^[-•]\s+(.+)/.exec(line.trim());
+    const kind = item ? 'ol' : bullet ? 'ul' : 'p';
     const previous = blocks[blocks.length - 1];
-    if (!previous || previous.list !== Boolean(item) || item?.[1] === '1') {
-      blocks.push({ list: Boolean(item), lines: [] });
+    if (!previous || previous.kind !== kind || item?.[1] === '1') {
+      blocks.push({ kind, lines: [] });
     }
-    blocks[blocks.length - 1].lines.push(item?.[2] ?? line);
+    blocks[blocks.length - 1].lines.push(item?.[2] ?? (bullet ? bullet[1] : line));
   }
-  return <>{blocks.map((block, i) => block.list
+  return <>{blocks.map((block, i) => block.kind === 'ol'
     ? <ol key={i}>{block.lines.map((line, j) => <li key={j}>{officialLinks(line)}</li>)}</ol>
-    : <p key={i} style={{ margin: 0, whiteSpace: 'pre-line' }}>{officialLinks(block.lines.join('\n'))}</p>)}</>;
+    : block.kind === 'ul'
+      ? <ul key={i} style={{ margin: '0.2rem 0', paddingLeft: '1.1rem' }}>{block.lines.map((line, j) => <li key={j}>{officialLinks(line)}</li>)}</ul>
+      : <p key={i} style={{ margin: 0, whiteSpace: 'pre-line' }}>{officialLinks(block.lines.join('\n'))}</p>)}</>;
 }
 
 const prompts = {

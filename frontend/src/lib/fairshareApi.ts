@@ -3,6 +3,9 @@
 // sends credentials: "include" for httpOnly refresh cookie, and transparently attempts one refresh on 401.
 
 import type {
+  CatalogEntry,
+  CatalogListResponse,
+  CatalogStatusResponse,
   AnonymousEligibilityResponse,
   ApiFieldError,
   ApiRootInfo,
@@ -343,6 +346,15 @@ export function createFairShareClient({
         }>(`/schemes/${enc(id)}/freshness`, undefined, { auth: false }),
       openData: (id: string) =>
         get<unknown>(`/schemes/${enc(id)}/open-data`, { auth: false }),
+    },
+
+    /** Live government catalogue (synchronised from official registers; served from the database). */
+    catalog: {
+      list: (q: { search?: string; level?: string; state?: string; category?: string; page?: number; pageSize?: number; new?: boolean; all?: boolean } = {}) =>
+        get<CatalogListResponse>("/catalog", { auth: false, query: { search: q.search || undefined, level: q.level || undefined, state: q.state || undefined, category: q.category || undefined, page: q.page, pageSize: q.pageSize, new: q.new ? "true" : undefined, all: q.all ? "true" : undefined } }),
+      status: () => get<CatalogStatusResponse>("/catalog/status", { auth: false }),
+      facets: () => get<{ levels: Array<{ level: string; count: number }>; states: Array<{ state: string; count: number }>; categories: Array<{ category: string; count: number }> }>("/catalog/facets", { auth: false }),
+      get: (id: string) => get<CatalogEntry>(`/catalog/${enc(id)}`, { auth: false }),
     },
 
     checkEligibilityAnonymously: (facts: Record<string, unknown>) =>
@@ -884,7 +896,10 @@ export function summarizeAssistantQuota(
   quota?: AssistantChatResponse['quota'] | null
 ): string | null {
   if (!quota) return null;
-  return `Quota: ${quota.used}/${quota.limit} (${quota.remaining} left) · ${
-    quota.charged ? 'AI credit charged' : 'No quota charged'
+  // Credits are exact multiples of 0.5 (the server accounts in integer half-credit units).
+  const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
+  const cost = quota.cost ?? (quota.charged ? 1 : 0);
+  return `Credits: ${fmt(quota.used)}/${fmt(quota.limit)} used (${fmt(quota.remaining)} left) · ${
+    quota.charged ? `${fmt(cost)} credit charged` : 'No credit charged'
   }`;
 }

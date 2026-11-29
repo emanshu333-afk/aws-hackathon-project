@@ -350,8 +350,13 @@ export function adaptBackendSchemeToUi({
     ),
     officialSourceTitle: loc(`${item.name} — Official Source`),
     officialSourceUrl: item.sourceUrl,
-    applyDestinationName: loc(listItem.applicationUrl || item.sourceUrl),
-    applyDestinationUrl: listItem.applicationUrl || item.sourceUrl,
+    // Audited route: only a working official link is offered as the apply destination. When none
+    // exists (offline-only, unknown, broken) no apply link is shown — never a generic homepage.
+    applyDestinationName: loc(listItem.application?.label || listItem.application?.modeLabel || listItem.applicationUrl || item.sourceUrl),
+    applyDestinationUrl: listItem.application ? listItem.application.url ?? '' : listItem.applicationUrl || item.sourceUrl,
+    applyMode: listItem.application?.mode,
+    applyModeLabel: listItem.application?.modeLabel,
+    applyNote: listItem.application?.note ?? null,
     freshness: {
       lastVerifiedByReviewer: lastVerified ? lastVerified.slice(0, 10) : null,
       lastChecked: listItem.verification?.sourceCheckedAt

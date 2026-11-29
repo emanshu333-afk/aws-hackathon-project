@@ -175,6 +175,10 @@ export interface SchemeRecommendation {
   officialSourceUrl: string;
   applyDestinationName: LocalizedText;
   applyDestinationUrl: string;
+  /** Audited application route mode (ONLINE_DIRECT, REGISTRATION_ENTRY, OFFICIAL_INSTRUCTIONS, OFFLINE, CLOSED, UNKNOWN). */
+  applyMode?: string;
+  applyModeLabel?: string;
+  applyNote?: string | null;
   freshness: FreshnessState;
   conditions: EligibilityCondition[];
   documents: DocumentRequirement[];

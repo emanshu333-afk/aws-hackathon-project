@@ -69,6 +69,8 @@ import type { ArchJourneyStep } from './utils/archGeometry';
 import { NewlyEligibleDialog } from './components/NewlyEligibleDialog';
 import { CommandPalette } from './components/CommandPalette';
 import { SaathiDrawer } from './components/SaathiDrawer';
+import { LiveCatalogPanel } from './components/LiveCatalogPanel';
+import { PersonalizedSchemeGroups } from './components/PersonalizedSchemeGroups';
 
 const LANG_STORAGE_KEY = 'fairshare_lang';
 const TEXT_SCALE_KEY = 'fairshare_text_scale';
@@ -1091,8 +1093,8 @@ export function App() {
             compatibilityDetail: { en: '', hi: '' },
             officialSourceTitle: { en: backendPopupTitle, hi: backendPopupTitle },
             officialSourceUrl: 'https://www.myscheme.gov.in/',
-            applyDestinationName: { en: 'Official portal', hi: 'आधिकारिक पोर्टल' },
-            applyDestinationUrl: 'https://www.myscheme.gov.in/',
+            applyDestinationName: { en: 'Open the scheme for its official application route', hi: 'आधिकारिक आवेदन मार्ग के लिए योजना खोलें' },
+            applyDestinationUrl: '',
             freshness: {
               lastVerifiedByReviewer: null,
               lastChecked: null,
@@ -1403,6 +1405,9 @@ export function App() {
                 })
               }
               onUnreadCountChange={setUnreadNotifications}
+              onOpenExplore={() =>
+                navigate({ screen: 'app', route: 'lookup', schemeId: null, tab: 'why', docId: null })
+              }
               onRequireSignIn={() =>
                 navigate({
                   screen: 'signin',
@@ -1489,6 +1494,7 @@ export function App() {
               }
             />
           ) : loc.route === 'lookup' ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
             <DirectLookupView
               lang={lang}
               mode={mode}
@@ -1528,6 +1534,16 @@ export function App() {
                 })
               }
             />
+            {mode === 'api' && (
+              <LiveCatalogPanel
+                lang={lang}
+                defaultState={typeof backendProfileFacts.state === 'string' ? backendProfileFacts.state : null}
+                onOpenVerifiedScheme={(schemeId) =>
+                  navigate({ screen: 'app', route: 'lookup', schemeId, tab: 'why', docId: null })
+                }
+              />
+            )}
+            </div>
           ) : loc.route === 'profile' ? (
             <ProfileDrawer
               lang={lang}
@@ -1572,6 +1588,7 @@ export function App() {
               }}
             />
           ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
             <DashboardView
               lang={lang}
               mode={mode}
@@ -1671,6 +1688,22 @@ export function App() {
               }
               onAnswerHostel={handleAnswerHostel}
             />
+            {mode === 'api' && session.authenticated && !session.isDemoSession && !isTemporaryProfile && backendDashboard && (
+              <PersonalizedSchemeGroups
+                lang={lang}
+                dashboard={backendDashboard}
+                checklist={backendChecklist}
+                documentValidity={backendDocValidity}
+                profileState={typeof backendProfileFacts.state === 'string' ? backendProfileFacts.state : null}
+                onOpenScheme={(schemeId, tab = 'why') =>
+                  navigate({ screen: 'app', route: 'matches', schemeId, tab, docId: null })
+                }
+                onOpenDocuments={() => navigate({ screen: 'app', route: 'documents', schemeId: null, tab: 'why', docId: null })}
+                onOpenProfile={() => navigate({ screen: 'app', route: 'profile', schemeId: null, tab: 'why', docId: null })}
+                onOpenExplore={() => navigate({ screen: 'app', route: 'lookup', schemeId: null, tab: 'why', docId: null })}
+              />
+            )}
+            </div>
           )}
         </motion.div>
       </AppShell>

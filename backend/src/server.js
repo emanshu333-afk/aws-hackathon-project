@@ -6,7 +6,7 @@ import { log } from "./http.js";
 const config = settings(),
   db = connect(config.DATABASE_URL);
 const app = createApp(db, config);
-const { store, ingestion, citizen, notifications, billing } = app.locals.services;
+const { store, ingestion, citizen, notifications, billing, catalog } = app.locals.services;
 
 // Idempotent: creates curated schemes/versions only when missing or changed.
 try {
@@ -41,6 +41,29 @@ if (config.INGEST_ENABLED && cron.validate(config.INGEST_CRON)) {
     ),
   );
   log.info({ cron: config.INGEST_CRON }, "Nightly ingestion scheduled");
+}
+
+// Live catalogue: incremental sync on a schedule (never per page load). On first start with no
+// successful sync yet, bootstrap once in the background.
+if (config.CATALOG_SYNC_ENABLED && catalog.enabled() && cron.validate(config.CATALOG_SYNC_CRON)) {
+  tasks.push(
+    cron.schedule(
+      config.CATALOG_SYNC_CRON,
+      async () => {
+        try {
+          const r = await catalog.sync({ trigger: "scheduled" });
+          log.info({ status: r.status, created: r.stats?.created, updated: r.stats?.updated }, "Scheduled catalogue sync finished");
+        } catch (e) {
+          log.error({ errorType: e.name }, "Scheduled catalogue sync failed");
+        }
+      },
+      { timezone: "Asia/Kolkata", noOverlap: true },
+    ),
+  );
+  catalog.status().then((s) => {
+    if (!s.lastSuccessfulSyncAt) catalog.sync({ trigger: "bootstrap" }).catch((e) => log.error({ errorType: e.name }, "Catalogue bootstrap failed"));
+  }).catch(() => {});
+  log.info({ cron: config.CATALOG_SYNC_CRON }, "Catalogue sync scheduled");
 }
 
 const server = app.listen(config.PORT, config.HOST, () =>

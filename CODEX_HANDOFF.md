@@ -1,5 +1,9 @@
 # Fairshare continuation
 
+## Final-round live integration checkpoint · 2026-11-29
+
+Read [LIVE_INTEGRATION_REPORT.md](LIVE_INTEGRATION_REPORT.md) first. Added: the live catalogue from data.gov.in registers (934 discovered, 708 citizen-facing, 6-hourly incremental sync, admin manual refresh, `/api/v1/catalog*`), the audited application routes (`data/application-links.js`, `LINK_AUDIT.md`), `CATALOG_DISCOVERY` alerts, Saathi overview / PMAY clarification / catalogue-backed answers / Hinglish small talk, fractional credits in integer half-units, and additive migration 0007, applied to both DBs. Frontend: `LiveCatalogPanel`, `PersonalizedSchemeGroups`, audited Apply buttons, alert source links. Backend 345/345 tests, lint clean. Frontend 43/43 tests, build OK. myScheme and API Setu need credentials we do not have. `gemini-4-hydrogen` is quota-exhausted on this key, so primary calls fail over to Groq; set `GEMINI_CHAT_MODEL=gemini-3.1-flash-lite` to keep Gemini primary. Nothing has been committed yet.
+
 ## Frontend integration checkpoint · 2026-11-29
 
 Stable backend source is `749a1f7`. Integration instructions and provider evidence are updated in the following documentation commit. All 224 regression tests and lint passed. Both local databases have six current migrations. The reviewed server is running on port 5187, because older processes on 5000 and 5001 served stale routes. Do not infer correctness from readiness alone. Check the API entry and published catalogue.

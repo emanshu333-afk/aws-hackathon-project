@@ -153,7 +153,7 @@ function rawRequest(url, addr, { timeoutMs, maxBytes, ca, headers = {} }) {
  */
 export async function safeFetch(
   input,
-  { allowedDomains, timeoutMs = 15000, maxBytes = 8 * 1024 * 1024, maxRedirects = 5, headers = {} },
+  { allowedDomains, timeoutMs = 15000, maxBytes = 8 * 1024 * 1024, maxRedirects = 5, headers = {}, trace = null },
 ) {
   let url;
   try {
@@ -176,7 +176,10 @@ export async function safeFetch(
     const addr = await vettedAddress(url.hostname);
     const res = await rawRequest(url, addr, {timeoutMs,maxBytes,ca:baseCa,headers:hop===0?headers:{}});
     if ([301, 302, 303, 307, 308].includes(res.status) && res.headers.location) {
-      url = new URL(res.headers.location, url);
+      const next = new URL(res.headers.location, url);
+      // Optional redirect trace (link audits). Every hop is still validated by the checks above.
+      trace?.push({ from: url.toString(), status: res.status, to: next.toString() });
+      url = next;
       continue;
     }
     return {

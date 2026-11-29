@@ -348,7 +348,7 @@ export function citizenRoutes({ db, config, vault, store, citizen, documents, as
       if (!ctx) throw new ApiError(404, "NOT_FOUND", "Family member not found");
       ({ profile, subject } = ctx);
     }
-    const meter = billing ? { reserve: () => billing.reserve(req.user.id, "aiAssistant") } : null;
+    const meter = billing ? { reserve: (units) => billing.reserve(req.user.id, "aiAssistant", undefined, units === undefined ? undefined : { units }), smallTalkUnits: config.CREDIT_UNITS_SMALL_TALK ?? 1 } : null;
     // Another request may have reserved this key while the profile or member was loading.
     const inFlight = replayKey && replays.get(replayKey);
     if (inFlight && Date.now() - inFlight.at < IDEMPOTENCY_TTL) return ok(res, { ...(await inFlight.promise), replayed: true });

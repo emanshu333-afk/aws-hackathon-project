@@ -406,7 +406,7 @@ describe('FairShare Connected Views (Backend Integration & Edge States)', () => 
     expect(sentRequests[0].body).toEqual(sentRequests[1].body);
     expect(screen.getByText(/groq\/openai\/gpt-oss-20b/i)).toBeInTheDocument();
     expect(screen.getByText(/Fallback: GEMINI_TIMEOUT/i)).toBeInTheDocument();
-    expect(screen.getByText(/Quota: 1\/2 \(1 left\) · AI credit charged/i)).toBeInTheDocument();
+    expect(screen.getByText(/Credits: 1\/2 used \(1 left\) · 1 credit charged/i)).toBeInTheDocument();
     const links = screen.getAllByRole('link', { name: /Official source/i });
     expect(links).toHaveLength(1);
     expect(links[0]).toHaveAttribute('href', 'https://financialservices.gov.in/pmsby');
@@ -418,7 +418,7 @@ describe('FairShare Connected Views (Backend Integration & Edge States)', () => 
     expect(screen.getByText(/AI unavailable — verified answer · cache/i)).toBeInTheDocument();
     expect(screen.getByText(/Verified rules answer shown while providers recover\./i)).toBeInTheDocument();
     expect(screen.getByText(/Fallback: AI_PROVIDERS_UNAVAILABLE/i)).toBeInTheDocument();
-    expect(screen.getByText(/Quota: 1\/2 \(1 left\) · No quota charged/i)).toBeInTheDocument();
+    expect(screen.getByText(/Credits: 1\/2 used \(1 left\) · No credit charged/i)).toBeInTheDocument();
 
     // Turn 4 -> Quota exhausted opens Pro/Plus upgrade popup instead of dumping the scheme answer
     fireEvent.change(input, { target: { value: 'Tell me about APY' } });
@@ -485,7 +485,7 @@ describe('FairShare Connected Views (Backend Integration & Edge States)', () => 
 
     expect(await screen.findByText(/Apply via official state portal/i)).toBeInTheDocument();
     expect(screen.getByText(/groq\/openai\/gpt-oss-20b/i)).toBeInTheDocument();
-    expect(screen.getByText(/Quota: 1\/2 \(1 left\) · AI credit charged/i)).toBeInTheDocument();
+    expect(screen.getByText(/Credits: 1\/2 used \(1 left\) · 1 credit charged/i)).toBeInTheDocument();
     expect(keys[0]).toBe(keys[1]);
   });
 

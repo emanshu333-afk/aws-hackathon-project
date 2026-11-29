@@ -59,7 +59,7 @@ describe("everyday phrasing, Hinglish and typos", () => {
 
   it("says plainly when a question is off topic", async () => {
     const answer = await ask("Suggest a movie");
-    expect(answer.answer).toContain("I can only help with government schemes.");
+    expect(answer.answer).toContain("I’m here to help with government schemes, eligibility, documents and applications. I can’t assist with unrelated topics.");
   });
 
   it("ends a how-to-apply answer with one useful follow-up question", async () => {
@@ -174,7 +174,7 @@ describe("government AI agent routing, scope guard and step-by-step guidance", (
       }).chat({ message: bad });
       expect(generate).not.toHaveBeenCalled();
       expect(res.intent).toBe("HELP");
-      expect(res.answer).toContain("I can only help with government schemes");
+      expect(res.answer).toContain("I can’t assist with unrelated topics");
     }
   });
 
@@ -271,5 +271,46 @@ describe("government AI agent routing, scope guard and step-by-step guidance", (
     expect(over.mode).toBe("verified_template_plan_limit");
     expect(over.fallbackReason).toBe("PLAN_AI_LIMIT_REACHED");
     expect(generate).toHaveBeenCalledTimes(5);
+  });
+});
+
+describe("final-round conversation behaviour", () => {
+  const svc = () => makeAssistant({ ai: { generate: vi.fn(), enabled: () => true }, translator: { translate: vi.fn() }, store: { activeSchemes: async () => schemes } });
+  it("refuses plural off-topic requests even in the middle of a scheme conversation", async () => {
+    const generate = vi.fn();
+    const a = makeAssistant({ ai: { generate, enabled: () => true }, store: { activeSchemes: async () => schemes } });
+    const history = [{ role: "user", text: "pmay kaise apply karu" }, { role: "assistant", text: "Pradhan Mantri Awas Yojana has two parts." }];
+    for (const msg of ["suggest romantic movies", "tell me some jokes", "any good songs?"]) {
+      const r = await a.chat({ message: msg, history });
+      expect(r.intent).toBe("HELP");
+      expect(r.answer).toContain("I can’t assist with unrelated topics");
+    }
+    expect(generate).not.toHaveBeenCalled();
+  });
+  it("answers Hinglish small talk in Hinglish and greets as Saathi", async () => {
+    expect((await svc().chat({ message: "kya haal hai" })).answer).toBe("Main badhiya hoon! Batayiye, aapko kisi government scheme ya document ke baare mein madad chahiye?");
+    expect((await svc().chat({ message: "Hi" })).answer).toBe("Hello! I’m Saathi, your government scheme assistant. How can I help you today?");
+  });
+  it("asks Urban vs Gramin for PMAY, then follows the answer", async () => {
+    const a = svc();
+    const first = await a.chat({ message: "pmay kaise apply karu" });
+    expect(first.intent).toBe("CLARIFY");
+    expect(first.answer).toMatch(/PMAY-Urban[\s\S]*PMAY-Gramin/);
+    const city = await a.chat({ message: "city", history: [{ role: "user", text: "pmay kaise apply karu" }, { role: "assistant", text: first.answer }] });
+    expect(city.intent).toBe("HOW_TO_APPLY");
+    expect(city.schemesDiscussed.map((s) => s.id)).toEqual(["pmay_u"]);
+    expect(city.answer).toContain("https://pmaymis.gov.in/PMAYMIS2_2024/PMAY_SURVEY/EligiblityCheck.aspx");
+    // A known urban profile skips the question.
+    const known = await a.chat({ message: "pmay kaise apply karu", profile: { areaType: "urban" } });
+    expect(known.intent).toBe("HOW_TO_APPLY");
+  });
+  it("how-to-apply answers carry numbered steps, the audited link, deadline status and the official source", async () => {
+    const r = await svc().chat({ message: "How do I apply for Ujjwala?", profile: { gender: "female" } });
+    expect(r.answer).toMatch(/^Steps:$/m);
+    expect(r.answer).toMatch(/^1\. /m);
+    expect(r.answer).toContain("https://www.pmuy.gov.in/ujjwala2.html");
+    expect(r.answer).toMatch(/Deadline: No verified deadline/);
+    expect(r.answer).toMatch(/Official source: https:\/\//);
+    for (const n of r.answer.matchAll(/\[(\d+)\]/g)) expect(r.citations.some((c) => c.n === Number(n[1]))).toBe(true);
   });
 });

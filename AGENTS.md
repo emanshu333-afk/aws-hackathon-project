@@ -17,6 +17,8 @@ The backend for an Intelligent Government Scheme Discovery and Eligibility Platf
 9. **Don't weaken tests.**
 10. **Never activate a paid entitlement except through a verified webhook** (`services/billing.js`). The sandbox must stay refused in production.
 12. **The System Lab must stay dev-only:** never mount it in production, never let it touch non-lab accounts or publish fixture schemes (`src/services/lab.js`).
+13. **Live catalogue entries are browse-only.** Never feed `CatalogScheme` rows into the engine or invent their benefits, eligibility, deadlines or application URLs. Never use credentials we were not issued (for example the key inside myScheme's web bundle) or bypass a source's access controls.
+14. **Credits are integer half-units** (`UsageCounter.usedUnits`, 1 credit = 2 units). Never introduce floating-point accounting.
 11. **Never add benefit amounts that are not cash, and never sum across statuses** — see `engine/portfolio.js`.
 
 ## Commands (run from `backend/`; use PowerShell for tests)
@@ -36,6 +38,10 @@ The backend for an Intelligent Government Scheme Discovery and Eligibility Platf
 | `npm run demo:fairshare` | In-process 11-step demo (simulated AI, sandbox payments, synthetic users deleted afterwards) |
 | `npm run benchmark` | Document-optimizer scenario + seeded synthetic portfolio/conflict benchmarks |
 | `node scripts/build-handoff.js` | Refresh FRONTEND_HANDOFF/ (OpenAPI copy, Postman, lab reference) and build FRONTEND_HANDOFF.zip; recapture examples with `CAPTURE_EXAMPLES=1 npm test -- tests/handoff-client.test.js` |
+| `npm run catalog:sync [-- --force]` | One live catalogue sync from the data.gov.in registers (`src/services/catalog.js`). Discovered schemes are browse-only and never reach the engine |
+| `npm run links:audit` | Live audit of curated application/source URLs → `LINK_AUDIT.md/.json`. Classifications live in `src/data/application-links.js` |
+| `node --env-file=.env scripts/verify-ai-live.js` | Live Gemini/Groq availability, failover and fallback check → `AI_LIVE_VERIFICATION.json` (no keys printed) |
+| `node --env-file=.env scripts/saathi-probe.js '["Hi","pmay kaise apply karu"]'` | Multi-turn Saathi conversation against the dev DB (set PROBE_AI=1 for live providers) |
 | `npm run docs:openapi` | Regenerate the OpenAPI paths after adding endpoints (also update the path count in `tests/core.test.js`) |
 
 ## Where things are

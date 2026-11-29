@@ -38,6 +38,9 @@ import { makeEconomicsService } from "./services/economics.js";
 import { makeNotificationService } from "./services/notifications.js";
 import { makeFamilyService } from "./services/family.js";
 import { makeBillingService } from "./services/billing.js";
+import { makeCatalogService } from "./services/catalog.js";
+import { makeLinkAudit } from "./services/link-audit.js";
+import { catalogRoutes } from "./modules/catalog/routes.js";
 import { familyRoutes, householdRoutes } from "./modules/family/routes.js";
 import { publicBillingRoutes, citizenBillingRoutes } from "./modules/billing/routes.js";
 import { labRoutes } from "./modules/lab/routes.js";
@@ -75,7 +78,10 @@ export function buildServices(db, config, overrides = {}) {
   const portfolioCompare = overrides.portfolioCompare ?? buildPortfolioCompareService({ ai, citizen, billing, deadlineMs: config.CHAT_DEADLINE_MS });
   const ingestion = overrides.ingestion ?? makeIngestion(db, config, { ai, sources, store, log });
   const receipts = overrides.receipts ?? makeReceiptService(db, { store, citizen, config });
-  return { db, config, vault, ai, translator, dataGov, store, sources, citizen, documents, assistant, portfolioCompare, ingestion, receipts, economics, notifications, family, billing };
+  const catalog = overrides.catalog ?? makeCatalogService(db, config, { fetchImpl: overrides.catalogFetch, notifications, store, log });
+  assistant.attachCatalog?.(catalog);
+  const linkAudit = overrides.linkAudit ?? makeLinkAudit(db, config, { fetchImpl: overrides.linkFetch });
+  return { linkAudit, db, config, vault, ai, translator, dataGov, store, sources, citizen, documents, assistant, portfolioCompare, ingestion, receipts, economics, notifications, family, billing, catalog };
 }
 
 export function createApp(db, config, overrides = {}) {
@@ -173,6 +179,7 @@ export function createApp(db, config, overrides = {}) {
   const auth = authenticated(db, config);
   api.use("/users", userRoutes(db, auth));
   api.use("/schemes", schemeRoutes(services));
+  api.use("/catalog", catalogRoutes(services));
   api.use("/eligibility", checkRoutes(services));
   api.use("/billing", publicBillingRoutes(services));
   api.use("/me/billing", auth, citizenBillingRoutes(services));

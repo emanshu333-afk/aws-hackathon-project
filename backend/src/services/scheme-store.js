@@ -198,7 +198,7 @@ export function toScheme(row) {
     state: row.state, categories: row.categories, sourceUrl: row.sourceUrl, applicationUrl: row.applicationUrl,
     benefitValueInr: row.benefitValueInr, status: row.status, deadline: row.deadline?.toISOString().slice(0, 10) ?? null,
     lastVerifiedAt: row.lastVerifiedAt, sourceStatus: row.sourceStatus, sourceCheckedAt: row.sourceCheckedAt,
-    sourceChangedAt: row.sourceChangedAt,
+    sourceChangedAt: row.sourceChangedAt, applicationLinkCheck: row.applicationLinkCheck ?? null,
     version: v && v.status === "APPROVED"
       ? {
           id: v.id, version: v.version, origin: v.origin, rules: v.rules, documents: v.documents, benefits: v.benefits, procedure: v.procedure,
