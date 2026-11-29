@@ -227,7 +227,15 @@ export function citizenRoutes({ db, config, vault, store, citizen, documents, as
   r.put("/notification-preferences", limiter(60_000, 20), validate(prefBody), async (req, res) => ok(res, await notifications.setPreferences(req.user.id, req.body.disabledTypes), "Preferences saved"));
   r.get("/notifications/popup", async (req, res) => {
     if (!config.FEATURE_ELIGIBILITY_POPUP) return ok(res, { show: false, items: [] });
-    const items = await db.notification.findMany({ where: { userId: req.user.id, type: "NEWLY_ELIGIBLE", readAt: null }, orderBy: { createdAt: "desc" }, take: 5 });
+    const raw = await db.notification.findMany({ where: { userId: req.user.id, type: "NEWLY_ELIGIBLE", readAt: null }, orderBy: { createdAt: "desc" }, take: 25 });
+    const seenSchemes = new Set();
+    const items = [];
+    for (const n of raw) {
+      if (n.schemeId && seenSchemes.has(n.schemeId)) continue;
+      if (n.schemeId) seenSchemes.add(n.schemeId);
+      items.push(n);
+      if (items.length >= 10) break;
+    }
     ok(res, { show: items.length > 0, items });
   });
   r.post("/notifications/:id/read", async (req, res) => {

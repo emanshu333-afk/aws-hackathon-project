@@ -166,6 +166,8 @@ describe.skipIf(!configured)("Scheme platform with PostgreSQL", () => {
     expect(fix.body.data.popup).toBe(true);
     const pop = await as(token).get("/me/notifications/popup").expect(200);
     expect(pop.body.data.show).toBe(true);
+    const schemeIds = pop.body.data.items.map((i) => i.schemeId);
+    expect(new Set(schemeIds).size).toBe(schemeIds.length);
     await as(token).post("/me/notifications/read-all").expect(200);
     expect((await as(token).get("/me/notifications/popup")).body.data.show).toBe(false);
   });

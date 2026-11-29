@@ -1165,4 +1165,39 @@ describe('Portfolio pre-existing schemes & Gemini comparison', () => {
     expect(screen.getByText(/Gemini \(gemini-4-hydrogen\)/i)).toBeInTheDocument();
     expect(compareBodies).toHaveLength(1);
   });
+
+  it('suggests a different eligible scheme each time and never repeats already suggested schemes', async () => {
+    const {
+      pickNextUnseenSuggestion,
+      loadSeenPopupSchemes,
+      saveSeenPopupSchemes,
+    } = await import('../utils/schemeSuggestions');
+
+    const popupItems = [{ schemeId: 'pmmy', name: 'Pradhan Mantri MUDRA Yojana (PMMY)' }];
+    const eligible = [
+      { schemeId: 'pmmy', name: 'Pradhan Mantri MUDRA Yojana (PMMY)' },
+      { schemeId: 'pm_svanidhi', name: 'PM SVANidhi' },
+      { schemeId: 'pmsby', name: 'PMSBY Accident Insurance' },
+    ];
+    const seen = new Set<string>();
+
+    const first = pickNextUnseenSuggestion(popupItems, eligible, seen, true);
+    expect(first?.schemeId).toBe('pmmy');
+    seen.add(first!.schemeId);
+
+    // Even when backend popup repeats pmmy, next suggestion skips it and picks pm_svanidhi
+    const second = pickNextUnseenSuggestion(popupItems, eligible, seen, true);
+    expect(second?.schemeId).toBe('pm_svanidhi');
+    seen.add(second!.schemeId);
+
+    const third = pickNextUnseenSuggestion(popupItems, eligible, seen, true);
+    expect(third?.schemeId).toBe('pmsby');
+    seen.add(third!.schemeId);
+
+    // Once all eligible schemes have been suggested, never repeat any scheme
+    expect(pickNextUnseenSuggestion(popupItems, eligible, seen, true)).toBeNull();
+
+    saveSeenPopupSchemes('test-user-1', seen);
+    expect([...loadSeenPopupSchemes('test-user-1')]).toEqual(['pmmy', 'pm_svanidhi', 'pmsby']);
+  });
 });

@@ -101,8 +101,11 @@ export interface BackendProfileResponse {
 }
 
 export interface NewlyEligibleItem {
+  id?: string;
   schemeId: string;
-  name: string;
+  name?: string;
+  title?: string;
+  body?: string;
   reason?: string;
   category?: string;
 }

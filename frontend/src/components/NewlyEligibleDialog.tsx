@@ -20,13 +20,16 @@ export function NewlyEligibleDialog({
   onRemindLater,
 }: NewlyEligibleDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const handledActionRef = useRef(false);
 
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
     if (open && scheme) {
+      handledActionRef.current = false;
       if (!dialog.open) dialog.showModal();
     } else if (dialog.open) {
+      handledActionRef.current = true;
       dialog.close();
     }
   }, [open, scheme]);
@@ -36,6 +39,10 @@ export function NewlyEligibleDialog({
     if (!dialog) return;
     const onClose = () => {
       dialog.returnValue = '';
+      if (handledActionRef.current) {
+        handledActionRef.current = false;
+        return;
+      }
       onRemindLater();
     };
     dialog.addEventListener('close', onClose);
@@ -82,6 +89,7 @@ export function NewlyEligibleDialog({
               className="btn btn-primary"
               autoFocus
               onClick={() => {
+                handledActionRef.current = true;
                 dialogRef.current?.close();
                 onSeeHowToApply(scheme.schemeId);
               }}

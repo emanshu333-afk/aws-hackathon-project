@@ -18,6 +18,11 @@ import {
   adaptDashboardAndCatalogueToRecommendations,
   mapBackendProfileToUi,
 } from './utils/backendAdapter';
+import {
+  loadSeenPopupSchemes,
+  pickNextUnseenSuggestion,
+  saveSeenPopupSchemes,
+} from './utils/schemeSuggestions';
 import type {
   ApplicationRecord,
   BackendUser,
@@ -245,6 +250,8 @@ export function App() {
 
   const [birthdaySimActive, setBirthdaySimActive] = useState(false);
   const [newlyEligibleDismissed, setNewlyEligibleDismissed] = useState(false);
+  const [popupEligibleFallbackAllowed, setPopupEligibleFallbackAllowed] = useState(false);
+  const [seenPopupSchemeIds, setSeenPopupSchemeIds] = useState<Set<string>>(() => new Set());
 
   const [recommendations, setRecommendations] =
     useState<RecommendationsResponse | null>(null);
@@ -372,6 +379,7 @@ export function App() {
 
       if (popupRes?.show && popupRes.items?.length > 0) {
         setNewlyEligiblePopupItems(popupRes.items);
+        setPopupEligibleFallbackAllowed(true);
         setNewlyEligibleDismissed(false);
       }
 
@@ -589,6 +597,7 @@ export function App() {
         const res = await fairshareApi.me.documents.declare(docId, nextHeld);
         if (res.newlyEligible?.length > 0) {
           setNewlyEligiblePopupItems(res.newlyEligible);
+          setPopupEligibleFallbackAllowed(true);
           setNewlyEligibleDismissed(false);
         }
         await loadBackendSessionData();
@@ -665,6 +674,10 @@ export function App() {
     });
     if (res.popup && res.newlyEligible?.length > 0) {
       setNewlyEligiblePopupItems(res.newlyEligible);
+      setPopupEligibleFallbackAllowed(true);
+      setNewlyEligibleDismissed(false);
+    } else if (factsPatch && Object.keys(factsPatch).length > 0) {
+      setPopupEligibleFallbackAllowed(true);
       setNewlyEligibleDismissed(false);
     }
     await loadBackendSessionData();
@@ -1008,33 +1021,75 @@ export function App() {
     ? allSchemes.find((s) => s.schemeId === loc.schemeId) ?? null
     : null;
 
+  const popupAccountKey = session.accountId || (mode === 'api' ? 'api-user' : 'demo');
+
+  useEffect(() => {
+    setSeenPopupSchemeIds(loadSeenPopupSchemes(popupAccountKey));
+  }, [popupAccountKey]);
+
+  const markPopupSchemeSeen = useCallback(
+    (schemeId: string, notificationId?: string) => {
+      setSeenPopupSchemeIds((prev) => {
+        if (prev.has(schemeId)) return prev;
+        const next = new Set(prev);
+        next.add(schemeId);
+        saveSeenPopupSchemes(popupAccountKey, next);
+        return next;
+      });
+      setNewlyEligiblePopupItems((prev) => prev.filter((item) => item.schemeId !== schemeId));
+      if (mode === 'api' && notificationId) {
+        void fairshareApi.me.notifications.markRead(notificationId).catch(() => {});
+        setUnreadNotifications((n) => Math.max(0, n - 1));
+      }
+    },
+    [popupAccountKey, mode],
+  );
+
   const demoNewlyEligibleScheme =
     mode === 'demo' && birthdaySimActive && !newlyEligibleDismissed
       ? recommendations?.matches.find(
           (s) =>
             s.matchEvent?.type === 'birthday_age_transition' &&
-            !s.matchEvent.acknowledged
-        ) ?? null
+            !s.matchEvent.acknowledged &&
+            !seenPopupSchemeIds.has(s.schemeId)
+        ) ??
+        recommendations?.matches.find((s) => !seenPopupSchemeIds.has(s.schemeId)) ??
+        null
       : null;
 
-  const backendPopupFirst = newlyEligiblePopupItems[0];
+  const backendEligibleCandidates = (backendDashboard?.eligible ?? []).map((item) => ({
+    schemeId: item.id,
+    name: item.name,
+    reason: item.description,
+  }));
+  const backendPopupFirst =
+    mode === 'api' && !newlyEligibleDismissed
+      ? pickNextUnseenSuggestion(
+          newlyEligiblePopupItems,
+          backendEligibleCandidates,
+          seenPopupSchemeIds,
+          popupEligibleFallbackAllowed || newlyEligiblePopupItems.length > 0,
+        )
+      : null;
+  const backendPopupTitle = backendPopupFirst?.name ?? backendPopupFirst?.title ?? backendPopupFirst?.schemeId ?? '';
+  const backendPopupReason = backendPopupFirst?.reason ?? backendPopupFirst?.body ?? 'Unlocked scheme';
   const backendNewlyEligibleScheme: SchemeRecommendation | null =
     mode === 'api' && !newlyEligibleDismissed && backendPopupFirst
       ? {
           ...(allSchemes.find((s) => s.schemeId === backendPopupFirst.schemeId) ?? {
             schemeId: backendPopupFirst.schemeId,
-            title: { en: backendPopupFirst.name, hi: backendPopupFirst.name },
+            title: { en: backendPopupTitle, hi: backendPopupTitle },
             ministryOrDepartment: { en: 'Government of India', hi: 'भारत सरकार' },
-            benefitSummary: { en: backendPopupFirst.reason || 'Unlocked scheme', hi: '' },
+            benefitSummary: { en: backendPopupReason, hi: '' },
             eligible: true,
             recommendable: true,
-            whyMatchedOneLine: { en: backendPopupFirst.reason || '', hi: '' },
+            whyMatchedOneLine: { en: backendPopupReason, hi: '' },
             windowStatus: 'unconfirmed',
             windowDetail: { en: 'Check official site', hi: 'आधिकारिक साइट देखें' },
             documentReadiness: 'unconfirmed',
             existingBenefitCompatibility: 'unconfirmed',
             compatibilityDetail: { en: '', hi: '' },
-            officialSourceTitle: { en: backendPopupFirst.name, hi: backendPopupFirst.name },
+            officialSourceTitle: { en: backendPopupTitle, hi: backendPopupTitle },
             officialSourceUrl: 'https://www.myscheme.gov.in/',
             applyDestinationName: { en: 'Official portal', hi: 'आधिकारिक पोर्टल' },
             applyDestinationUrl: 'https://www.myscheme.gov.in/',
@@ -1706,6 +1761,7 @@ export function App() {
         lang={lang}
         scheme={newlyEligibleScheme}
         onSeeHowToApply={(schemeId) => {
+          markPopupSchemeSeen(schemeId, backendPopupFirst?.id);
           setNewlyEligibleDismissed(true);
           navigate({
             screen: 'app',
@@ -1715,7 +1771,12 @@ export function App() {
             docId: null,
           });
         }}
-        onRemindLater={() => setNewlyEligibleDismissed(true)}
+        onRemindLater={() => {
+          if (newlyEligibleScheme) {
+            markPopupSchemeSeen(newlyEligibleScheme.schemeId, backendPopupFirst?.id);
+          }
+          setNewlyEligibleDismissed(true);
+        }}
       />
     </>
   );
