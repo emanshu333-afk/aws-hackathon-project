@@ -19,6 +19,23 @@ interface LiveCatalogPanelProps {
   compact?: boolean;
 }
 
+// Inferred catalogue categories (backend inferCategories); '' = all.
+const CATEGORY_OPTIONS: Array<[string, string, string, string]> = [
+  ['', 'All categories', 'सभी श्रेणियाँ', 'ਸਾਰੀਆਂ ਸ਼੍ਰੇਣੀਆਂ'],
+  ['agriculture', 'Agriculture', 'कृषि', 'ਖੇਤੀਬਾੜੀ'],
+  ['education', 'Education', 'शिक्षा', 'ਸਿੱਖਿਆ'],
+  ['health', 'Healthcare', 'स्वास्थ्य', 'ਸਿਹਤ'],
+  ['employment', 'Employment', 'रोज़गार', 'ਰੁਜ਼ਗਾਰ'],
+  ['housing', 'Housing', 'आवास', 'ਰਿਹਾਇਸ਼'],
+  ['women', 'Women', 'महिला', 'ਔਰਤਾਂ'],
+  ['children', 'Child welfare', 'बाल कल्याण', 'ਬਾਲ ਭਲਾਈ'],
+  ['social-welfare', 'Social welfare & pension', 'समाज कल्याण व पेंशन', 'ਸਮਾਜ ਭਲਾਈ ਤੇ ਪੈਨਸ਼ਨ'],
+  ['entrepreneurship', 'Business & credit', 'व्यापार व ऋण', 'ਕਾਰੋਬਾਰ ਤੇ ਕਰਜ਼ਾ'],
+  ['rural', 'Rural', 'ग्रामीण', 'ਪੇਂਡੂ'],
+  ['energy', 'Energy', 'ऊर्जा', 'ਊਰਜਾ'],
+  ['infrastructure', 'Infrastructure', 'बुनियादी ढाँचा', 'ਬੁਨਿਆਦੀ ਢਾਂਚਾ'],
+];
+
 const STATE_LABELS: Record<string, string> = { TN: 'Tamil Nadu' };
 
 const L = {
@@ -229,6 +246,7 @@ export function LiveCatalogPanel({ lang, defaultState = null, onOpenVerifiedSche
   const [search, setSearch] = useState('');
   const [level, setLevel] = useState<'' | 'CENTRAL' | 'STATE'>('');
   const [state, setState] = useState<string>(defaultState ?? '');
+  const [category, setCategory] = useState<string>('');
   const [includeAdmin, setIncludeAdmin] = useState(false);
   const [page, setPage] = useState(1);
   const reqId = useRef(0);
@@ -247,7 +265,7 @@ export function LiveCatalogPanel({ lang, defaultState = null, onOpenVerifiedSche
     const id = ++reqId.current;
     setLoading(true);
     fairshareApi.catalog
-      .list({ search: search.trim() || undefined, level: level || undefined, state: state || undefined, page, pageSize: compact ? 6 : 12, all: includeAdmin })
+      .list({ search: search.trim() || undefined, level: level || undefined, state: state || undefined, category: category || undefined, page, pageSize: compact ? 6 : 20, all: includeAdmin })
       .then((r) => {
         if (id !== reqId.current) return;
         setData(r);
@@ -255,7 +273,7 @@ export function LiveCatalogPanel({ lang, defaultState = null, onOpenVerifiedSche
       })
       .catch((e) => id === reqId.current && setError(describeApiError(e).text))
       .finally(() => id === reqId.current && setLoading(false));
-  }, [search, level, state, page, includeAdmin, compact]);
+  }, [search, level, state, category, page, includeAdmin, compact]);
 
   useEffect(() => {
     loadStatus();
@@ -300,6 +318,11 @@ export function LiveCatalogPanel({ lang, defaultState = null, onOpenVerifiedSche
           <option value="">{T.all}</option>
           <option value="CENTRAL">{T.central}</option>
           <option value="STATE">{T.state}</option>
+        </select>
+        <select aria-label="Category" value={category} onChange={(e) => { setCategory(e.target.value); setPage(1); }}>
+          {CATEGORY_OPTIONS.map(([value, en, hi, pa]) => (
+            <option key={value} value={value}>{lang === 'hi' ? hi : lang === 'pa' ? pa : en}</option>
+          ))}
         </select>
         <select aria-label={T.state} value={state} onChange={(e) => { setState(e.target.value); setPage(1); }}>
           <option value="">{T.state}: —</option>
