@@ -416,13 +416,17 @@ describe('FairShare Connected Views (Backend Integration & Edge States)', () => 
     expect(screen.getByText(/Fallback: AI_PROVIDERS_UNAVAILABLE/i)).toBeInTheDocument();
     expect(screen.getByText(/Quota: 1\/2 \(1 left\) · No quota charged/i)).toBeInTheDocument();
 
-    // Turn 4 -> Quota exhausted offers optional upgrade link while keeping verified answer & citations visible
+    // Turn 4 -> Quota exhausted opens Pro/Plus upgrade popup instead of dumping the scheme answer
     fireEvent.change(input, { target: { value: 'Tell me about APY' } });
     fireEvent.submit(input.closest('form')!);
     expect(await screen.findByText(/Daily AI limit reached — verified answer/i)).toBeInTheDocument();
     expect(screen.getByText(/AI explanations: 2 \/ 2 today \(0 left\)/i)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Optional: compare Free vs Plus/i }));
+    expect(screen.queryByText(/Deterministic verified reply without AI\./i)).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Upgrade to FairShare Plus \(Pro\)/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Get Plus \/ Pro plan/i }));
     expect(onOpenPricing).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: /Optional: compare Free vs Plus/i }));
+    expect(onOpenPricing).toHaveBeenCalledTimes(2);
   });
 
   it('ApplicationGuidePanel uses FairShare assistant API with Groq model tag, safe citations, and Idempotency-Key retry', async () => {

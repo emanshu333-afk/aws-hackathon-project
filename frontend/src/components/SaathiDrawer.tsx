@@ -530,6 +530,7 @@ export function SaathiDrawer({
   const [billingStatus, setBillingStatus] = useState<BillingStatusResponse | null>(null);
   const [familyMembers, setFamilyMembers] = useState<FamilyMemberSummary[]>([]);
   const [selectedMemberId, setSelectedMemberId] = useState<string>(initialMemberId);
+  const [upgradePopupOpen, setUpgradePopupOpen] = useState(false);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
   const streamEndRef = useRef<HTMLDivElement>(null);
 
@@ -600,9 +601,15 @@ export function SaathiDrawer({
   }, [open, isLiveCitizen]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      setUpgradePopupOpen(false);
+      return;
+    }
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        if (upgradePopupOpen) setUpgradePopupOpen(false);
+        else onClose();
+      }
       if (e.key !== 'Tab' || !dialog.current) return;
       const controls = dialog.current.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), [tabindex="0"]');
       const first = controls[0], last = controls[controls.length - 1];
@@ -611,7 +618,7 @@ export function SaathiDrawer({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+  }, [open, onClose, upgradePopupOpen]);
 
   const starterPrompts = prompts[lang].map(label => ({ label, query: label }));
   if (!isLiveCitizen && lang === 'en') starterPrompts.push({ label: 'Test unknown detail (hostel mess fee)', query: 'What is the exact hostel mess fee reimbursement?' });
@@ -701,31 +708,44 @@ export function SaathiDrawer({
         },
         { idempotencyKey }
       );
-      const firstDiscussed = r.schemesDiscussed?.[0]?.id;
+      const isPlanLimit = r.mode === 'verified_template_plan_limit';
+      const firstDiscussed = isPlanLimit ? undefined : r.schemesDiscussed?.[0]?.id;
       const modelTag = r.timings?.model ? String(r.timings.model) : undefined;
+      const limitCount = r.quota?.limit ?? billingStatus?.usage?.features?.aiAssistant?.limit ?? 5;
+      const lockedText =
+        lang === 'hi'
+          ? `आपने आज के सभी ${limitCount}/${limitCount} मुफ़्त Gemini AI चैट उपयोग कर लिए हैं। आगे AI जवाब पाने के लिए FairShare Plus (Pro) प्लान लें।`
+          : lang === 'pa'
+            ? `ਤੁਸੀਂ ਅੱਜ ਦੇ ਸਾਰੇ ${limitCount}/${limitCount} ਮੁਫ਼ਤ Gemini AI ਚੈਟ ਵਰਤ ਲਏ ਹਨ। ਅੱਗੇ AI ਜਵਾਬ ਲੈਣ ਲਈ FairShare Plus (Pro) ਪਲਾਨ ਲਓ।`
+            : `You have used all ${limitCount}/${limitCount} daily AI chats on the Free plan. Upgrade to FairShare Plus (Pro) to continue getting Gemini AI replies.`;
       const botMsg: SaathiMessage = {
         id: `s-${Date.now() + 1}`,
         role: 'saathi',
-        text: r.answer,
-        followUp: r.followUp,
-        openProfile: !memberId && r.navigateTo?.route === "profile",
+        text: isPlanLimit ? lockedText : r.answer,
+        followUp: isPlanLimit ? undefined : r.followUp,
+        openProfile: !isPlanLimit && !memberId && r.navigateTo?.route === "profile",
         modeLabel: ASSISTANT_MODE_LABELS[r.mode] ?? r.mode,
-        modelTag,
+        modelTag: isPlanLimit ? undefined : modelTag,
         grounded: r.grounded,
-        groundingNote: r.groundingNote ?? null,
+        groundingNote: isPlanLimit ? null : (r.groundingNote ?? null),
         note: r.note ?? null,
         quota: r.quota ?? null,
-        offerUpgrade: r.mode === 'verified_template_plan_limit',
-        silenceNotice: r.fallbackReason
-          ? `Fallback: ${r.fallbackReason}`
-          : r.grounded === false
-            ? 'Unverified against cited official passages'
-            : undefined,
-        citations: r.citations ?? [],
+        offerUpgrade: isPlanLimit,
+        silenceNotice: isPlanLimit
+          ? undefined
+          : r.fallbackReason
+            ? `Fallback: ${r.fallbackReason}`
+            : r.grounded === false
+              ? 'Unverified against cited official passages'
+              : undefined,
+        citations: isPlanLimit ? [] : (r.citations ?? []),
         actionSchemeId: r.intent === "CLARIFY" ? undefined : firstDiscussed,
         actionTab: r.intent === 'HOW_TO_APPLY' ? 'apply' : 'why',
       };
       setMessages((prev) => [...prev, botMsg]);
+      if (isPlanLimit) {
+        setUpgradePopupOpen(true);
+      }
 
       if (r.quota) {
         const next = applyQuotaSnapshot(billingStatus, r.quota);
@@ -1407,6 +1427,90 @@ export function SaathiDrawer({
                   <Send size={16} aria-hidden="true" />
                 </button>
               </form>
+            )}
+
+            {upgradePopupOpen && (
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="saathi-upgrade-title"
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  background: 'rgba(17, 24, 39, 0.56)',
+                  display: 'grid',
+                  placeItems: 'center',
+                  padding: '1.25rem',
+                  zIndex: 20,
+                }}
+              >
+                <div
+                  className="surface-panel"
+                  style={{
+                    width: '100%',
+                    maxWidth: '380px',
+                    padding: '20px',
+                    background: 'var(--bg-surface)',
+                    border: '1px solid var(--border-strong)',
+                    borderRadius: 'var(--radius-md)',
+                    display: 'grid',
+                    gap: '12px',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                    <span className="badge badge-marigold">Daily AI Limit Reached</span>
+                    <button
+                      type="button"
+                      className="btn btn-ghost"
+                      style={{ minHeight: '30px', padding: '0.2rem 0.45rem' }}
+                      aria-label="Close upgrade prompt"
+                      onClick={() => setUpgradePopupOpen(false)}
+                    >
+                      <X size={16} aria-hidden="true" />
+                    </button>
+                  </div>
+                  <h3 id="saathi-upgrade-title" style={{ margin: 0, fontSize: '1.15rem' }}>
+                    {lang === 'hi'
+                      ? 'FairShare Plus (Pro) प्लान लें'
+                      : lang === 'pa'
+                        ? 'FairShare Plus (Pro) ਪਲਾਨ ਲਓ'
+                        : 'Upgrade to FairShare Plus (Pro)'}
+                  </h3>
+                  <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--ink-secondary)' }}>
+                    {lang === 'hi'
+                      ? 'आपके फ्री प्लान की दैनिक Gemini AI सीमा पूरी हो गई है। अधिक दैनिक AI जवाब और पोर्टफोलियो रिपोर्ट पाने के लिए Plus/Pro प्लान लें।'
+                      : lang === 'pa'
+                        ? 'ਤੁਹਾਡੇ ਮੁਫ਼ਤ ਪਲਾਨ ਦੀ ਰੋਜ਼ਾਨਾ Gemini AI ਸੀਮਾ ਪੂਰੀ ਹੋ ਗਈ ਹੈ। ਹੋਰ ਰੋਜ਼ਾਨਾ AI ਜਵਾਬ ਅਤੇ ਪੋਰਟਫੋਲੀਓ ਰਿਪੋਰਟ ਲਈ Plus/Pro ਪਲਾਨ ਲਓ।'
+                        : 'You have used all daily Gemini AI chats included in your Free plan. Upgrade to FairShare Plus (Pro) to continue getting Gemini AI responses.'}
+                  </p>
+                  <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className="btn btn-ghost"
+                      onClick={() => setUpgradePopupOpen(false)}
+                    >
+                      {lang === 'hi' ? 'बाद में' : lang === 'pa' ? 'ਬਾਅਦ ਵਿੱਚ' : 'Maybe later'}
+                    </button>
+                    {onOpenPricing && (
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        onClick={() => {
+                          setUpgradePopupOpen(false);
+                          onClose();
+                          onOpenPricing();
+                        }}
+                      >
+                        {lang === 'hi'
+                          ? 'Plus / Pro प्लान देखें'
+                          : lang === 'pa'
+                            ? 'Plus / Pro ਪਲਾਨ ਦੇਖੋ'
+                            : 'Get Plus / Pro plan'}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
             )}
           </motion.aside>
         </motion.div>
