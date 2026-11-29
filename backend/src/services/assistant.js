@@ -259,7 +259,9 @@ export function makeAssistant({ ai, translator, store, deadlineMs=3000, catalog:
   // Live government catalogue (browsable discovered schemes). Used only to name official entries
   // when no curated scheme matches; never for eligibility decisions.
   let catalog = initialCatalog;
-  async function templateAnswer({ intent, focus, evaluations, language, schemes, profile, now, message = "", catalogHits = null, smallTalk = null, pmayClarify = false, variantHint = null }) {
+  // Enriched (official page fetched, evidence-validated, PENDING_REVIEW) schemes: explain only.
+  let enrichment = null;
+  async function templateAnswer({ intent, focus, evaluations, language, schemes, profile, now, message = "", catalogHits = null, smallTalk = null, pmayClarify = false, variantHint = null, enrichedHits = [] }) {
     const L = T[language] ?? T.en;
     const N = NEXT[language] ?? NEXT.en;
     const lines = [];
@@ -317,7 +319,16 @@ export function makeAssistant({ ai, translator, store, deadlineMs=3000, catalog:
       lines.push(F.PMAY_CLARIFY, `1. ${F.PMAY_URBAN}`, `2. ${F.PMAY_GRAMIN}`, F.PMAY_ASK);
     } else if (intent === "CATALOG" || (intent === "UNAVAILABLE" && catalogHits?.length)) {
       const hits = catalogHits ?? [];
-      if (!hits.length) lines.push(F.CATALOG_NONE);
+      // Enriched schemes first: official summary + verbatim-validated benefit quotes, never eligibility.
+      for (const e of enrichedHits.slice(0, 2)) {
+        lines.push(e.name);
+        if (e.summary && e.summary !== "Pending review") lines.push(e.summary);
+        for (const b of e.benefits) lines.push(`${F.OVERVIEW_BENEFIT}: ${b.citation.quote}${cite(b.citation)}`);
+        lines.push(`${F.OVERVIEW_SOURCE}: ${e.sourceUrl}`);
+        lines.push({ en: "FairShare took this from the official page, but its eligibility rules are still under review, so I can't say whether you qualify.", hi: "यह जानकारी सरकारी पेज से ली गई है, पर इसके पात्रता नियम अभी समीक्षा में हैं, इसलिए मैं नहीं बता सकता कि आप पात्र हैं या नहीं।", pa: "ਇਹ ਜਾਣਕਾਰੀ ਸਰਕਾਰੀ ਪੰਨੇ ਤੋਂ ਲਈ ਗਈ ਹੈ, ਪਰ ਇਸਦੇ ਯੋਗਤਾ ਨਿਯਮ ਹਾਲੇ ਸਮੀਖਿਆ ਅਧੀਨ ਹਨ, ਇਸ ਲਈ ਮੈਂ ਨਹੀਂ ਦੱਸ ਸਕਦਾ ਕਿ ਤੁਸੀਂ ਯੋਗ ਹੋ ਜਾਂ ਨਹੀਂ।" }[language] ?? "FairShare took this from the official page, but its eligibility rules are still under review, so I can't say whether you qualify.");
+      }
+      if (enrichedHits.length && !hits.length) { /* enriched answer stands alone */ }
+      else if (!hits.length) lines.push(F.CATALOG_NONE);
       else {
         lines.push(F.CATALOG_FOUND);
         hits.slice(0, 5).forEach((h, i) => lines.push(`${i + 1}. ${h.name}${h.state ? ` (${STATES[h.state] ?? h.state})` : h.level === "CENTRAL" ? " (Central)" : ""}${h.ministry ? ` — ${h.ministry}` : ""}`));
@@ -663,6 +674,7 @@ export function makeAssistant({ ai, translator, store, deadlineMs=3000, catalog:
     // Live catalogue: name official entries for marriage-type or unknown-scheme questions instead
     // of guessing. Entries are from official registers; eligibility is explicitly not verified.
     let catalogHits = null;
+    let enrichedHits = [];
     // Follow-up to "Which State do you live in?": repeat the previous catalogue search for that State.
     const askedState = Object.values(frames).some((f) => f.CATALOG_ASK_STATE && lastReply.includes(f.CATALOG_ASK_STATE));
     const stateReply = askedState ? Object.entries(STATES).find(([code, name]) => new RegExp(`^\\s*(?:${name}|${code})\\s*[.!]?\\s*$`, "i").test(message)) : null;
@@ -680,8 +692,9 @@ export function makeAssistant({ ai, translator, store, deadlineMs=3000, catalog:
           hits = stateReply ? local : local.length ? local : hits;
         }
         catalogHits = hits;
+        if (enrichment) enrichedHits = await enrichment.lookup(marriage ? "marriage" : catalogQuery).catch(() => []);
         mark("catalogMs", t);
-        if (!hits.length && intent === "OVERVIEW" && !isGovernmentRelevant(catalogQuery, schemes, history)) {
+        if (!hits.length && !enrichedHits.length && intent === "OVERVIEW" && !isGovernmentRelevant(catalogQuery, schemes, history)) {
           intent = "HELP";
           focus = [];
         } else if (intent !== "UNAVAILABLE") {
@@ -696,7 +709,7 @@ export function makeAssistant({ ai, translator, store, deadlineMs=3000, catalog:
     // 1. Deterministic, cited answer for recognised intents (no generative AI involved).
     if (intent) {
       t = performance.now();
-      const out = await templateAnswer({ intent, focus, evaluations, language, schemes, profile: stateReply ? catalogProfile : profile, now, message, catalogHits, smallTalk, pmayClarify, variantHint: variant });
+      const out = await templateAnswer({ intent, focus, evaluations, language, schemes, profile: stateReply ? catalogProfile : profile, now, message, catalogHits, smallTalk, pmayClarify, variantHint: variant, enrichedHits });
       mark("templateMs", t);
       // Fractional credits: greetings/acknowledgements cost the small-talk rate (default 0.5).
       // Verified answers and refusals are free. If the balance is exhausted the greeting is still
@@ -877,7 +890,7 @@ export function makeAssistant({ ai, translator, store, deadlineMs=3000, catalog:
     return { language, translated: t.translated, provider: t.provider, steps: TOUR_STEPS.map((s, i) => ({ ...s, text: t.texts[i], route: s.target, routeDescription: ROUTES[s.target] })) };
   }
 
-  return { chat, tour, attachCatalog: (c) => { catalog = c; } };
+  return { chat, tour, attachCatalog: (c) => { catalog = c; }, attachEnrichment: (e) => { enrichment = e; } };
 }
 
 /** Quota as the citizen should see it after any release (uncharged requests do not count). */

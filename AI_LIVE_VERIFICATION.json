@@ -1,13 +1,13 @@
 {
-  "at": "2026-11-29T05:49:43.555Z",
+  "at": "2026-11-29T06:33:42.909Z",
   "checks": [
     {
       "name": "gemini-model-available",
-      "model": "gemini-4-hydrogen",
+      "model": "gemini-3.1-flash-lite",
       "httpStatus": 200,
       "available": true,
-      "reportedId": "models/gemini-4-hydrogen",
-      "latencyMs": 574
+      "reportedId": "models/gemini-3.1-flash-lite",
+      "latencyMs": 257
     },
     {
       "name": "gemini-fallback-model-available",
@@ -15,7 +15,7 @@
       "httpStatus": 200,
       "available": true,
       "reportedId": "models/gemini-3.8-flash",
-      "latencyMs": 143
+      "latencyMs": 161
     },
     {
       "name": "gemini-fallback-model-available",
@@ -23,7 +23,7 @@
       "httpStatus": 200,
       "available": true,
       "reportedId": "models/gemini-3.5-flash",
-      "latencyMs": 371
+      "latencyMs": 459
     },
     {
       "name": "gemini-fallback-model-available",
@@ -31,7 +31,7 @@
       "httpStatus": 200,
       "available": true,
       "reportedId": "models/gemini-3.1-flash-lite",
-      "latencyMs": 501
+      "latencyMs": 135
     },
     {
       "name": "groq-model-available",
@@ -39,21 +39,21 @@
       "httpStatus": 200,
       "available": true,
       "reportedId": "GPT OSS 20B",
-      "latencyMs": 336
+      "latencyMs": 312
     },
     {
       "name": "live-gemini-primary",
-      "mode": "verified_template_after_rejection",
-      "model": "groq/openai/gpt-oss-20b",
+      "mode": "ai",
+      "model": "gemini-3.1-flash-lite",
       "grounded": true,
-      "citations": 4,
-      "fallbackReason": "UNSUPPORTED_CLAIMS",
-      "providerCalls": 2,
-      "failures": 1,
-      "lastError": "QUOTA_EXHAUSTED",
-      "latencyMs": 1179,
-      "modelMs": 1168,
-      "answerPreview": "1. Pradhan Mantri Suraksha Bima Yojana (PMSBY) — More profile answers are needed to confirm your eligibility (open your Profile to update). — Benefit of Rs. 2 L"
+      "citations": 9,
+      "fallbackReason": null,
+      "providerCalls": 1,
+      "failures": 0,
+      "lastError": null,
+      "latencyMs": 2945,
+      "modelMs": 2935,
+      "answerPreview": "Both schemes offer valuable insurance coverage for individuals in your age group. The Pradhan Mantri Suraksha Bima Yojana (PMSBY) provides Rs. 2 Lakh for death "
     },
     {
       "name": "live-gemini-direct:gemini-3.1-flash-lite",
@@ -65,9 +65,9 @@
       "providerCalls": 1,
       "failures": 0,
       "lastError": null,
-      "latencyMs": 2440,
-      "modelMs": 2438,
-      "answerPreview": "The Pradhan Mantri Suraksha Bima Yojana (PMSBY) and Pradhan Mantri Jeevan Jyoti Bima Yojana (PMJJBY) are both insurance schemes that require a bank account for "
+      "latencyMs": 1815,
+      "modelMs": 1812,
+      "answerPreview": "Both Pradhan Mantri Suraksha Bima Yojana (PMSBY) and Pradhan Mantri Jeevan Jyoti Bima Yojana (PMJJBY) provide insurance coverage through bank-linked auto-debit "
     },
     {
       "name": "live-groq-only",
@@ -80,22 +80,22 @@
       "failures": 0,
       "lastError": null,
       "latencyMs": 1091,
-      "modelMs": 1088,
+      "modelMs": 1089,
       "answerPreview": "Atal Pension Yojana (APY) and Pradhan Mantri Jan Dhan Yojana (PMJDY) are both government schemes but they serve different purposes. APY is a pension scheme that"
     },
     {
       "name": "live-failover-gemini-to-groq",
-      "mode": "verified_template_after_rejection",
+      "mode": "ai",
       "model": "groq/openai/gpt-oss-20b",
       "grounded": true,
-      "citations": 4,
-      "fallbackReason": "UNSUPPORTED_CLAIMS",
+      "citations": 8,
+      "fallbackReason": null,
       "providerCalls": 2,
       "failures": 1,
       "lastError": "PROVIDER_ERROR",
-      "latencyMs": 1787,
-      "modelMs": 1784,
-      "answerPreview": "1. Pradhan Mantri MUDRA Yojana (PMMY) — More profile answers are needed to confirm your eligibility (open your Profile to update). — Shishu – upto Rs.50,000; Ki"
+      "latencyMs": 1083,
+      "modelMs": 1082,
+      "answerPreview": "Both schemes offer loans to small entrepreneurs, but they differ in focus and terms.\n\n**PM SVANidhi (Street Vendor's AtmaNirbhar Nidhi)**\n1. Targeted specifical"
     },
     {
       "name": "deterministic-fallback-both-fail",
@@ -107,7 +107,7 @@
       "providerCalls": 2,
       "failures": 2,
       "lastError": "PROVIDER_ERROR",
-      "latencyMs": 205,
+      "latencyMs": 195,
       "modelMs": null,
       "answerPreview": "1. Pradhan Mantri Suraksha Bima Yojana (PMSBY) — More profile answers are needed to confirm your eligibility (open your Profile to update). — Benefit of Rs. 2 L"
     }

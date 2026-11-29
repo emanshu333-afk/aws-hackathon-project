@@ -6,7 +6,6 @@ export const ALIASES = {
     "suraksha bima",
     "accident insurance",
     "suraksha insurance",
-    "suraksha yojana",
     "suraksha bima yojana",
     "durghatna bima",
     "सुरक्षा बीमा",

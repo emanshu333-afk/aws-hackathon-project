@@ -85,7 +85,8 @@ export function settings(input = process.env) {
       AI_ATTEMPT_MS:z.coerce.number().int().min(250).max(60000).default(9000),
       CHAT_DEADLINE_MS:z.coerce.number().int().min(1000).max(60000).default(22000),
       GEMINI_API_KEY: optionalSecret,
-      GEMINI_CHAT_MODEL: z.string().regex(/^[a-z0-9.-]+$/).default("gemini-4-hydrogen"),
+      // Unset → same as GEMINI_MODEL (so one model setting controls chat and extraction).
+      GEMINI_CHAT_MODEL: z.string().regex(/^[a-z0-9.-]+$/).optional(),
       GEMINI_MODEL: z.string().regex(/^[a-z0-9.-]+$/).default("gemini-4-hydrogen"),
       GEMINI_FALLBACK_MODELS: list("gemini-3.8-flash,gemini-3.5-flash,gemini-3.1-flash-lite"),
       AI_ENABLED: flag("true"),
@@ -157,5 +158,6 @@ export function settings(input = process.env) {
     throw Error("DEMO_LAB_ENABLED must not be set in production");
   if (!parsed.data.SUPPORTED_LANGUAGES.includes(parsed.data.DEFAULT_LANGUAGE))
     throw Error("DEFAULT_LANGUAGE must be one of SUPPORTED_LANGUAGES");
+  parsed.data.GEMINI_CHAT_MODEL ??= parsed.data.GEMINI_MODEL;
   return parsed.data;
 }

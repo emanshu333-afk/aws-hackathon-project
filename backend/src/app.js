@@ -40,6 +40,7 @@ import { makeFamilyService } from "./services/family.js";
 import { makeBillingService } from "./services/billing.js";
 import { makeCatalogService } from "./services/catalog.js";
 import { makeLinkAudit } from "./services/link-audit.js";
+import { makeEnrichment } from "./services/enrichment.js";
 import { catalogRoutes } from "./modules/catalog/routes.js";
 import { familyRoutes, householdRoutes } from "./modules/family/routes.js";
 import { publicBillingRoutes, citizenBillingRoutes } from "./modules/billing/routes.js";
@@ -80,8 +81,10 @@ export function buildServices(db, config, overrides = {}) {
   const receipts = overrides.receipts ?? makeReceiptService(db, { store, citizen, config });
   const catalog = overrides.catalog ?? makeCatalogService(db, config, { fetchImpl: overrides.catalogFetch, notifications, store, log });
   assistant.attachCatalog?.(catalog);
+  const enrichment = overrides.enrichment ?? makeEnrichment(db, config, { ingestion, store, log });
+  assistant.attachEnrichment?.(enrichment);
   const linkAudit = overrides.linkAudit ?? makeLinkAudit(db, config, { fetchImpl: overrides.linkFetch });
-  return { linkAudit, db, config, vault, ai, translator, dataGov, store, sources, citizen, documents, assistant, portfolioCompare, ingestion, receipts, economics, notifications, family, billing, catalog };
+  return { enrichment, linkAudit, db, config, vault, ai, translator, dataGov, store, sources, citizen, documents, assistant, portfolioCompare, ingestion, receipts, economics, notifications, family, billing, catalog };
 }
 
 export function createApp(db, config, overrides = {}) {

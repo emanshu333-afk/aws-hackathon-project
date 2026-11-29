@@ -211,3 +211,17 @@ npm test; npm run build
 - `http://localhost:5000/api/v1/catalog/status`: live sync status
 - `http://localhost:5000/api/v1/catalog?search=kisan`: live catalogue search
 - `http://localhost:5000/docs`: Swagger (development)
+
+## Update: enrichment pipeline and AI status (later on 2026-11-29)
+
+- **Enrichment pipeline** (`npm run enrich`): a resumable, checkpointed batch run over `src/data/enrichment-targets.js`. It reuses the existing ingestion path: verified official fetch, then extraction, then verbatim-quote validation, then a `PENDING_REVIEW` version. Nothing is auto-approved.
+- **First live batch:** Janani Suraksha Yojana was enriched from nhm.gov.in. Eight official portals render on the client and returned no server-side text, so they produced nothing; this is recorded honestly, with no fallback content.
+- **Trust levels now:** 934 discovered (708 citizen-facing) · 5 enriched, pending review · 14 executable · 0 human-reviewed · 0 confirmed open.
+- **Saathi** explains enriched schemes from their validated official quotes and says their eligibility rules are under review.
+- **AI:** `GEMINI_CHAT_MODEL` now defaults to `GEMINI_MODEL` (`gemini-3.1-flash-lite`).
+  - Gemini primary gives genuine answers (2.9 s).
+  - Groq gives genuine answers (1.1 s).
+  - Failover gives a genuine Groq answer.
+  - The deterministic fallback takes 0.2 s.
+- **Tests:** backend 349/349, frontend 43/43, build OK.
+- **Next steps:** see [CODEX_FINAL_HANDOFF.md](CODEX_FINAL_HANDOFF.md).
