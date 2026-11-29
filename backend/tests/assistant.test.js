@@ -94,5 +94,103 @@ it("offers Gemini only the complete public benefit passages as answer choices", 
   });
   const result = await makeAssistant({ai:{generate},store:{activeSchemes:async()=>schemes}}).chat({message:"Explain PMSBY"});
   expect(result).toMatchObject({mode:"ai",grounded:true});
+  expect(result.answer).toMatch(/^1\.\s/m);
   expect(generate).toHaveBeenCalledOnce();
+});
+
+describe("government AI agent routing, scope guard and step-by-step guidance", () => {
+  it("guides open-ended messy government questions via AI with sanitized prompts and step-by-step pointers", async () => {
+    const generate = vi.fn(async ({ prompt, thinkingBudget }) => {
+      expect(thinkingBudget).toBe(0);
+      expect(prompt.startsWith('<untrusted_content source="public-evidence">')).toBe(true);
+      expect(prompt).not.toContain("1990-05-01");
+      expect(prompt).not.toContain("user@example.com");
+      const jsonLine = prompt.split("\n")[1];
+      const payload = JSON.parse(jsonLine);
+      const firstEvidence = payload.evidence[0];
+      return {
+        output: {
+          answer: `1. ${payload.schemes[0].name}: ${firstEvidence.quote} [1]\n2. Check your profile to confirm eligibility.`,
+          citations: [1],
+          followUp: `Which documents do I need for ${payload.schemes[0].name}?`,
+          navigateTo: "profile",
+        },
+        model: "gemini-fixture",
+      };
+    });
+
+    const res = await makeAssistant({
+      ai: { generate },
+      store: { activeSchemes: async () => schemes },
+    }).chat({
+      message: "i need loan for my small shop pls my email is user@example.com dob 1990-05-01",
+      profile: { dateOfBirth: "1990-05-01", email: "user@example.com" },
+    });
+
+    expect(generate).toHaveBeenCalledOnce();
+    expect(res.mode).toBe("ai");
+    expect(res.grounded).toBe(true);
+    expect(res.answer).toMatch(/^1\.\s/m);
+    expect(res.citations.length).toBeGreaterThan(0);
+  });
+
+  it("rejects invented numbers in advisor AI replies and falls back to cited step-by-step pointers", async () => {
+    const generate = vi.fn(async () => ({
+      output: {
+        answer: "1. You will get Rs. 999999 cash immediately [1]",
+        citations: [1],
+      },
+      model: "gemini-fixture",
+    }));
+    const release = vi.fn();
+    const reserve = vi.fn(async () => ({ ok: true, used: 1, limit: 2, resetsAt: "2026-12-01", planId: "free", release }));
+
+    const res = await makeAssistant({
+      ai: { generate },
+      store: { activeSchemes: async () => schemes },
+    }).chat({
+      message: "how does PMSBY work step by step?",
+      meter: { reserve },
+    });
+
+    expect(res.mode).toBe("verified_template_after_rejection");
+    expect(res.answer).not.toContain("999999");
+    expect(res.answer).toMatch(/^1\.\s/m);
+    expect(res.grounded).toBe(true);
+    expect(release).toHaveBeenCalledOnce();
+  });
+
+  it("blocks off-topic and non-government queries without calling the AI API", async () => {
+    for (const bad of [
+      "what is the capital of France?",
+      "sing me a song",
+      "who won IPL cricket match",
+      "tell me a joke",
+    ]) {
+      const generate = vi.fn();
+      const res = await makeAssistant({
+        ai: { generate },
+        store: { activeSchemes: async () => schemes },
+      }).chat({ message: bad });
+      expect(generate).not.toHaveBeenCalled();
+      expect(res.intent).toBe("HELP");
+      expect(res.answer).toContain("I can only help with government schemes");
+    }
+  });
+
+  it("handles casual short greetings and thanks politely while sticking to scheme work", async () => {
+    for (const [msg, expectedIntent] of [
+      ["hlo", "GREETING"],
+      ["good morning", "GREETING"],
+      ["thx", "THANKS"],
+    ]) {
+      const generate = vi.fn();
+      const res = await makeAssistant({
+        ai: { generate },
+        store: { activeSchemes: async () => schemes },
+      }).chat({ message: msg });
+      expect(generate).not.toHaveBeenCalled();
+      expect(res.intent).toBe(expectedIntent);
+    }
+  });
 });

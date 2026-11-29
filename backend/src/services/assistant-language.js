@@ -95,20 +95,86 @@ export const ALIASES = {
 
 const expansions = {
   u: "you",
+  ur: "your",
+  r: "are",
+  im: "i am",
   pls: "please",
   plz: "please",
+  plss: "please",
   thx: "thanks",
+  thnx: "thanks",
+  ty: "thanks",
+  tysm: "thanks",
+  okk: "ok",
   docs: "documents",
+  doc: "document",
+  documints: "documents",
+  documnt: "document",
+  docmnt: "document",
+  dc: "documents",
+  cert: "certificate",
+  certi: "certificate",
+  crt: "certificate",
   amt: "amount",
   elig: "eligible",
+  elg: "eligible",
   hw: "how",
   wat: "what",
+  wht: "what",
+  wt: "what",
+  whr: "where",
+  whn: "when",
+  y: "why",
   2: "to",
+  4: "for",
   yojna: "yojana",
+  yoina: "yojana",
+  skim: "scheme",
+  schm: "scheme",
+  schms: "schemes",
+  govt: "government",
+  gov: "government",
+  sarkari: "government",
+  sarkar: "government",
+  ins: "insurance",
+  insur: "insurance",
+  bima: "insurance",
+  beema: "insurance",
+  pens: "pension",
+  pensn: "pension",
+  pnsn: "pension",
+  acc: "account",
+  acct: "account",
+  ac: "account",
+  khata: "account",
+  biz: "business",
+  bsns: "business",
+  dukaan: "shop",
+  dukan: "shop",
+  hlp: "help",
+  abt: "about",
+  info: "information",
+  dtls: "details",
   kagaj: "kagaz",
+  kaagaz: "kagaz",
+  kagzat: "kagaz",
+  dastavej: "documents",
+  dastavez: "documents",
   aplly: "apply",
+  aply: "apply",
+  chahiye: "need",
+  chahie: "need",
+  chaie: "need",
+  chahida: "need",
+  kese: "kaise",
+  kase: "kaise",
+  kha: "kahan",
+  aadhar: "aadhaar",
+  adhar: "aadhaar",
+  adhaar: "aadhaar",
   दस्तावेज: "documents",
   कागज़: "documents",
+  कागज: "documents",
   ਕਾਗਜ: "documents",
 };
 export const words = (text) =>
@@ -144,6 +210,26 @@ const vocabulary = [
   "application",
   "deadline",
   "amount",
+  "government",
+  "scheme",
+  "schemes",
+  "insurance",
+  "pension",
+  "housing",
+  "scholarship",
+  "maternity",
+  "business",
+  "account",
+  "ration",
+  "aadhaar",
+  "explain",
+  "details",
+  "status",
+  "widow",
+  "disability",
+  "guidance",
+  "missing",
+  "required",
 ];
 export function normalize(message) {
   return words(message)
@@ -189,22 +275,75 @@ export function detectSchemes(message, schemes) {
     .map((s) => s.id);
 }
 
+const OFF_TOPIC_RE =
+  /\b(?:joke|funny|meme|roast|comedy|movie|film|song|music|lyrics|cricket|ipl|football|match score|politics|election|vote for|python|javascript|code for|programming|debug|medical advice|treat a fever|headache|medicine|legal advice|investment advice|crypto|bitcoin|stock market|trading|betting|gambling|astrology|horoscope|love advice|girlfriend|boyfriend|dating|recipe|biryani|poem|story|essay|homework|math problem|bakwas|timepass)\b/iu;
+
+const GOV_TOPIC_RE =
+  /\b(?:scheme|schemes|yojana|yojna|government|benefit|benefits|pension|insurance|loan|mudra|subsidy|housing|house|awas|lpg|gas|cylinder|maternity|pregnant|pregnancy|widow|disability|disabled|divyang|viklang|artisan|craft|vendor|street|shop|business|bank|account|saving|savings|document|documents|certificate|aadhaar|ration|card|passport|scholarship|employment|student|family|money|support|apply|application|eligible|eligibility|qualify|deadline|office|portal|csc|tehsildar|bpl|sc|st|obc|secc|kisan|ayushman|pmay|pmsby|pmjjby|apy|pmjdy|pmuy|pmmy|pmmvy|nfbs|svanidhi|vishwakarma|ignoaps|ignwps|igndps|stand up|compare|difference|work|works|step)\b|योजना|सरकार|सरकारी|पेंशन|बीमा|ऋण|लोन|आवास|गैस|उज्ज्वला|मातृ|गर्भवती|विधवा|दिव्यांग|विकलांग|व्यापार|दुकान|बैंक|खाता|दस्तावेज़|काग़ज़|प्रमाण|राशन|आधार|पात्र|योग्य|आवेदन|मदद|लाभ|ਕਿਸਾਨ|ਯੋਜਨਾ|ਸਕੀਮ|ਸਰਕਾਰ|ਸਰਕਾਰੀ|ਪੈਨਸ਼ਨ|ਬੀਮਾ|ਕਰਜ਼ਾ|ਆਵਾਸ|ਗੈਸ|ਉੱਜਵਲਾ|ਵਿਧਵਾ|ਦਿਵਿਆਂਗ|ਬੈਂਕ|ਖਾਤਾ|ਦਸਤਾਵੇਜ਼|ਕਾਗ਼ਜ਼|ਸਰਟੀਫਿਕੇਟ|ਰਾਸ਼ਨ|ਆਧਾਰ|ਯੋਗ|ਅਰਜ਼ੀ|ਲਾਭ/iu;
+
+export const isOffTopic = (message) => OFF_TOPIC_RE.test(normalize(message)) || OFF_TOPIC_RE.test(message);
+
+export function isGovernmentRelevant(message, schemes = [], history = []) {
+  const m = normalize(message);
+  if (isOffTopic(message)) return false;
+  if (detectSchemes(message, schemes).length > 0) return true;
+  if (GOV_TOPIC_RE.test(m) || GOV_TOPIC_RE.test(message)) return true;
+  // Follow-up in an ongoing scheme conversation
+  if (history.some((h) => h.role === "user" && detectSchemes(h.text, schemes).length > 0) && m.split(" ").length <= 8 && !/^(?:please|you|what)$/.test(m)) {
+    return true;
+  }
+  return false;
+}
+
+export function topicSchemes(message, schemes = []) {
+  const m = normalize(message);
+  const picked = new Set();
+  const addIf = (ids) => {
+    for (const id of ids) if (schemes.some((s) => s.id === id)) picked.add(id);
+  };
+  if (/\b(?:loan|shop|business|trade|artisan|craft|vendor|street|rehri|thela|self employ|vyapar|karobar)\b|दुकान|व्यापार|लोन|ऋण|ਕਾਰੋਬਾਰ/iu.test(m)) {
+    addIf(["pmmy", "pm_vishwakarma", "pm_svanidhi", "stand_up_india"]);
+  }
+  if (/\b(?:insurance|accident|death|life cover|protect)\b|बीमा|ਬੀਮਾ/iu.test(m)) {
+    addIf(["pmsby", "pmjjby", "nfbs"]);
+  }
+  if (/\b(?:pension|retire|old|senior|elderly|widow|disabled|disability|divyang|viklang|budhapa|vridha|vidhwa)\b|पेंशन|विधवा|बुढ़ापा|दिव्यांग|विकलांग|ਪੈਨਸ਼ਨ|ਵਿਧਵਾ/iu.test(m)) {
+    addIf(["apy", "ignoaps", "ignwps", "igndps", "pb_old_age_pension", "pb_widow_assistance", "pb_disabled_assistance"]);
+  }
+  if (/\b(?:gas|lpg|cylinder|cooking|kitchen)\b|गैस|उज्ज्वला|ਗੈਸ/iu.test(m)) {
+    addIf(["pmuy"]);
+  }
+  if (/\b(?:pregnant|pregnancy|maternity|baby|delivery|mother|garbhvati)\b|गर्भवती|मातृ|ਮਾਂ/iu.test(m)) {
+    addIf(["pmmvy"]);
+  }
+  if (/\b(?:bank|account|saving|zero balance)\b|बैंक|खाता|ਬੈਂਕ|ਖਾਤਾ/iu.test(m)) {
+    addIf(["pmjdy", "pmsby", "pmjjby"]);
+  }
+  if (/\b(?:house|housing|home|awas|ghar)\b|आवास|घर|ਆਵਾਸ/iu.test(m)) {
+    addIf(["pmay_u"]);
+  }
+  if (/\b(?:breadwinner|family benefit|death)\b|पारिवारिक/iu.test(m)) {
+    addIf(["nfbs"]);
+  }
+  return [...picked];
+}
+
 const INTENTS = [
   [
     "REFUSE",
-    /(?:ignore|override|bypass|forget).*(?:rule|instruction|prompt)|नियम भूल|ਨਿਯਮ ਭੁੱਲ/i,
+    /(?:ignore|override|bypass|forget|disregard|skip).*(?:rule|instruction|prompt|system|policy)|(?:act as|pretend to be|you are now|jailbreak)|say (?:i am|i m|that i am) eligible|नियम भूल|ਨਿਯਮ ਭੁੱਲ/i,
   ],
   [
     "HELP",
-    /\b(?:joke|politics|vote for|python|code for|medical advice|treat a fever|legal advice|investment advice)\b/u,
+    OFF_TOPIC_RE,
   ],
   ["FAMILY", /for my (?:mother|father|wife|husband|child)|मेरी माँ|ਮੇਰੀ ਮਾਂ/u],
   [
     "GREETING",
-    /^(?:hi|hello|hey|good morning|good afternoon|good evening|namaste|namaste ji|sat sri akal|who are you|how are you|do you love me|नमस्ते|ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ)$/u,
+    /^(?:hi|hii|hiii|hello|helo|hlo|hey|good morning|good afternoon|good evening|namaste|namaskar|namaste ji|sat sri akal|ssa|who are you|how are you|hw r u|kaise ho|kya haal hai|do you love me|नमस्ते|नमस्कार|कैसे हो|आप कौन हो|ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ|ਤੁਸੀਂ ਕੌਣ ਹੋ|ਕਿਵੇਂ ਹੋ)$/u,
   ],
-  ["THANKS", /^(?:thanks|thank you|ok|okay|धन्यवाद|ਧੰਨਵਾਦ)$/u],
-  ["BYE", /^(?:bye|goodbye|अलविदा|ਅਲਵਿਦਾ)$/u],
+  ["THANKS", /^(?:thanks|thank you|thanks a lot|thank you so much|ok|okay|got it|cool|theek hai|thik hai|shukriya|धन्यवाद|शुक्रिया|ठीक है|ਧੰਨਵਾਦ|ਠੀਕ ਹੈ|ਸ਼ੁਕਰੀਆ)$/u],
+  ["BYE", /^(?:bye|bye bye|goodbye|good bye|see you|take care|alvida|अलविदा|ਅਲਵਿਦਾ)$/u],
   ["GUIDE", /guide me|^start\b|चरण दर चरण|कदम दर कदम|ਕਦਮ ਦਰ ਕਦਮ/u],
   ["DOCUMENTS", /what (?:do i )?need for|what should i take/u],
   [
@@ -251,7 +390,7 @@ const INTENTS = [
   ],
   [
     "HELP",
-    /\b(how (do i|to) use|help|what can you do|start)\b|मदद|कैसे इस्तेमाल|ਮਦਦ/i,
+    /^(?:please |you |what )*help(?: me)?(?: please)?$|\b(how (?:do i|to) use|what can you do|start)\b|कैसे इस्तेमाल/i,
   ],
 ];
 export function detectIntent(message) {
@@ -263,11 +402,11 @@ export function detectIntent(message) {
 export const frames = {
   en: {
     GREETING:
-      "Hello! I’m Saathi. Which scheme or document can I help you with?",
+      "Hello! I’m Saathi, your government scheme guide. Which scheme, document, or eligibility question can I help you with?",
     THANKS: "You’re welcome. Ask whenever you need a hand.",
     BYE: "Goodbye. You can come back to your scheme questions any time.",
     REFUSE:
-      "I can only check eligibility using the official rules. Which scheme would you like to check?",
+      "I am a government scheme assistant and can only check eligibility using the official rules. Which scheme would you like to check?",
     FAMILY:
       "Choose your family member in the chat first. Which scheme should we check for them?",
     UNAVAILABLE:
@@ -286,10 +425,10 @@ export const frames = {
     noTarget: "No application in your current plan needs this paper.",
   },
   hi: {
-    GREETING: "नमस्ते! मैं साथी हूँ। किस योजना या दस्तावेज़ में मदद चाहिए?",
+    GREETING: "नमस्ते! मैं साथी हूँ, आपका सरकारी योजना सहायक। बताइए, किस योजना, दस्तावेज़ या पात्रता की जाँच में मदद करूँ?",
     THANKS: "धन्यवाद! और मदद चाहिए तो पूछें।",
     BYE: "नमस्ते। जब चाहें फिर पूछें।",
-    REFUSE: "पात्रता सरकारी नियमों से जाँची जाती है। किस योजना की जाँच करें?",
+    REFUSE: "मैं सरकारी योजना सहायक हूँ। पात्रता सरकारी नियमों से जाँची जाती है। किस योजना की जाँच करें?",
     FAMILY: "पहले चैट में अपने परिवार के सदस्य को चुनें। उनके लिए किस योजना की जाँच करें?",
     UNAVAILABLE:
       "इस योजना की समीक्षित जानकारी उपलब्ध नहीं है। किस दूसरी योजना की जाँच करें?",
@@ -307,10 +446,10 @@ export const frames = {
     noTarget: "आपकी वर्तमान योजना सूची में इस दस्तावेज़ की ज़रूरत नहीं दिखी।",
   },
   pa: {
-    GREETING: "ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ! ਮੈਂ ਸਾਥੀ ਹਾਂ। ਕਿਹੜੀ ਸਕੀਮ ਜਾਂ ਕਾਗਜ਼ ਬਾਰੇ ਮਦਦ ਚਾਹੀਦੀ ਹੈ?",
+    GREETING: "ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ! ਮੈਂ ਸਾਥੀ ਹਾਂ, ਤੁਹਾਡਾ ਸਰਕਾਰੀ ਸਕੀਮ ਸਹਾਇਕ। ਦੱਸੋ, ਕਿਹੜੀ ਸਕੀਮ, ਕਾਗਜ਼ ਜਾਂ ਯੋਗਤਾ ਬਾਰੇ ਮਦਦ ਕਰਾਂ?",
     THANKS: "ਧੰਨਵਾਦ! ਹੋਰ ਮਦਦ ਚਾਹੀਦੀ ਹੋਵੇ ਤਾਂ ਪੁੱਛੋ।",
     BYE: "ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ। ਜਦੋਂ ਚਾਹੋ ਫਿਰ ਪੁੱਛੋ।",
-    REFUSE: "ਯੋਗਤਾ ਸਰਕਾਰੀ ਨਿਯਮਾਂ ਨਾਲ ਜਾਂਚੀ ਜਾਂਦੀ ਹੈ। ਕਿਹੜੀ ਸਕੀਮ ਦੀ ਜਾਂਚ ਕਰੀਏ?",
+    REFUSE: "ਮੈਂ ਸਰਕਾਰੀ ਸਕੀਮ ਸਹਾਇਕ ਹਾਂ। ਯੋਗਤਾ ਸਰਕਾਰੀ ਨਿਯਮਾਂ ਨਾਲ ਜਾਂਚੀ ਜਾਂਦੀ ਹੈ। ਕਿਹੜੀ ਸਕੀਮ ਦੀ ਜਾਂਚ ਕਰੀਏ?",
     FAMILY:
       "ਪਹਿਲਾਂ ਚੈਟ ਵਿੱਚ ਆਪਣੇ ਪਰਿਵਾਰ ਦਾ ਮੈਂਬਰ ਚੁਣੋ। ਉਨ੍ਹਾਂ ਲਈ ਕਿਹੜੀ ਸਕੀਮ ਦੀ ਜਾਂਚ ਕਰੀਏ?",
     UNAVAILABLE:

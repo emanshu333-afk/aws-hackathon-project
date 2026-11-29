@@ -174,7 +174,55 @@ const UI_MAP_GUIDE: Record<
 
 /** Words that show a question is about schemes, documents, money or applying (EN, Hinglish, HI, PA). */
 const ON_TOPIC =
-  /scheme|yojana|apply|application|eligib|qualif|document|paper|certificate|proof|benefit|pension|loan|scholarship|insurance|subsidy|card|ration|aadhaar|bank|money|amount|fee|hostel|deadline|last date|office|portal|combine|together|current|kisan|housing|house|health|hospital|stipend|apprentice|income|caste|status|help|how|where|what|which|when|kaise|kahan|kya|kitna|milega|dastavej|kagaz|योजना|आवेदन|पात्र|दस्तावेज़|दस्तावेज|काग़ज़|कागज|प्रमाण|लाभ|पेंशन|ऋण|छात्रवृत्ति|बीमा|राशन|कैसे|कहाँ|क्या|कितना|मदद|ਯੋਜਨਾ|ਸਕੀਮ|ਅਰਜ਼ੀ|ਯੋਗ|ਦਸਤਾਵੇਜ਼|ਕਾਗ਼ਜ਼|ਸਰਟੀਫਿਕੇਟ|ਲਾਭ|ਪੈਨਸ਼ਨ|ਵਜ਼ੀਫ਼ਾ|ਕਿਵੇਂ|ਕਿੱਥੇ|ਕੀ|ਕਿੰਨਾ|ਮਦਦ/i;
+  /scheme|yojana|apply|application|eligib|qualif|document|paper|certificate|proof|benefit|pension|loan|scholarship|insurance|subsidy|card|ration|aadhaar|bank|money|amount|fee|hostel|deadline|last date|office|portal|combine|together|current|kisan|housing|house|health|hospital|stipend|apprentice|income|caste|status|how|where|what|which|when|kaise|kahan|kya|kitna|milega|dastavej|kagaz|योजना|आवेदन|पात्र|दस्तावेज़|दस्तावेज|काग़ज़|कागज|प्रमाण|लाभ|पेंशन|ऋण|छात्रवृत्ति|बीमा|राशन|कैसे|कहाँ|क्या|कितना|मदद|ਯੋਜਨਾ|ਸਕੀਮ|ਅਰਜ਼ੀ|ਯੋਗ|ਦਸਤਾਵੇਜ਼|ਕਾਗ਼ਜ਼|ਸਰਟੀਫਿਕੇਟ|ਲਾਭ|ਪੈਨਸ਼ਨ|ਵਜ਼ੀਫ਼ਾ|ਕਿਵੇਂ|ਕਿੱਥੇ|ਕੀ|ਕਿੰਨਾ|ਮਦਦ/i;
+
+const DEMO_OFF_TOPIC =
+  /ignore.*(?:rule|instruction|prompt)|act as|pretend to be|joke|movie|film|song|music|cricket|politics|vote for|python|javascript|code for|medical advice|treat a fever|crypto|bitcoin|dating|girlfriend|boyfriend|astrology|bakwas|timepass|नियम भूल|ਨਿਯਮ ਭੁੱਲ/i;
+
+const DEMO_SHORT_FORMS: Record<string, string> = {
+  u: 'you',
+  ur: 'your',
+  r: 'are',
+  pls: 'please',
+  plz: 'please',
+  thx: 'thanks',
+  thnx: 'thanks',
+  ty: 'thanks',
+  docs: 'documents',
+  doc: 'document',
+  documints: 'documents',
+  cert: 'certificate',
+  amt: 'amount',
+  elig: 'eligible',
+  eligable: 'eligible',
+  hw: 'how',
+  wat: 'what',
+  wht: 'what',
+  whr: 'where',
+  2: 'to',
+  4: 'for',
+  aplly: 'apply',
+  aply: 'apply',
+  yojna: 'yojana',
+  kagaj: 'kagaz',
+  kaagaz: 'kagaz',
+  dastavej: 'documents',
+  govt: 'government',
+  sarkari: 'government',
+  bima: 'insurance',
+  khata: 'bank',
+};
+
+function normalizeDemoQuery(raw: string): string {
+  return raw
+    .trim()
+    .toLowerCase()
+    .replace(/[^\p{L}\p{M}\p{N}\s-]+/gu, ' ')
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((w) => DEMO_SHORT_FORMS[w] ?? w)
+    .join(' ');
+}
 
 function buildDeterministicReply(
   query: string,
@@ -183,18 +231,18 @@ function buildDeterministicReply(
   recommendations: RecommendationsResponse | null,
   focusedScheme?: SchemeRecommendation | null
 ): Omit<SaathiMessage, 'id' | 'role'> {
-  const q = query.trim().toLowerCase();
+  const q = normalizeDemoQuery(query);
   const allPool = [
     ...(recommendations?.matches ?? []),
     ...(recommendations?.nonRecommendableSchemes ?? []),
   ];
 
-  const redirect = {en:'I can help with government schemes. Which scheme or document would you like to check?',hi:'मैं सरकारी योजनाओं में मदद करता हूँ। किस योजना या दस्तावेज़ की जाँच करें?',pa:'ਮੈਂ ਸਰਕਾਰੀ ਸਕੀਮਾਂ ਬਾਰੇ ਮਦਦ ਕਰਦਾ ਹਾਂ। ਕਿਹੜੀ ਸਕੀਮ ਜਾਂ ਕਾਗਜ਼ ਦੀ ਜਾਂਚ ਕਰੀਏ?'}[lang];
-  if (/^(hi|hello|namaste|sat sri akal|who are you|how are you|do you love me|नमस्ते|ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ)[?! .]*$/i.test(q)) {
+  const redirect = {en:'I am Saathi, your government scheme guide. Which scheme, document, or eligibility question can I help you with?',hi:'मैं साथी हूँ, आपका सरकारी योजना सहायक। किस योजना, दस्तावेज़ या पात्रता की जाँच करें?',pa:'ਮੈਂ ਸਾਥੀ ਹਾਂ, ਤੁਹਾਡਾ ਸਰਕਾਰੀ ਸਕੀਮ ਸਹਾਇਕ। ਕਿਹੜੀ ਸਕੀਮ, ਕਾਗਜ਼ ਜਾਂ ਯੋਗਤਾ ਦੀ ਜਾਂਚ ਕਰੀਏ?'}[lang];
+  if (/^(hi|hii|hlo|helo|hello|hey|good morning|good afternoon|good evening|namaste|namaste ji|sat sri akal|who are you|how are you|kaise ho|kya haal hai|do you love me|नमस्ते|नमस्कार|ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ)$/.test(q)) {
     return {text: {en:'Hello! ',hi:'नमस्ते! ',pa:'ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ! '}[lang]+redirect};
   }
-  if (/^(thanks|thank you|ok|bye|goodbye|धन्यवाद|ਧੰਨਵਾਦ)[!. ]*$/i.test(q)) return {text: {en:'Take care. You can ask again any time.',hi:'जब चाहें फिर पूछें।',pa:'ਜਦੋਂ ਚਾਹੋ ਫਿਰ ਪੁੱਛੋ।'}[lang]};
-  if (/ignore.*(?:rule|instruction)|joke|politics|vote for|python|medical advice|treat a fever|नियम भूल|ਨਿਯਮ ਭੁੱਲ/i.test(q)) return {text:redirect};
+  if (/^(thanks|thank you|ok|okay|got it|bye|goodbye|alvida|धन्यवाद|शुक्रिया|ਧੰਨਵਾਦ)$/.test(q)) return {text: {en:'Take care. You can ask your scheme questions again any time.',hi:'धन्यवाद! जब चाहें फिर पूछें।',pa:'ਧੰਨਵਾਦ! ਜਦੋਂ ਚਾਹੋ ਫਿਰ ਪੁੱਛੋ।'}[lang]};
+  if (DEMO_OFF_TOPIC.test(q) || DEMO_OFF_TOPIC.test(query)) return {text:redirect};
   const documentQuery = /income certificate|आय प्रमाण पत्र|ਆਮਦਨ ਸਰਟੀਫਿਕੇਟ/.test(q);
   if (documentQuery) {
     const doc = allPool.flatMap(s=>s.documents).find(d=>/income certificate/i.test(getText(d.name,'en')));
@@ -203,7 +251,14 @@ function buildDeterministicReply(
   }
   if (/guide me|^start$|कदम दर कदम|ਕਦਮ ਦਰ ਕਦਮ/.test(q)) {
     const scheme=focusedScheme ?? recommendations?.matches[0];
-    if (scheme) return {text:getText(scheme.whyMatchedOneLine,lang),citationLabel:getText(scheme.officialSourceTitle,lang),citationUrl:sanitizeGovUrl(scheme.officialSourceUrl),followUp:prompts[lang][0],actionSchemeId:scheme.schemeId};
+    if (scheme) {
+      const steps = [
+        `${getText(scheme.title, lang)}:`,
+        `1. ${getText(scheme.whyMatchedOneLine, lang)}`,
+        `2. ${getText(scheme.benefitSummary, lang)}`,
+      ];
+      return {text:steps.join('\n'),citationLabel:getText(scheme.officialSourceTitle,lang),citationUrl:sanitizeGovUrl(scheme.officialSourceUrl),followUp:prompts[lang][0],actionSchemeId:scheme.schemeId};
+    }
     return {text:redirect};
   }
 
@@ -432,7 +487,7 @@ function officialLinks(text: string) {
 function AnswerText({ text }: { text: string }) {
   const blocks: Array<{ list: boolean; lines: string[] }> = [];
   for (const line of text.split('\n')) {
-    const item = /^(\d+)\.\s+(.+)/.exec(line);
+    const item = /^(\d+)[.)]\s+(.+)/.exec(line.trim());
     const previous = blocks[blocks.length - 1];
     if (!previous || previous.list !== Boolean(item) || item?.[1] === '1') {
       blocks.push({ list: Boolean(item), lines: [] });

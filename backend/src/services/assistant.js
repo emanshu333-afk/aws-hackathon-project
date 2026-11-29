@@ -1,4 +1,4 @@
-import { detectIntent, detectSchemes, frames, namedDocument, normalize, pmayVariant, words } from "./assistant-language.js";
+import { detectIntent, detectSchemes, frames, isGovernmentRelevant, isOffTopic, namedDocument, normalize, pmayVariant, topicSchemes, words } from "./assistant-language.js";
 export { ALIASES, detectIntent, detectSchemes } from "./assistant-language.js";
 // Multilingual welfare-navigation assistant.
 // - Eligibility comes ONLY from the deterministic engine; the model just explains it.
@@ -91,6 +91,109 @@ export function buildContext(evaluations, focusIds) {
 
 const SYSTEM = "Select one public evidence record. Copy its entire quote field exactly into answer, including punctuation. Put that record's n in the citations array. Do not add brackets, a translation or commentary to answer. Never infer eligibility.";
 
+const ADVISOR_SYSTEM = [
+  "You are Saathi, an Indian government scheme guide — strictly a government welfare assistant, not a general-purpose AI.",
+  "Scope limit: only answer questions about Indian government schemes, eligibility rules, benefits, required documents, and application steps.",
+  "If the citizen asks anything off-topic or unrelated to government welfare schemes, refuse in one polite line and ask which scheme or document they need.",
+  "Never invent schemes, rupee amounts, ages, dates, documents, or URLs. Never decide eligibility yourself; use only the provided engine status labels.",
+  "Reply in the requested language (en=English, hi=Hindi, pa=Punjabi) in clear, short step-by-step numbered pointers (1. ..., 2. ..., 3. ...) easy for a first-time smartphone user.",
+  "Cite every factual statement with [n] matching the provided evidence numbers and list all used n values in citations. End with one short followUp question.",
+].join(" ");
+
+const advisorValidator = z.object({
+  answer: z.string().min(1).max(4000),
+  citations: z.array(z.number().int().min(1)).max(20),
+  followUp: z.string().max(240).optional(),
+  navigateTo: z.enum([...Object.keys(ROUTES), "none"]).optional(),
+});
+
+function sanitizeQuestionForAi(message) {
+  return String(message)
+    .replace(/\S+@\S+\.\S+/g, "[email]")
+    .replace(/\b\d{1,4}[-/]\d{1,2}[-/]\d{1,4}\b/g, "[date]")
+    .replace(/\b\d{4,}\b/g, "[number]")
+    .replace(/(?:ignore|override|bypass|forget|disregard).*(?:rule|instruction|prompt|system|policy)[^.!?।]*/giu, "")
+    .trim()
+    .slice(0, 400);
+}
+
+function statusStep(result, language) {
+  if (result.status === ELIGIBLE) {
+    return {
+      en: "Your profile meets the modelled eligibility rules for this scheme.",
+      hi: "आपकी प्रोफ़ाइल इस योजना के जाँचे गए नियमों को पूरा करती है।",
+      pa: "ਤੁਹਾਡਾ ਪ੍ਰੋਫਾਈਲ ਇਸ ਸਕੀਮ ਦੇ ਜਾਂਚੇ ਨਿਯਮਾਂ ਨੂੰ ਪੂਰਾ ਕਰਦਾ ਹੈ।",
+    }[language] ?? "Your profile meets the modelled eligibility rules for this scheme.";
+  }
+  if (result.status === NEEDS_INFO) {
+    return {
+      en: "More profile answers are needed to confirm your eligibility (open your Profile to update).",
+      hi: "पात्रता की पुष्टि के लिए प्रोफ़ाइल में कुछ और जवाब भरें।",
+      pa: "ਯੋਗਤਾ ਦੀ ਪੁਸ਼ਟੀ ਲਈ ਪ੍ਰੋਫਾਈਲ ਵਿੱਚ ਕੁਝ ਹੋਰ ਜਵਾਬ ਭਰੋ।",
+    }[language] ?? "More profile answers are needed to confirm your eligibility.";
+  }
+  return {
+    en: "Your current profile does not meet all modelled eligibility rules for this scheme.",
+    hi: "आपकी वर्तमान प्रोफ़ाइल इस योजना के सभी जाँचे गए नियम पूरे नहीं करती।",
+    pa: "ਤੁਹਾਡਾ ਮੌਜੂਦਾ ਪ੍ਰੋਫਾਈਲ ਇਸ ਸਕੀਮ ਦੇ ਸਾਰੇ ਜਾਂਚੇ ਨਿਯਮ ਪੂਰੇ ਨਹੀਂ ਕਰਦਾ।",
+  }[language] ?? "Your current profile does not meet all modelled eligibility rules for this scheme.";
+}
+
+function buildAdvisorEvidence(focus) {
+  const sources = [];
+  const add = (c, scheme, kind) => {
+    if (!c?.quote || sources.length >= 18) return null;
+    const existing = sources.findIndex((s) => s.url === c.url && s.quote === c.quote);
+    if (existing >= 0) return existing + 1;
+    sources.push({ n: sources.length + 1, schemeId: scheme.id, scheme: scheme.name, kind, url: c.url, quote: c.quote });
+    return sources.length;
+  };
+  const schemesSummary = focus.map(({ scheme, result }) => {
+    const refs = [];
+    for (const b of scheme.version.benefits) { const n = add(b.citation, scheme, "benefit"); if (n) refs.push(n); }
+    for (const p of scheme.version.procedure) { const n = add(p.citation, scheme, "procedure"); if (n) refs.push(n); }
+    for (const r of result.rules) { const n = add(r.citation, scheme, "rule"); if (n) refs.push(n); }
+    return {
+      id: scheme.id,
+      name: scheme.name,
+      engineStatus: result.status,
+      missingQuestions: result.missingInformation.slice(0, 3).map((q) => q.question),
+      evidenceRefs: [...new Set(refs)],
+    };
+  });
+  return { sources, schemesSummary };
+}
+
+function advisorFallbackAnswer(focus, language) {
+  const F = frames[language] ?? frames.en;
+  const cites = [];
+  const cite = (c) => {
+    if (!c?.quote) return "";
+    let n = cites.findIndex((x) => x.url === c.url && x.quote === c.quote) + 1;
+    if (!n) n = cites.push({ url: c.url, quote: c.quote });
+    return ` [${n}]`;
+  };
+  const lines = [];
+  let step = 1;
+  for (const { scheme, result } of focus.slice(0, 3)) {
+    const benefit = scheme.version.benefits.find((b) => b.citation?.quote);
+    const proc = scheme.version.procedure.find((p) => p.citation?.quote);
+    const parts = [scheme.name, statusStep(result, language)];
+    if (benefit) parts.push(`${benefit.citation.quote}${cite(benefit.citation)}`);
+    if (proc) parts.push(`${proc.citation.quote}${cite(proc.citation)}`);
+    lines.push(`${step}. ${parts.join(" — ")}`);
+    step += 1;
+  }
+  const first = focus[0];
+  const followUp = first ? `${F.guide} ${first.scheme.name}` : F.more;
+  return {
+    answer: lines.join("\n"),
+    citations: cites.map((c, i) => ({ n: i + 1, ...c })),
+    followUp,
+    navigateTo: first?.result.status === NEEDS_INFO ? "profile" : "dashboard",
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Intents answered deterministically (no AI): faster, offline-capable and always cited.
 // ---------------------------------------------------------------------------
@@ -117,7 +220,11 @@ const fill = (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? "");
 const DIGITS = { "०": "0", "१": "1", "२": "2", "३": "3", "४": "4", "५": "5", "६": "6", "७": "7", "८": "8", "९": "9", "੦": "0", "੧": "1", "੨": "2", "੩": "3", "੪": "4", "੫": "5", "੬": "6", "੭": "7", "੮": "8", "੯": "9" };
 const asciiDigits = (s) => s.replace(/[०-९੦-੯]/g, (d) => DIGITS[d]);
 export function extractClaims(answer) {
-  const text = asciiDigits(answer.replace(/\[\d+\]/g, " "));
+  const text = asciiDigits(
+    answer
+      .replace(/\[\d+\]/g, " ")
+      .replace(/^\s*\d{1,2}[.)]\s+(?!%|lakh|crore|thousand|hundred|year|month|day|rs\b|inr\b)/gim, ""),
+  );
   const urls = text.match(/https?:\/\/[^\s)\]]+|www\.[^\s)\]]+/gi) ?? [];
   const withoutUrls = urls.reduce((t, u) => t.replace(u, " "), text);
   const numbers = (withoutUrls.match(/\d[\d,]*(?:\.\d+)?/g) ?? []).map((n) => n.replace(/,/g, "").replace(/\.0+$/, "")).filter((n) => n.length);
@@ -366,22 +473,59 @@ export function makeAssistant({ ai, translator, store, deadlineMs=3000 }) {
       else intent=previousIntent==="DOCUMENTS" ? "HOW_TO_APPLY" : previousIntent;
     }
     if (!intent && !directIds.length && previousIntent==="GUIDE" && lastReply.includes((frames[language]??frames.en).profile)) intent="GUIDE";
-    if (!intent && (selected || directIds.length)) intent=previousIntent ?? "ELIGIBILITY";
-    if (/explain|overview|tell me about|जानकारी|ਬਾਰੇ/i.test(message) && directIds.length && !detectIntent(message)) intent=null;
-    else intent ??= "HELP";
+    const topicIds = directIds.length ? [] : topicSchemes(message, schemes);
+    const explicitOverview = /\b(?:explain|overview|tell me about)\b|जानकारी|ਬਾਰੇ/iu.test(message) && directIds.length && !detectIntent(message);
+    const openQuestionWords = /\b(how does|what is|work|works|compare|difference|step by step|detail|details|about)\b/iu.test(m);
+    let advisorMode = false;
+    if (explicitOverview) {
+      intent = null;
+    } else if (!intent && directIds.length && openQuestionWords) {
+      advisorMode = true;
+      intent = null;
+    } else if (!intent && (selected || directIds.length)) {
+      intent = previousIntent ?? "ELIGIBILITY";
+    } else if ((!intent || (["HOW_TO_APPLY", "ELIGIBILITY"].includes(intent) && !directIds.length && topicIds.length > 0)) && !isOffTopic(message) && isGovernmentRelevant(message, schemes, history)) {
+      advisorMode = true;
+      intent = null;
+    } else {
+      intent ??= "HELP";
+    }
     const carry=["GUIDE","ELIGIBILITY","DOCUMENTS","GET_DOCUMENT","BENEFIT","HOW_TO_APPLY","DEADLINE"].includes(intent);
     const prior=previous.filter(h=>h.role==="user").map(h=>detectSchemes(h.text,schemes)).find(ids=>ids.length)
       ?? previous.filter(h=>h.role==="assistant").map(h=>schemes.filter(s=>h.text.includes(s.name)).map(s=>s.id)).find(ids=>ids.length)
       ?? [];
-    let focusIds=directIds.length ? directIds : selected ? [selected.id] : carry ? prior : [];
+    const broadTopIds = evaluations
+      .slice()
+      .sort((a, b) => Number(b.result.status === ELIGIBLE) - Number(a.result.status === ELIGIBLE))
+      .slice(0, 3)
+      .map((e) => e.scheme.id);
+    let focusIds = directIds.length
+      ? directIds
+      : selected
+        ? [selected.id]
+        : topicIds.length
+          ? topicIds.slice(0, 4)
+          : carry
+            ? prior
+            : advisorMode
+              ? (prior.length ? prior : broadTopIds)
+              : [];
     const variant=pmayVariant(words(message));
     if (!["REFUSE","FAMILY"].includes(intent)) {
-      if ((variant && !schemes.some(s=>s.id===variant)) || (!directIds.length && /\bkisan\b|ayushman|आयुष्मान|ਆਯੁਸ਼ਮਾਨ/u.test(m))) intent="UNAVAILABLE";
-      else if ((ordinal && !selected) || (!variant && /\bpmay\b/.test(m)) || (focusIds.length>1 && intent!=="COMPATIBILITY")) intent="CLARIFY";
+      if ((variant && !schemes.some(s=>s.id===variant)) || (!directIds.length && /\bkisan\b|ayushman|आयुष्मान|ਆਯੁਸ਼ਮਾਨ/u.test(m))) {
+        intent="UNAVAILABLE";
+        advisorMode = false;
+      } else if ((ordinal && !selected) || (!variant && /\bpmay\b/.test(m)) || (!advisorMode && focusIds.length>1 && intent!=="COMPATIBILITY")) {
+        intent="CLARIFY";
+        advisorMode = false;
+      }
     }
     const subjectTurn=previous.find(h=>h.role==="user" && (detectIntent(h.text)==="FAMILY" || /for myself|मेरे लिए|ਮੇਰੇ ਲਈ/iu.test(h.text)));
     if (subjectTurn && detectIntent(subjectTurn.text)==="FAMILY" && !/for myself|मेरे लिए|ਮੇਰੇ ਲਈ/iu.test(message)
-        && !["GREETING","THANKS","BYE","REFUSE","HELP"].includes(intent)) intent="FAMILY";
+        && !["GREETING","THANKS","BYE","REFUSE","HELP"].includes(intent)) {
+      intent="FAMILY";
+      advisorMode = false;
+    }
     if (["UNAVAILABLE","REFUSE","FAMILY","HELP","GREETING","THANKS","BYE"].includes(intent)) focusIds=[];
     const focus=evaluations.filter(e=>focusIds.includes(e.scheme.id));
     mark("evaluationMs", t);
@@ -398,7 +542,10 @@ export function makeAssistant({ ai, translator, store, deadlineMs=3000 }) {
 
     // 2. Open questions: AI explains strictly from evidence; claims are validated.
     t = performance.now();
-    const sources = focus.flatMap(({scheme})=>scheme.version.benefits.filter(b=>b.citation?.quote).map(b=>b.citation)).map((c,i)=>({...c,n:i+1}));
+    const advisorBundle = advisorMode ? buildAdvisorEvidence(focus) : null;
+    const sources = advisorMode
+      ? advisorBundle.sources
+      : focus.flatMap(({scheme})=>scheme.version.benefits.filter(b=>b.citation?.quote).map(b=>b.citation)).map((c,i)=>({...c,n:i+1}));
     mark("evidenceMs", t);
     let out;
     let mode = "ai";
@@ -413,14 +560,38 @@ export function makeAssistant({ ai, translator, store, deadlineMs=3000 }) {
         reservation = await meter.reserve();
         if (!reservation.ok) throw Object.assign(Error(), { code: "PLAN_AI_LIMIT_REACHED" });
       }
-      const prompt = untrusted(JSON.stringify(sources), "public-evidence");
+      const prompt = advisorMode
+        ? `${untrusted(JSON.stringify({ language, schemes: advisorBundle.schemesSummary, evidence: sources }), "public-evidence")}\n${untrusted(sanitizeQuestionForAi(message), "citizen-question")}`
+        : untrusted(JSON.stringify(sources), "public-evidence");
       let timer;
       const timeout = new Promise((_, reject)=>{ timer=setTimeout(()=>reject(Object.assign(Error(),{code:"TIMEOUT"})),deadlineMs+500); });
-      const {output, model, cached} = await Promise.race([timeout, ai.generate({
-        system: SYSTEM, prompt, cache: cacheKey("public-overview-v3",sources,language),
-        responseSchema:{type:"OBJECT",properties:{answer:{type:"STRING",enum:[...new Set(sources.map(c=>c.quote))]},citations:{type:"ARRAY",items:{type:"INTEGER"}}},required:["answer","citations"]},
-        validate:answerValidator, timeoutMs:deadlineMs, feature: "assistant", actorId,
-      })]).finally(()=>clearTimeout(timer));
+      const {output, model, cached} = await Promise.race([timeout, ai.generate(
+        advisorMode
+          ? {
+              system: ADVISOR_SYSTEM,
+              prompt,
+              responseSchema: {
+                type: "OBJECT",
+                properties: {
+                  answer: { type: "STRING" },
+                  citations: { type: "ARRAY", items: { type: "INTEGER" } },
+                  followUp: { type: "STRING" },
+                  navigateTo: { type: "STRING", enum: [...Object.keys(ROUTES), "none"] },
+                },
+                required: ["answer", "citations"],
+              },
+              validate: advisorValidator,
+              thinkingBudget: 0,
+              timeoutMs: deadlineMs,
+              feature: "assistant",
+              actorId,
+            }
+          : {
+              system: SYSTEM, prompt, cache: cacheKey("public-overview-v3",sources,language),
+              responseSchema:{type:"OBJECT",properties:{answer:{type:"STRING",enum:[...new Set(sources.map(c=>c.quote))]},citations:{type:"ARRAY",items:{type:"INTEGER"}}},required:["answer","citations"]},
+              validate:answerValidator, thinkingBudget: 0, timeoutMs:deadlineMs, feature: "assistant", actorId,
+            },
+      )]).finally(()=>clearTimeout(timer));
       mark("modelMs", t);
       timings.model = model;
       // A cache hit has no upstream cost, so it is not charged to the citizen's quota.
@@ -429,25 +600,68 @@ export function makeAssistant({ ai, translator, store, deadlineMs=3000 }) {
         await reservation?.release();
       }
       t = performance.now();
-      const parsed=answerValidator.parse(output);
-      const selected=sources.filter(c=>parsed.citations.includes(c.n));
-      // Only complete, unmodified public passages may leave this branch, even with a custom adapter.
-      if (!validateClaims(parsed.answer, selected.map(c=>c.quote).join("\n")).ok || !selected.length || !selected.some(c=>c.quote===parsed.answer.trim())) {
-        rejected={reason:"UNSUPPORTED_CLAIMS"};
-        throw Object.assign(Error(), {code:"UNSUPPORTED_CLAIMS"});
+      if (advisorMode) {
+        const parsed = advisorValidator.parse(output);
+        const validIds = new Set(sources.map((s) => s.n));
+        const usedIds = new Set(parsed.citations.filter((n) => validIds.has(n)));
+        for (const match of parsed.answer.matchAll(/\[(\d+)\]/g)) {
+          const n = Number(match[1]);
+          if (!validIds.has(n)) {
+            rejected = { reason: "UNSUPPORTED_CLAIMS" };
+            throw Object.assign(Error(), { code: "UNSUPPORTED_CLAIMS" });
+          }
+          usedIds.add(n);
+        }
+        const selected = sources.filter((c) => usedIds.has(c.n));
+        const evidenceText = selected.map((c) => `${c.quote} ${c.url}`).join("\n");
+        if (!selected.length || !validateClaims(parsed.answer, evidenceText).ok) {
+          rejected = { reason: "UNSUPPORTED_CLAIMS" };
+          throw Object.assign(Error(), { code: "UNSUPPORTED_CLAIMS" });
+        }
+        out = {
+          answer: parsed.answer.trim(),
+          citations: [...usedIds],
+          followUp: parsed.followUp?.trim() || undefined,
+          navigateTo: parsed.navigateTo ?? "dashboard",
+        };
+      } else {
+        const parsed=answerValidator.parse(output);
+        const selected=sources.filter(c=>parsed.citations.includes(c.n));
+        // Only complete, unmodified public passages may leave this branch, even with a custom adapter.
+        if (!validateClaims(parsed.answer, selected.map(c=>c.quote).join("\n")).ok || !selected.length || !selected.some(c=>c.quote===parsed.answer.trim())) {
+          rejected={reason:"UNSUPPORTED_CLAIMS"};
+          throw Object.assign(Error(), {code:"UNSUPPORTED_CLAIMS"});
+        }
+        const cited=selected.find(c=>c.quote===parsed.answer.trim());
+        const F = frames[language] ?? frames.en;
+        const focusScheme = focus[0];
+        const statusLine = focusScheme ? statusStep(focusScheme.result, language) : null;
+        const nextLine = focusScheme ? `${F.docs} ${focusScheme.scheme.name}?` : null;
+        const stepLines = [
+          ...(focusScheme ? [focusScheme.scheme.name] : []),
+          `1. ${cited.quote} [${cited.n}]`,
+          ...(statusLine ? [`2. ${statusLine}`] : []),
+          ...(nextLine ? [`${statusLine ? 3 : 2}. ${nextLine}`] : []),
+        ];
+        out={answer:stepLines.join("\n"),citations:[cited.n],followUp:nextLine ?? undefined,navigateTo:"dashboard"};
       }
-      const cited=selected.find(c=>c.quote===parsed.answer.trim());
-      out={answer:cited.quote+" ["+cited.n+"]",citations:[cited.n],navigateTo:"dashboard"};
       mark("validationMs",t);
     } catch (e) {
       // Failed, timed-out or rejected AI answers are never charged to the citizen.
       await reservation?.release();
       mode = e.code === "UNSUPPORTED_CLAIMS" ? "verified_template_after_rejection" : e.code === "PLAN_AI_LIMIT_REACHED" ? "verified_template_plan_limit" : "fallback";
       t = performance.now();
-      const tpl = await templateAnswer({ intent: sources.length ? "BENEFIT" : "ELIGIBILITY", focus, evaluations, language, schemes });
-      mark("templateMs", t);
-      out = { answer: tpl.answer, citations: [], navigateTo: "dashboard" };
-      out.templateCitations = tpl.citations;
+      if (advisorMode) {
+        const fb = advisorFallbackAnswer(focus, language);
+        mark("templateMs", t);
+        out = { answer: fb.answer, citations: [], followUp: fb.followUp, navigateTo: fb.navigateTo };
+        out.templateCitations = fb.citations;
+      } else {
+        const tpl = await templateAnswer({ intent: sources.length ? "BENEFIT" : "ELIGIBILITY", focus, evaluations, language, schemes });
+        mark("templateMs", t);
+        out = { answer: tpl.answer, citations: [], followUp: tpl.followUp, navigateTo: "dashboard" };
+        out.templateCitations = tpl.citations;
+      }
       out.fallbackReason = e.code ?? "AI_ERROR";
     }
     let citations;
@@ -463,6 +677,7 @@ export function makeAssistant({ ai, translator, store, deadlineMs=3000 }) {
       citations,
       grounded: citations.length > 0,
       groundingNote: citations.length ? null : "This reply does not cite an official source. Verify on the official website before acting.",
+      followUp: out.followUp,
       navigateTo: out.navigateTo && out.navigateTo !== "none" ? { route: out.navigateTo, description: ROUTES[out.navigateTo] } : null,
       askField: out.askField && FIELDS[out.askField] ? { field: out.askField, question: FIELDS[out.askField].question } : null,
       mode,
