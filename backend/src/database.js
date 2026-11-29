@@ -4,7 +4,8 @@ export const connect = (url) =>
   new PrismaClient({
     adapter: new PrismaPg({
       connectionString: url,
-      connectionTimeoutMillis: 3000,
+      max: 3,
+      connectionTimeoutMillis: 8000,
       statement_timeout: 5000,
     }),
   });

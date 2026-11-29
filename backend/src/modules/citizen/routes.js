@@ -23,8 +23,10 @@ export const limiter = (windowMs, limit, keyByUser = true) =>
     limit,
     standardHeaders: "draft-8",
     legacyHeaders: false,
-    keyGenerator: keyByUser ? (req) => req.user?.id ?? req.ip : undefined,
-    validate: keyByUser ? { keyGeneratorIpFallback: false } : undefined,
+    keyGenerator: keyByUser
+      ? (req) => req.user?.id ?? (req.ip || String(req.headers["x-forwarded-for"] || "anonymous").split(",")[0].trim())
+      : (req) => req.ip || String(req.headers["x-forwarded-for"] || "anonymous").split(",")[0].trim(),
+    validate: { ip: false, trustProxy: false, xForwardedForHeader: false, keyGeneratorIpFallback: false },
     handler: (req, res, next) => next(new ApiError(429, "RATE_LIMITED", "Too many requests, please slow down")),
   });
 

@@ -6,7 +6,7 @@ import helmet from "helmet";
 import cors from "cors";
 import swagger from "swagger-ui-express";
 import { rateLimit } from "express-rate-limit";
-import spec from "../docs/openapi.json" with { type: "json" };
+import { createRequire } from "node:module";
 import {
   ApiError,
   ok,
@@ -43,6 +43,9 @@ import { labRoutes } from "./modules/lab/routes.js";
 import { makeLab } from "./services/lab.js";
 import { fileURLToPath } from "node:url";
 
+const require = createRequire(import.meta.url);
+const spec = require("../docs/openapi.json");
+
 /** Build the service container. Every dependency can be overridden (tests inject fakes). */
 export function buildServices(db, config, overrides = {}) {
   const vault = overrides.vault ?? makeVault(config);
@@ -77,7 +80,7 @@ export function createApp(db, config, overrides = {}) {
   const services = overrides.services ?? buildServices(db, config, overrides);
   const app = express();
   app.disable("x-powered-by");
-  app.set("trust proxy", config.NODE_ENV === "production" ? 1 : false);
+  app.set("trust proxy", config.NODE_ENV === "production" || Boolean(process.env.VERCEL) ? 1 : false);
   app.use(requestContext, helmet());
   // System Lab: explicit opt-in, never in production (settings() also refuses the flag there).
   const labEnabled = config.DEMO_LAB_ENABLED === true && config.NODE_ENV !== "production";
@@ -120,6 +123,8 @@ export function createApp(db, config, overrides = {}) {
       limit: config.NODE_ENV === "test" ? 10_000 : 600,
       standardHeaders: "draft-8",
       legacyHeaders: false,
+      keyGenerator: (req) => req.ip || String(req.headers["x-forwarded-for"] || "anonymous").split(",")[0].trim(),
+      validate: { ip: false, trustProxy: false, xForwardedForHeader: false, keyGeneratorIpFallback: false },
       handler: (req, res, next) => next(new ApiError(429, "RATE_LIMITED", "Too many requests")),
     }),
   );
