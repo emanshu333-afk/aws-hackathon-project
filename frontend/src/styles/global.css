@@ -2962,3 +2962,10 @@ details.fs-group > summary.fs-group-title { cursor: pointer; }
   .lookup-row-actions { flex-direction: row; flex-wrap: wrap; min-width: 0; }
   .lookup-row-actions .btn { flex: 1 1 auto; }
 }
+
+/* Find schemes rows as separate cards: no shared divider lines, small gap, light shadow, raised on hover */
+.lookup-list { border: 0; background: transparent; border-radius: 0; display: flex; flex-direction: column; gap: 0.75rem; }
+.lookup-row { position: relative; z-index: 1; background: var(--bg-surface); border: 1px solid var(--border-rule); border-radius: 12px; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05); transition: box-shadow 150ms ease, border-color 150ms ease; }
+.lookup-row + .lookup-row { border-top: 1px solid var(--border-rule); }
+.lookup-row:hover, .lookup-row:focus-within { z-index: 2; border-color: var(--border-strong); box-shadow: 0 6px 16px rgba(15, 23, 42, 0.08); }
+@media (prefers-reduced-motion: reduce) { .lookup-row { transition: none; } }
