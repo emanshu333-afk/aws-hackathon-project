@@ -128,3 +128,14 @@ npm ci; $env:VITE_API_ORIGIN="http://localhost:5000"; npm run dev
 - Swagger: http://localhost:5000/docs
 
 (The previous session tested on alternate ports, 5188 for the API and 5174 for Vite, because 5187 was occupied.)
+
+## Release checkpoint (latest)
+
+- Enrichment: 13 schemes / 15 versions PENDING_REVIEW (PMFBY, Soil Health Card, PM-JAY, PM Internship, e-Shram, PM-SYM, JSY, NMMSS, PM-KUSUM + older). Failed: NAPS, PM Surya Ghar (no static text); PM-Kisan EXTRACTION_REJECTED; NSP not a scheme page. Nothing approved.
+- Review checklist regenerated: `node --env-file=.env scripts/pending-review.js` → PENDING_SCHEME_REVIEW.md. Approve only after human check (admin review queue).
+- Counts: 934 discovered (708 citizen-facing) · 13 enriched pending · 14 executable · 0 human-reviewed · 0 confirmed open.
+- AI: Gemini primary (gemini-3.1-flash-lite) `ai`, Groq `ai`, failover `ai`, deterministic fallback OK. Direct per-model Gemini checks fell back right after the batch (likely per-minute limit).
+- Browser journey `node --env-file=.env scripts/browser-citizen.js`: 7/7 PASS.
+- Tests: backend 355/355, lint clean, frontend 43/43, build OK.
+- Not done: headless-browser rendering fallback for client-rendered portals (needs an isolated, allowlisted Playwright fetch with SSRF/TLS limits); application-route classification for newly approved schemes.
+- Parliament photo attribution shown in the app footer (GODL-India).

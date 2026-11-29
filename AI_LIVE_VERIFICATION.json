@@ -1,5 +1,5 @@
 {
-  "at": "2026-11-29T06:43:05.157Z",
+  "at": "2026-11-29T07:08:27.785Z",
   "checks": [
     {
       "name": "gemini-model-available",
@@ -7,7 +7,7 @@
       "httpStatus": 200,
       "available": true,
       "reportedId": "models/gemini-3.1-flash-lite",
-      "latencyMs": 560
+      "latencyMs": 233
     },
     {
       "name": "gemini-fallback-model-available",
@@ -15,7 +15,7 @@
       "httpStatus": 200,
       "available": true,
       "reportedId": "models/gemini-3.8-flash",
-      "latencyMs": 467
+      "latencyMs": 476
     },
     {
       "name": "gemini-fallback-model-available",
@@ -23,7 +23,7 @@
       "httpStatus": 200,
       "available": true,
       "reportedId": "models/gemini-3.5-flash",
-      "latencyMs": 142
+      "latencyMs": 166
     },
     {
       "name": "gemini-fallback-model-available",
@@ -31,7 +31,7 @@
       "httpStatus": 200,
       "available": true,
       "reportedId": "models/gemini-3.1-flash-lite",
-      "latencyMs": 335
+      "latencyMs": 312
     },
     {
       "name": "groq-model-available",
@@ -39,7 +39,7 @@
       "httpStatus": 200,
       "available": true,
       "reportedId": "GPT OSS 20B",
-      "latencyMs": 431
+      "latencyMs": 323
     },
     {
       "name": "live-gemini-primary",
@@ -51,23 +51,51 @@
       "providerCalls": 1,
       "failures": 0,
       "lastError": null,
-      "latencyMs": 2299,
-      "modelMs": 2289,
-      "answerPreview": "Both schemes offer valuable protection, and your choice depends on your specific needs: 1. Pradhan Mantri Suraksha Bima Yojana (PMSBY) provides coverage of Rs. "
+      "latencyMs": 1802,
+      "modelMs": 1790,
+      "answerPreview": "Both schemes offer valuable protection, but they serve different purposes. For the Pradhan Mantri Suraksha Bima Yojana (PMSBY), the benefit is Rs. 2 Lakh for de"
     },
     {
       "name": "live-gemini-direct:gemini-3.1-flash-lite",
-      "mode": "ai",
-      "model": "gemini-3.1-flash-lite",
+      "mode": "fallback",
+      "model": null,
       "grounded": true,
-      "citations": 9,
-      "fallbackReason": null,
+      "citations": 4,
+      "fallbackReason": "TIMEOUT",
       "providerCalls": 1,
-      "failures": 0,
-      "lastError": null,
-      "latencyMs": 1578,
-      "modelMs": 1575,
-      "answerPreview": "Both schemes offer insurance coverage through bank accounts with auto-debit facilities [3][8]. Here is a comparison: 1. PMSBY provides Rs. 2 Lakh for death or p"
+      "failures": 1,
+      "lastError": "TIMEOUT",
+      "latencyMs": 9015,
+      "modelMs": null,
+      "answerPreview": "1. Pradhan Mantri Suraksha Bima Yojana (PMSBY) — More profile answers are needed to confirm your eligibility (open your Profile to update). — Benefit of Rs. 2 L"
+    },
+    {
+      "name": "live-gemini-direct:gemini-3.5-flash",
+      "mode": "fallback",
+      "model": null,
+      "grounded": true,
+      "citations": 4,
+      "fallbackReason": "QUOTA_EXHAUSTED",
+      "providerCalls": 1,
+      "failures": 1,
+      "lastError": "QUOTA_EXHAUSTED",
+      "latencyMs": 509,
+      "modelMs": null,
+      "answerPreview": "1. Pradhan Mantri Suraksha Bima Yojana (PMSBY) — More profile answers are needed to confirm your eligibility (open your Profile to update). — Benefit of Rs. 2 L"
+    },
+    {
+      "name": "live-gemini-direct:gemini-3.8-flash",
+      "mode": "fallback",
+      "model": null,
+      "grounded": true,
+      "citations": 4,
+      "fallbackReason": "QUOTA_EXHAUSTED",
+      "providerCalls": 1,
+      "failures": 1,
+      "lastError": "QUOTA_EXHAUSTED",
+      "latencyMs": 550,
+      "modelMs": null,
+      "answerPreview": "1. Pradhan Mantri Suraksha Bima Yojana (PMSBY) — More profile answers are needed to confirm your eligibility (open your Profile to update). — Benefit of Rs. 2 L"
     },
     {
       "name": "live-groq-only",
@@ -79,9 +107,9 @@
       "providerCalls": 1,
       "failures": 0,
       "lastError": null,
-      "latencyMs": 1107,
-      "modelMs": 1102,
-      "answerPreview": "Atal Pension Yojana (APY) and Pradhan Mantri Jan Dhan Yojana (PMJDY) are both government schemes but they serve different purposes. APY is a pension scheme that"
+      "latencyMs": 1547,
+      "modelMs": 1544,
+      "answerPreview": "Atal Pension Yojana (APY) and Pradhan Mantri Jan Dhan Yojana (PMJDY) serve different purposes and have distinct eligibility and benefits.\n\n**Atal Pension Yojana"
     },
     {
       "name": "live-failover-gemini-to-groq",
@@ -93,9 +121,9 @@
       "providerCalls": 2,
       "failures": 1,
       "lastError": "PROVIDER_ERROR",
-      "latencyMs": 2957,
-      "modelMs": 2953,
-      "answerPreview": "Both schemes provide loans to small non‑farm businesses. PM SVANidhi is specifically for street vendors and offers up to ₹50,000 in three tranches: ₹15,000, ₹25"
+      "latencyMs": 2070,
+      "modelMs": 2069,
+      "answerPreview": "PM SVANidhi is specifically designed for street vendors. It offers three tranches: ₹15,000, ₹25,000, and ₹50,000, repayable in 12, 18, and 36 months respectivel"
     },
     {
       "name": "deterministic-fallback-both-fail",
@@ -107,7 +135,7 @@
       "providerCalls": 2,
       "failures": 2,
       "lastError": "PROVIDER_ERROR",
-      "latencyMs": 551,
+      "latencyMs": 584,
       "modelMs": null,
       "answerPreview": "1. Pradhan Mantri Suraksha Bima Yojana (PMSBY) — More profile answers are needed to confirm your eligibility (open your Profile to update). — Benefit of Rs. 2 L"
     }

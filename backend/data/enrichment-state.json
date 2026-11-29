@@ -68,14 +68,21 @@
       "name": "National Scholarship Portal schemes",
       "category": "education",
       "url": "https://scholarships.gov.in/",
+      "attempts": [
+        {
+          "url": "https://scholarships.gov.in/",
+          "outcome": "NOT_A_SCHEME_PAGE",
+          "error": null
+        }
+      ],
       "outcome": "NOT_A_SCHEME_PAGE",
       "schemeId": null,
       "versionId": null,
       "confidence": null,
       "problems": null,
       "error": null,
-      "ms": 3057,
-      "at": "2026-11-29T06:31:08.239Z"
+      "ms": 4363,
+      "at": "2026-11-29T07:08:12.961Z"
     },
     "pm_internship": {
       "key": "pm_internship",
@@ -106,7 +113,7 @@
       "attempts": [
         {
           "url": "https://www.pib.gov.in/PressReleasePage.aspx?PRID=2238227&lang=1&reg=3",
-          "outcome": "NOT_A_SCHEME_PAGE",
+          "outcome": "EXTRACTION_REJECTED",
           "error": null
         },
         {
@@ -121,8 +128,8 @@
       "confidence": null,
       "problems": null,
       "error": "NO_CONTENT",
-      "ms": 12049,
-      "at": "2026-11-29T06:55:37.836Z"
+      "ms": 3129,
+      "at": "2026-11-29T07:08:11.731Z"
     },
     "eshram": {
       "key": "eshram",
@@ -189,8 +196,8 @@
       "confidence": null,
       "problems": null,
       "error": "NO_CONTENT",
-      "ms": 3131,
-      "at": "2026-11-29T06:55:40.970Z"
+      "ms": 4530,
+      "at": "2026-11-29T07:08:16.266Z"
     },
     "jsy": {
       "key": "jsy",
@@ -247,8 +254,8 @@
         "No verifiable conditions extracted"
       ],
       "error": null,
-      "ms": 2165,
-      "at": "2026-11-29T06:45:06.823Z"
+      "ms": 2557,
+      "at": "2026-11-29T07:08:15.521Z"
     },
     "pm_kusum": {
       "key": "pm_kusum",
@@ -272,5 +279,5 @@
       "at": "2026-11-29T06:45:27.686Z"
     }
   },
-  "updatedAt": "2026-11-29T06:55:40.971Z"
+  "updatedAt": "2026-11-29T07:08:16.267Z"
 }

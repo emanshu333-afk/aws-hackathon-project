@@ -401,6 +401,10 @@ export function AppShell({
           <span>
             {mode === 'demo' ? `${t(lang, 'demoProfileTag')}, ${t(lang, 'modeDemo')}` : `${planName || t(lang, 'modeApi')}`}
           </span>
+          <small className="app-footer-credit">
+            {lang === 'hi' ? 'पृष्ठभूमि फ़ोटो: नया संसद भवन, संसदीय कार्य मंत्रालय' : lang === 'pa' ? 'ਪਿਛੋਕੜ ਫੋਟੋ: ਨਵਾਂ ਸੰਸਦ ਭਵਨ, ਸੰਸਦੀ ਮਾਮਲੇ ਮੰਤਰਾਲਾ' : 'Background photo: New Parliament Building, Ministry of Parliamentary Affairs'} ·{' '}
+            <a href="https://commons.wikimedia.org/wiki/File:Glimpses_of_the_new_Parliament_Building,_in_New_Delhi_(2).jpg" target="_blank" rel="noopener noreferrer">GODL-India</a>
+          </small>
           <button type="button" className="btn-quiet-link" onClick={() => go('settings')}>
             {lang === 'hi' ? 'डेटा व स्रोत विवरण' : lang === 'pa' ? 'ਡਾਟਾ ਅਤੇ ਸਰੋਤ ਵੇਰਵਾ' : 'About data & sources'}
           </button>
