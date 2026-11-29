@@ -819,3 +819,99 @@ describe('FairShare Connected Views (Backend Integration & Edge States)', () => 
     expect(await screen.findByText('PMSBY Unlocked')).toBeInTheDocument();
   });
 });
+
+describe('Saathi limits', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const chatAnswer = {
+    answer: 'ok answer',
+    citations: [],
+    grounded: true,
+    mode: 'verified_template',
+    intent: 'HELP',
+    schemesDiscussed: [],
+  };
+
+  function mockBackend(chatStatus: () => number) {
+    const calls = { billing: 0, chat: 0 };
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/me/billing')) {
+        calls.billing += 1;
+        return okEnvelope({
+          planId: 'free',
+          planName: 'FairShare Free',
+          entitlements: { aiAssistantDaily: 2, familyMembers: 1, advancedPortfolio: false, householdPlanning: false, reportExport: false },
+          subscription: null,
+          usage: { planId: 'free', period: '', resetsAt: '', features: { aiAssistant: { used: 0, limit: 2, remaining: 2, unit: '', note: '' } } },
+        });
+      }
+      if (url.endsWith('/me/family')) return okEnvelope({ members: [] });
+      if (url.endsWith('/me/assistant/chat')) {
+        calls.chat += 1;
+        const status = chatStatus();
+        return status === 429
+          ? jsonResponse({ success: false, message: 'Too many requests, please slow down', code: 'RATE_LIMITED' }, 429)
+          : okEnvelope(chatAnswer);
+      }
+      return okEnvelope({});
+    });
+    return calls;
+  }
+
+  const drawer = (onBillingUpdated: () => void) => (
+    <SaathiDrawer
+      open
+      lang="en"
+      mode="api"
+      authenticated
+      isDemoSession={false}
+      profile={DEMO_PROFILES.meera_household}
+      recommendations={null}
+      onOpenPricing={vi.fn()}
+      onBillingUpdated={onBillingUpdated}
+      onClose={vi.fn()}
+      onOpenScheme={vi.fn()}
+      onStartTour={vi.fn()}
+    />
+  );
+
+  async function ask(text: string) {
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: text } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send question to Saathi' }));
+  }
+
+  it('loads billing once per opening even when the parent passes a new callback every render', async () => {
+    const calls = mockBackend(() => 200);
+    const { rerender } = render(drawer(() => {}));
+    await waitFor(() => expect(calls.billing).toBe(1));
+    for (let i = 0; i < 5; i += 1) rerender(drawer(() => {}));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(calls.billing).toBe(1);
+  });
+
+  it('never sends more than 12 questions a minute and shows when the next one is possible', async () => {
+    const calls = mockBackend(() => 200);
+    render(drawer(() => {}));
+    for (let i = 1; i <= 12; i += 1) {
+      await ask(`How do I apply, question ${i}?`);
+      await waitFor(() => expect(screen.getAllByText('ok answer')).toHaveLength(i));
+    }
+    await ask('How do I apply, question 13?');
+    expect(await screen.findByText(/You can ask again in \d+ s/i)).toBeInTheDocument();
+    expect(calls.chat).toBe(12);
+    expect(screen.getByRole('button', { name: 'Send question to Saathi' })).toBeDisabled();
+  });
+
+  it('pauses after a server 429 instead of offering a retry that would fail', async () => {
+    mockBackend(() => 429);
+    render(drawer(() => {}));
+    await ask('Which documents do I need?');
+    expect(await screen.findByText(/Please wait a minute, then send your question again/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Retry request' })).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox')).toHaveValue('Which documents do I need?');
+    expect(screen.getByRole('button', { name: 'Send question to Saathi' })).toBeDisabled();
+  });
+});

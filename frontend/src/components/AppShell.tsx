@@ -132,7 +132,7 @@ const NAV: NavItem[] = [
 // Family and Plans are hidden for now; their routes still exist and can be added back here.
 
 /** Phone bottom bar: the three most used places, Saathi, and "More" for the rest. */
-const BOTTOM: ActiveRoute[] = ['matches', 'lookup', 'documents'];
+const BOTTOM: ActiveRoute[] = ['matches', 'lookup', 'documents', 'portfolio'];
 
 export function AppShell({
   lang,
@@ -242,19 +242,6 @@ export function AppShell({
             </div>
           ))}
         </nav>
-        <div className="side-help">
-          <p>
-            {lang === 'hi'
-              ? 'किसी योजना पर सवाल है?'
-              : lang === 'pa'
-                ? 'ਕਿਸੇ ਸਕੀਮ ਬਾਰੇ ਸਵਾਲ ਹੈ?'
-                : 'A question about a scheme?'}
-          </p>
-          <button type="button" className="btn btn-primary side-help-btn" onClick={onOpenSaathi}>
-            <MessageCircle size={18} aria-hidden="true" />
-            <span>{t(lang, 'archOpenChatbot')}</span>
-          </button>
-        </div>
       </aside>
 
       <div className="app-main">
@@ -407,6 +394,19 @@ export function AppShell({
         </footer>
       </div>
 
+      {/* Saathi shortcut: the same place on every page */}
+      <motion.button
+        type="button"
+        className="saathi-fab"
+        onClick={onOpenSaathi}
+        initial={reduce ? false : { opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.22, delay: 0.4, ease: [0.22, 1, 0.36, 1] }}
+      >
+        <MessageCircle size={20} aria-hidden="true" />
+        <span>{t(lang, 'archOpenChatbot')}</span>
+      </motion.button>
+
       {/* Phone bottom bar */}
       <nav
         className="mobile-bottom-nav"
@@ -421,10 +421,6 @@ export function AppShell({
             </button>
           );
         })}
-        <button type="button" onClick={onOpenSaathi}>
-          <MessageCircle size={20} aria-hidden="true" />
-          <span>Saathi</span>
-        </button>
         <Dialog.Root open={moreOpen} onOpenChange={setMoreOpen}>
           <Dialog.Trigger asChild>
             <button type="button" aria-current={moreIsCurrent ? 'page' : undefined}>

@@ -2742,3 +2742,83 @@ html[lang='pa'] .official-quote-block {
     text-align: left;
   }
 }
+
+/* Saathi shortcut on every page */
+.saathi-fab {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 60;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 0 20px 0 16px;
+  border: none;
+  border-radius: 999px;
+  background: var(--neel);
+  color: #fff;
+  font-size: 1rem;
+  font-weight: 500;
+  box-shadow: 0 12px 28px -12px rgba(31, 45, 230, 0.55), 0 2px 6px rgba(11, 12, 14, 0.12);
+  transition: background-color var(--m-out) var(--ease-out), translate var(--m-out) var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .saathi-fab:hover {
+    background: var(--neel-hover);
+    translate: 0 -1px;
+    transition-duration: var(--m-in);
+  }
+}
+
+.saathi-fab:active {
+  translate: 0 1px;
+  transition-duration: var(--m-press);
+}
+
+.saathi-cooldown {
+  margin: 0;
+  padding: 10px 1.2rem;
+  border-top: 1px solid var(--border-rule);
+  background: var(--bg-attention-tint);
+  font-size: 0.92rem;
+  color: var(--needs-info);
+}
+
+@media (max-width: 1023px) {
+  .saathi-fab {
+    right: 16px;
+    bottom: calc(80px + env(safe-area-inset-bottom));
+  }
+
+  .mobile-bottom-nav {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 420px) {
+  /* icon-only on small phones, the label stays for screen readers */
+  .saathi-fab {
+    width: 56px;
+    min-height: 56px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .saathi-fab span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@media (min-width: 1024px) {
+  /* keep the footer clear of the floating Saathi button */
+  .app-footer {
+    padding-bottom: calc(96px + env(safe-area-inset-bottom));
+  }
+}

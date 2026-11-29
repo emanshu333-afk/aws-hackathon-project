@@ -1357,7 +1357,7 @@ export function App() {
               authenticated={session.authenticated}
               isDemoSession={session.isDemoSession}
               meta={backendMeta}
-              onBillingUpdated={(bil) => setBillingStatus(bil)}
+              onBillingUpdated={setBillingStatus}
               onBack={() =>
                 navigate({
                   screen: 'app',
@@ -1664,7 +1664,7 @@ export function App() {
             docId: null,
           })
         }
-        onBillingUpdated={(bil) => setBillingStatus(bil)}
+        onBillingUpdated={setBillingStatus}
         onClose={() => setSaathiOpen(false)}
         onOpenScheme={(schemeId, tab = 'why', docId) =>
           navigate({

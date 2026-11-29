@@ -168,6 +168,10 @@ const UI_MAP_GUIDE: Record<
   ],
 };
 
+/** Words that show a question is about schemes, documents, money or applying (EN, Hinglish, HI, PA). */
+const ON_TOPIC =
+  /scheme|yojana|apply|application|eligib|qualif|document|paper|certificate|proof|benefit|pension|loan|scholarship|insurance|subsidy|card|ration|aadhaar|bank|money|amount|fee|hostel|deadline|last date|office|portal|combine|together|current|kisan|housing|house|health|hospital|stipend|apprentice|income|caste|status|help|how|where|what|which|when|kaise|kahan|kya|kitna|milega|dastavej|kagaz|योजना|आवेदन|पात्र|दस्तावेज़|दस्तावेज|काग़ज़|कागज|प्रमाण|लाभ|पेंशन|ऋण|छात्रवृत्ति|बीमा|राशन|कैसे|कहाँ|क्या|कितना|मदद|ਯੋਜਨਾ|ਸਕੀਮ|ਅਰਜ਼ੀ|ਯੋਗ|ਦਸਤਾਵੇਜ਼|ਕਾਗ਼ਜ਼|ਸਰਟੀਫਿਕੇਟ|ਲਾਭ|ਪੈਨਸ਼ਨ|ਵਜ਼ੀਫ਼ਾ|ਕਿਵੇਂ|ਕਿੱਥੇ|ਕੀ|ਕਿੰਨਾ|ਮਦਦ/i;
+
 function buildDeterministicReply(
   query: string,
   lang: Language,
@@ -200,6 +204,19 @@ function buildDeterministicReply(
     }
     return false;
   });
+
+  // Saathi only helps with schemes. Anything else gets a short, kind redirect instead of a
+  // scheme answer the person never asked for.
+  if (!schemeFromQuery && !ON_TOPIC.test(q)) {
+    return {
+      text:
+        lang === 'hi'
+          ? 'मैं केवल सरकारी योजनाओं में मदद करता हूँ: कौन पात्र है, कौन से काग़ज़ चाहिए और आवेदन कैसे करें। जैसे पूछें: “मुझे कौन से दस्तावेज़ चाहिए?”'
+          : lang === 'pa'
+            ? 'ਮੈਂ ਸਿਰਫ਼ ਸਰਕਾਰੀ ਯੋਜਨਾਵਾਂ ਵਿੱਚ ਮਦਦ ਕਰਦਾ ਹਾਂ: ਕੌਣ ਯੋਗ ਹੈ, ਕਿਹੜੇ ਕਾਗ਼ਜ਼ ਚਾਹੀਦੇ ਹਨ ਅਤੇ ਅਰਜ਼ੀ ਕਿਵੇਂ ਦੇਣੀ ਹੈ। ਜਿਵੇਂ ਪੁੱਛੋ: “ਮੈਨੂੰ ਕਿਹੜੇ ਦਸਤਾਵੇਜ਼ ਚਾਹੀਦੇ ਹਨ?”'
+            : 'I can only help with government schemes: who qualifies, which documents you need and how to apply. Try asking: “Which documents do I need?”',
+    };
+  }
 
   const targetScheme =
     schemeFromQuery ??
@@ -385,6 +402,10 @@ function buildDeterministicReply(
   };
 }
 
+/** Server allows 15 chat requests a minute per person; the drawer keeps a margin below that. */
+const CHAT_LIMIT = 12;
+const CHAT_WINDOW_MS = 60_000;
+
 export function SaathiDrawer({
   open,
   lang,
@@ -412,6 +433,22 @@ export function SaathiDrawer({
   const closeBtnRef = useRef<HTMLButtonElement>(null);
   const streamEndRef = useRef<HTMLDivElement>(null);
 
+  // Stay under the server's chat limit (15 a minute per person) instead of running into it:
+  // at most CHAT_LIMIT questions in any rolling minute, and a full pause after a 429.
+  const sentAtRef = useRef<number[]>([]);
+  const [cooldownUntil, setCooldownUntil] = useState(0);
+  const [clock, setClock] = useState(() => Date.now());
+  useEffect(() => {
+    if (cooldownUntil <= Date.now()) return;
+    const id = window.setInterval(() => {
+      const t = Date.now();
+      setClock(t);
+      if (t >= cooldownUntil) window.clearInterval(id);
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [cooldownUntil]);
+  const cooldownLeft = Math.max(0, Math.ceil((cooldownUntil - clock) / 1000));
+
   const isLiveCitizen = mode === 'api' && authenticated && !isDemoSession;
 
   // Keep the newest message in view as the conversation grows.
@@ -433,6 +470,12 @@ export function SaathiDrawer({
     }
   }, [open]);
 
+  // The parent passes a new callback on every render; keep the latest one in a ref so the
+  // load below runs once per opening. (Listing the callback as a dependency made the drawer
+  // reload billing on every render: an endless request loop that tripped the API rate limit.)
+  const onBillingUpdatedRef = useRef(onBillingUpdated);
+  onBillingUpdatedRef.current = onBillingUpdated;
+
   useEffect(() => {
     if (!open || !isLiveCitizen) return;
     let cancelled = false;
@@ -443,14 +486,14 @@ export function SaathiDrawer({
       if (cancelled) return;
       if (bil) {
         setBillingStatus(bil);
-        onBillingUpdated?.(bil);
+        onBillingUpdatedRef.current?.(bil);
       }
       if (fam) setFamilyMembers(fam.members);
     });
     return () => {
       cancelled = true;
     };
-  }, [open, isLiveCitizen, onBillingUpdated]);
+  }, [open, isLiveCitizen]);
 
   useEffect(() => {
     if (!open) return;
@@ -523,6 +566,17 @@ export function SaathiDrawer({
       return;
     }
 
+    // Client-side throttle: never send faster than the server allows.
+    const sentNow = Date.now();
+    if (cooldownUntil > sentNow) return;
+    sentAtRef.current = sentAtRef.current.filter((at) => sentNow - at < CHAT_WINDOW_MS);
+    if (sentAtRef.current.length >= CHAT_LIMIT) {
+      setClock(sentNow);
+      setCooldownUntil(sentAtRef.current[0] + CHAT_WINDOW_MS);
+      return;
+    }
+    sentAtRef.current.push(sentNow);
+
     const idempotencyKey = retryFrom?.idempotencyKey ?? generateIdempotencyKey();
     const memberId = retryFrom ? retryFrom.memberId : selectedMemberId || undefined;
     const historySnapshot =
@@ -589,12 +643,34 @@ export function SaathiDrawer({
       }
     } catch (err) {
       const desc = describeApiError(err);
+      if (desc.rateLimited) {
+        // Retrying now would fail again: pause for a minute and say so plainly. No Retry button.
+        const until = Date.now() + CHAT_WINDOW_MS;
+        setClock(Date.now());
+        setCooldownUntil(until);
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `e-${Date.now() + 1}`,
+            role: 'saathi',
+            isError: true,
+            text:
+              lang === 'hi'
+                ? 'अभी बहुत सारे सवाल आ गए हैं। एक मिनट रुकिए, फिर अपना सवाल दोबारा भेजिए।'
+                : lang === 'pa'
+                  ? 'ਹੁਣੇ ਬਹੁਤ ਸਾਰੇ ਸਵਾਲ ਆ ਗਏ ਹਨ। ਇੱਕ ਮਿੰਟ ਰੁਕੋ, ਫਿਰ ਆਪਣਾ ਸਵਾਲ ਦੁਬਾਰਾ ਭੇਜੋ।'
+                  : 'Saathi has had a lot of questions in a short time. Please wait a minute, then send your question again.',
+          },
+        ]);
+        setInput(trimmed);
+        return;
+      }
       const errMsg: SaathiMessage = {
         id: `e-${Date.now() + 1}`,
         role: 'saathi',
         text: desc.text,
         isError: true,
-        silenceNotice: 'Request failed — retry reuses the same Idempotency-Key safely.',
+        silenceNotice: 'Your question was kept. Tap Retry to send it again.',
         offerUpgrade: Boolean(desc.upgrade),
         retryPayload: {
           message: trimmed,
@@ -672,17 +748,17 @@ export function SaathiDrawer({
                     style={{ fontSize: '1.15rem', marginBottom: 0 }}
                   >
                     {lang === 'hi'
-                      ? 'साथी सहायक · स्रोत-आधारित'
+                      ? 'साथी सहायक'
                       : lang === 'pa'
-                        ? 'ਸਾਥੀ ਸਹਾਇਕ · ਸਰੋਤ-ਆਧਾਰਤ'
-                        : 'Saathi Assistant · Citations or Silence'}
+                        ? 'ਸਾਥੀ ਸਹਾਇਕ'
+                        : 'Saathi Assistant'}
                   </h2>
                   <div style={{ fontSize: '0.78rem', color: 'var(--ink-muted)' }}>
                     {lang === 'hi'
-                      ? 'पात्रता नियम इंजन तय करता है; साथी केवल स्रोत समझाता है'
+                      ? 'सरकारी योजनाओं में मदद: कौन पात्र है, कौन से काग़ज़ चाहिए और आवेदन कैसे करें। हर जवाब के साथ आधिकारिक स्रोत।'
                       : lang === 'pa'
-                        ? 'ਯੋਗਤਾ ਨਿਯਮ ਇੰਜਣ ਤੈਅ ਕਰਦਾ ਹੈ; ਸਾਥੀ ਕੇਵਲ ਸਰੋਤ ਸਮਝਾਉਂਦਾ ਹੈ'
-                        : 'Rules engine decides eligibility · Saathi only explains with .gov.in proof'}
+                        ? 'ਸਰਕਾਰੀ ਯੋਜਨਾਵਾਂ ਵਿੱਚ ਮਦਦ: ਕੌਣ ਯੋਗ ਹੈ, ਕਿਹੜੇ ਕਾਗ਼ਜ਼ ਚਾਹੀਦੇ ਹਨ ਅਤੇ ਅਰਜ਼ੀ ਕਿਵੇਂ ਦੇਣੀ ਹੈ। ਹਰ ਜਵਾਬ ਨਾਲ ਅਧਿਕਾਰਤ ਸਰੋਤ।'
+                        : 'Help with government schemes: who qualifies, which papers you need and how to apply. Each answer shows its official source.'}
                   </div>
                 </div>
               </div>
@@ -721,7 +797,7 @@ export function SaathiDrawer({
                     ? 'योजना व आवेदन पूछें'
                     : lang === 'pa'
                       ? 'ਯੋਜਨਾ ਅਤੇ ਅਰਜ਼ੀ ਪੁੱਛੋ'
-                      : 'Application & Rule Q&A'}
+                      : 'Ask about schemes'}
                 </span>
               </button>
               <button
@@ -736,7 +812,7 @@ export function SaathiDrawer({
                     ? 'हर बटन का अर्थ जानें'
                     : lang === 'pa'
                       ? 'ਹਰ ਬਟਨ ਦਾ ਮਤਲਬ ਜਾਣੋ'
-                      : 'Button & Screen Guide'}
+                      : 'Help using this site'}
                 </span>
               </button>
             </div>
@@ -1162,6 +1238,15 @@ export function SaathiDrawer({
             </div>
 
             {/* Composer */}
+            {activeMode === 'qa' && cooldownLeft > 0 && (
+              <p role="status" aria-live="polite" className="saathi-cooldown">
+                {lang === 'hi'
+                  ? `आपने बहुत जल्दी कई सवाल पूछे। ${cooldownLeft} सेकंड में फिर पूछ सकते हैं।`
+                  : lang === 'pa'
+                    ? `ਤੁਸੀਂ ਬਹੁਤ ਜਲਦੀ ਕਈ ਸਵਾਲ ਪੁੱਛੇ। ${cooldownLeft} ਸਕਿੰਟ ਵਿੱਚ ਫਿਰ ਪੁੱਛ ਸਕਦੇ ਹੋ।`
+                    : `You asked several questions quickly. You can ask again in ${cooldownLeft} s.`}
+              </p>
+            )}
             {activeMode === 'qa' && (
               <form
                 onSubmit={(e) => {
@@ -1194,13 +1279,14 @@ export function SaathiDrawer({
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
                   disabled={sending}
+                  maxLength={500}
                 />
                 <button
                   type="submit"
                   className="btn btn-primary"
                   style={{ minHeight: '42px', padding: '0 0.9rem' }}
                   aria-label="Send question to Saathi"
-                  disabled={sending}
+                  disabled={sending || cooldownLeft > 0}
                 >
                   <Send size={16} aria-hidden="true" />
                 </button>
