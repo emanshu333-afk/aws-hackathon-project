@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Bell, CheckCheck, RefreshCw, Settings } from 'lucide-react';
 import { describeApiError, fairshareApi } from '../lib/fairshareApi';
 import type { NotificationItem } from '../types/backend';
@@ -33,6 +33,8 @@ export function NotificationsView({
   const [error, setError] = useState<string | null>(null);
 
   const isLiveCitizen = mode === 'api' && authenticated && !isDemoSession;
+  const onUnreadCountChangeRef = useRef(onUnreadCountChange);
+  onUnreadCountChangeRef.current = onUnreadCountChange;
 
   const loadNotifications = useCallback(async () => {
     if (!isLiveCitizen) return;
@@ -47,13 +49,13 @@ export function NotificationsView({
         fairshareApi.me.notifications.unreadCount(),
       ]);
       setItems(list);
-      onUnreadCountChange(count.unread);
+      onUnreadCountChangeRef.current(count.unread);
     } catch (err) {
       setError(describeApiError(err).text);
     } finally {
       setLoading(false);
     }
-  }, [isLiveCitizen, unreadOnly, onUnreadCountChange]);
+  }, [isLiveCitizen, unreadOnly]);
 
   useEffect(() => {
     void loadNotifications();

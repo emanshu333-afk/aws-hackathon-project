@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -59,6 +59,8 @@ export function PricingCheckoutView({
 
   const isLiveCitizen = mode === 'api' && authenticated && !isDemoSession;
   const isSandboxBilling = meta?.billing?.sandbox !== false;
+  const onBillingUpdatedRef = useRef(onBillingUpdated);
+  onBillingUpdatedRef.current = onBillingUpdated;
 
   const loadBillingData = useCallback(async () => {
     setLoading(true);
@@ -74,7 +76,7 @@ export function PricingCheckoutView({
         ]);
         setBilling(st);
         setHistory(hist);
-        onBillingUpdated(st);
+        onBillingUpdatedRef.current(st);
       } else {
         setBilling(null);
         setHistory(null);
@@ -84,7 +86,7 @@ export function PricingCheckoutView({
     } finally {
       setLoading(false);
     }
-  }, [isLiveCitizen, onBillingUpdated]);
+  }, [isLiveCitizen]);
 
   useEffect(() => {
     void loadBillingData();

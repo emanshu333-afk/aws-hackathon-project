@@ -97,6 +97,7 @@ const expansions = {
   u: "you",
   pls: "please",
   plz: "please",
+  thx: "thanks",
   docs: "documents",
   amt: "amount",
   elig: "eligible",
@@ -200,7 +201,7 @@ const INTENTS = [
   ["FAMILY", /for my (?:mother|father|wife|husband|child)|मेरी माँ|ਮੇਰੀ ਮਾਂ/u],
   [
     "GREETING",
-    /^(?:hi|hello|hey|namaste|sat sri akal|who are you|how are you|do you love me|नमस्ते|ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ)$/u,
+    /^(?:hi|hello|hey|good morning|good afternoon|good evening|namaste|namaste ji|sat sri akal|who are you|how are you|do you love me|नमस्ते|ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ)$/u,
   ],
   ["THANKS", /^(?:thanks|thank you|ok|okay|धन्यवाद|ਧੰਨਵਾਦ)$/u],
   ["BYE", /^(?:bye|goodbye|अलविदा|ਅਲਵਿਦਾ)$/u],

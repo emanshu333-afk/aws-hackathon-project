@@ -681,7 +681,8 @@ export function SaathiDrawer({
       const desc = describeApiError(err);
       if (desc.rateLimited) {
         // Retrying now would fail again: pause for a minute and say so plainly. No Retry button.
-        const delay = err instanceof FairShareApiError ? err.retryAfterMs ?? CHAT_WINDOW_MS : CHAT_WINDOW_MS;
+        const rawDelay = err instanceof FairShareApiError ? err.retryAfterMs : undefined;
+        const delay = rawDelay && rawDelay > 0 ? rawDelay : CHAT_WINDOW_MS;
         const until = Date.now() + delay;
         setClock(Date.now());
         setCooldownUntil(until);
@@ -1110,8 +1111,27 @@ export function SaathiDrawer({
                           </div>
 
                           <AnswerText text={msg.followUp && msg.text.endsWith(msg.followUp) ? msg.text.slice(0, -msg.followUp.length).trimEnd() : msg.text} />
-                          {msg.followUp && <button type="button" className="btn btn-secondary" disabled={sending || cooldownLeft > 0} onClick={() => handleAsk(msg.followUp!)}>{msg.followUp}</button>}
-                          {msg.openProfile && onOpenProfile && <button type="button" className="btn btn-secondary" onClick={onOpenProfile}>{{en:'Open profile',hi:'प्रोफ़ाइल खोलें',pa:'ਪ੍ਰੋਫਾਈਲ ਖੋਲ੍ਹੋ'}[lang]}</button>}
+                          {msg.followUp && (
+                            <button
+                              type="button"
+                              className="btn btn-secondary"
+                              style={{ marginTop: '0.5rem', minHeight: '34px', fontSize: '0.82rem', padding: '0.3rem 0.7rem' }}
+                              disabled={sending || cooldownLeft > 0}
+                              onClick={() => handleAsk(msg.followUp!)}
+                            >
+                              {msg.followUp}
+                            </button>
+                          )}
+                          {msg.openProfile && onOpenProfile && (
+                            <button
+                              type="button"
+                              className="btn btn-secondary"
+                              style={{ marginTop: '0.5rem', marginLeft: msg.followUp ? '0.45rem' : 0, minHeight: '34px', fontSize: '0.82rem', padding: '0.3rem 0.7rem' }}
+                              onClick={onOpenProfile}
+                            >
+                              {{en:'Open profile',hi:'प्रोफ़ाइल खोलें',pa:'ਪ੍ਰੋਫਾਈਲ ਖੋਲ੍ਹੋ'}[lang]}
+                            </button>
+                          )}
 
                           {msg.note && (
                             <div style={{ marginTop: '0.45rem', fontSize: '0.8rem', color: 'var(--ink-secondary)' }}>
