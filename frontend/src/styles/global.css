@@ -10,7 +10,7 @@
 }
 
 html {
-  background: var(--paper);
+  background: #e7e3da;
   color: var(--ink-primary);
   font-family: var(--font-sans);
   font-size: 17px;
@@ -414,7 +414,7 @@ html[lang='pa'] .dash-headline {
 .app-shell {
   min-height: 100vh;
   /* the sidebar column keeps its white ground and edge for the whole page height */
-  background: linear-gradient(90deg, var(--sheet) calc(var(--side-w) - 1px), var(--border-rule) calc(var(--side-w) - 1px), var(--border-rule) var(--side-w), var(--paper) var(--side-w));
+  background: linear-gradient(90deg, var(--sheet) calc(var(--side-w) - 1px), var(--border-rule) calc(var(--side-w) - 1px), var(--border-rule) var(--side-w), transparent var(--side-w));
   display: grid;
   grid-template-columns: var(--side-w) minmax(0, 1fr);
   grid-template-rows: auto 1fr;
@@ -579,7 +579,7 @@ html[lang='pa'] .dash-headline {
   position: sticky;
   top: 4px;
   z-index: 30;
-  background: var(--paper);
+  background: var(--sheet);
   border-bottom: 1px solid var(--border-rule);
 }
 
@@ -2026,7 +2026,7 @@ html[lang='pa'] .official-quote-block {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  background: var(--paper);
+  background: transparent;
 }
 
 .signin-bar {
@@ -2244,7 +2244,7 @@ html[lang='pa'] .official-quote-block {
   }
 
   .app-shell {
-    background: var(--paper);
+    background: transparent;
   }
 
   .top-brand {
@@ -2969,3 +2969,12 @@ details.fs-group > summary.fs-group-title { cursor: pointer; }
 .lookup-row + .lookup-row { border-top: 1px solid var(--border-rule); }
 .lookup-row:hover, .lookup-row:focus-within { z-index: 2; border-color: var(--border-strong); box-shadow: 0 6px 16px rgba(15, 23, 42, 0.08); }
 @media (prefers-reduced-motion: reduce) { .lookup-row { transition: none; } }
+
+/* Page backdrop: blurred photo of the new Parliament building under a soft warm wash.
+   Photo: "Glimpses of the new Parliament Building, in New Delhi", Ministry of Parliamentary Affairs,
+   Government Open Data License – India (GODL-India), via Wikimedia Commons. */
+body { background: #e7e3da; }
+body::before,
+body::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: -1; }
+body::before { background: url('/parliament-bg.jpg') center 40% / cover no-repeat; filter: blur(14px) saturate(0.85); transform: scale(1.08); }
+body::after { background: rgba(236, 232, 223, 0.6); }

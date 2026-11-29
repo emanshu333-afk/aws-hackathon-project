@@ -8,8 +8,8 @@
   --p-muted: #5d6470;
   --p-accent: #1f2de6;
   --paper: var(--p-bg);
-  --sheet: #ffffff;
-  --sheet-sunk: #f5f6f8;
+  --sheet: #fbfaf7; /* warm off-white: less glare than pure white */
+  --sheet-sunk: #f3f1ec;
   /* --neel is the action colour (name kept so every component follows the palette) */
   --neel: var(--p-accent);
   --neel-hover: #1c28c8; /* the fill stepped 14% toward the ink */
