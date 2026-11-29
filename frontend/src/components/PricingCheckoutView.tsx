@@ -37,6 +37,49 @@ const ENTITLEMENT_LABELS = {
   reportExport: (v: boolean) => (v ? 'Downloadable benefit report (.md)' : null),
 };
 
+const DEMO_PREVIEW_PLANS: BillingPlansResponse = {
+  currency: 'INR',
+  alwaysFree: [
+    'Scheme discovery & eligibility checks',
+    'Document checklists & scam check',
+    'Verified official portal links & rule citations',
+  ],
+  plans: [
+    {
+      id: 'free',
+      name: 'FairShare Free',
+      priceInr: 0,
+      periodDays: null,
+      entitlements: {
+        aiAssistantDaily: 5,
+        familyMembers: 1,
+        advancedPortfolio: false,
+        householdPlanning: false,
+        reportExport: false,
+      },
+    },
+    {
+      id: 'plus',
+      name: 'FairShare Plus (Pro)',
+      priceInr: 49,
+      periodDays: 30,
+      prices: [
+        { interval: 'monthly', priceInr: 49, periodDays: 30 },
+        { interval: 'yearly', priceInr: 499, periodDays: 365 },
+      ],
+      entitlements: {
+        aiAssistantDaily: 100,
+        familyMembers: 6,
+        advancedPortfolio: true,
+        householdPlanning: true,
+        reportExport: true,
+      },
+      fairUse: 'Subject to daily Gemini fair-use limits.',
+    },
+  ],
+  pricingNote: 'Demo preview. Sign in to activate FairShare Plus using the verified billing endpoint.',
+};
+
 export function PricingCheckoutView({
   lang: _lang,
   mode,
@@ -82,11 +125,15 @@ export function PricingCheckoutView({
         setHistory(null);
       }
     } catch (err) {
-      setError(describeApiError(err).text);
+      if (mode === 'demo') {
+        setPlansData(DEMO_PREVIEW_PLANS);
+      } else {
+        setError(describeApiError(err).text);
+      }
     } finally {
       setLoading(false);
     }
-  }, [isLiveCitizen]);
+  }, [isLiveCitizen, mode]);
 
   useEffect(() => {
     void loadBillingData();

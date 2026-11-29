@@ -531,6 +531,9 @@ export function SaathiDrawer({
   const [familyMembers, setFamilyMembers] = useState<FamilyMemberSummary[]>([]);
   const [selectedMemberId, setSelectedMemberId] = useState<string>(initialMemberId);
   const [upgradePopupOpen, setUpgradePopupOpen] = useState(false);
+  const [upgradePopupReason, setUpgradePopupReason] = useState<'limit' | 'voluntary'>('limit');
+  const [upgradeBusy, setUpgradeBusy] = useState(false);
+  const [upgradeError, setUpgradeError] = useState<string | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
   const streamEndRef = useRef<HTMLDivElement>(null);
 
@@ -744,6 +747,8 @@ export function SaathiDrawer({
       };
       setMessages((prev) => [...prev, botMsg]);
       if (isPlanLimit) {
+        setUpgradePopupReason('limit');
+        setUpgradeError(null);
         setUpgradePopupOpen(true);
       }
 
@@ -1029,18 +1034,34 @@ export function SaathiDrawer({
                               {billingStatus.usage.features.aiAssistant.limit} today
                               {' '}({billingStatus.usage.features.aiAssistant.remaining} left)
                             </strong>
-                            {billingStatus.planId === 'free' && onOpenPricing && (
-                              <button
-                                type="button"
-                                className="btn-quiet-link"
-                                style={{ minHeight: '24px', fontSize: '0.78rem', padding: 0 }}
-                                onClick={() => {
-                                  onClose();
-                                  onOpenPricing();
-                                }}
-                              >
-                                See Plus
-                              </button>
+                            {billingStatus.planId === 'free' && (
+                              <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                                <button
+                                  type="button"
+                                  className="btn-quiet-link"
+                                  style={{ minHeight: '24px', fontSize: '0.78rem', padding: 0 }}
+                                  onClick={() => {
+                                    setUpgradePopupReason('voluntary');
+                                    setUpgradeError(null);
+                                    setUpgradePopupOpen(true);
+                                  }}
+                                >
+                                  Get Pro pop-up
+                                </button>
+                                {onOpenPricing && (
+                                  <button
+                                    type="button"
+                                    className="btn-quiet-link"
+                                    style={{ minHeight: '24px', fontSize: '0.78rem', padding: 0 }}
+                                    onClick={() => {
+                                      onClose();
+                                      onOpenPricing();
+                                    }}
+                                  >
+                                    Plans page
+                                  </button>
+                                )}
+                              </div>
                             )}
                           </div>
                           <div
@@ -1458,7 +1479,9 @@ export function SaathiDrawer({
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                    <span className="badge badge-marigold">Daily AI Limit Reached</span>
+                    <span className={upgradePopupReason === 'limit' ? 'badge badge-marigold' : 'badge badge-sage'}>
+                      {upgradePopupReason === 'limit' ? 'Daily AI Limit Reached' : 'FairShare Plus (Pro)'}
+                    </span>
                     <button
                       type="button"
                       className="btn btn-ghost"
@@ -1477,24 +1500,84 @@ export function SaathiDrawer({
                         : 'Upgrade to FairShare Plus (Pro)'}
                   </h3>
                   <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--ink-secondary)' }}>
-                    {lang === 'hi'
-                      ? 'आपके फ्री प्लान की दैनिक Gemini AI सीमा पूरी हो गई है। अधिक दैनिक AI जवाब और पोर्टफोलियो रिपोर्ट पाने के लिए Plus/Pro प्लान लें।'
-                      : lang === 'pa'
-                        ? 'ਤੁਹਾਡੇ ਮੁਫ਼ਤ ਪਲਾਨ ਦੀ ਰੋਜ਼ਾਨਾ Gemini AI ਸੀਮਾ ਪੂਰੀ ਹੋ ਗਈ ਹੈ। ਹੋਰ ਰੋਜ਼ਾਨਾ AI ਜਵਾਬ ਅਤੇ ਪੋਰਟਫੋਲੀਓ ਰਿਪੋਰਟ ਲਈ Plus/Pro ਪਲਾਨ ਲਓ।'
-                        : 'You have used all daily Gemini AI chats included in your Free plan. Upgrade to FairShare Plus (Pro) to continue getting Gemini AI responses.'}
+                    {upgradePopupReason === 'limit'
+                      ? (lang === 'hi'
+                          ? 'आपके फ्री प्लान की दैनिक Gemini AI सीमा पूरी हो गई है। अधिक दैनिक AI जवाब और पोर्टफोलियो रिपोर्ट पाने के लिए Plus/Pro प्लान लें।'
+                          : lang === 'pa'
+                            ? 'ਤੁਹਾਡੇ ਮੁਫ਼ਤ ਪਲਾਨ ਦੀ ਰੋਜ਼ਾਨਾ Gemini AI ਸੀਮਾ ਪੂਰੀ ਹੋ ਗਈ ਹੈ। ਹੋਰ ਰੋਜ਼ਾਨਾ AI ਜਵਾਬ ਅਤੇ ਪੋਰਟਫੋਲੀਓ ਰਿਪੋਰਟ ਲਈ Plus/Pro ਪਲਾਨ ਲਓ।'
+                            : 'You have used all daily Gemini AI chats included in your Free plan. Upgrade to FairShare Plus (Pro) to continue getting Gemini AI responses.')
+                      : (lang === 'hi'
+                          ? 'अधिक दैनिक Gemini AI चैट, परिवार योजना और रिपोर्ट डाउनलोड पाने के लिए कभी भी FairShare Plus (Pro) में अपग्रेड करें।'
+                          : lang === 'pa'
+                            ? 'ਵਧੇਰੇ ਰੋਜ਼ਾਨਾ Gemini AI ਚੈਟ, ਪਰਿਵਾਰਕ ਯੋਜਨਾ ਅਤੇ ਰਿਪੋਰਟ ਡਾਊਨਲੋਡ ਲਈ ਕਿਸੇ ਵੀ ਸਮੇਂ FairShare Plus (Pro) ਲਓ।'
+                            : 'Upgrade anytime to FairShare Plus (Pro) for higher daily Gemini AI limits, household planning, and downloadable benefit reports.')}
                   </p>
+                  {upgradeError && (
+                    <div role="alert" style={{ fontSize: '0.84rem', color: 'var(--error)' }}>
+                      {upgradeError}
+                    </div>
+                  )}
                   <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
                     <button
                       type="button"
                       className="btn btn-ghost"
+                      disabled={upgradeBusy}
                       onClick={() => setUpgradePopupOpen(false)}
                     >
                       {lang === 'hi' ? 'बाद में' : lang === 'pa' ? 'ਬਾਅਦ ਵਿੱਚ' : 'Maybe later'}
                     </button>
+                    {isLiveCitizen && (
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        disabled={upgradeBusy}
+                        onClick={async () => {
+                          setUpgradeBusy(true);
+                          setUpgradeError(null);
+                          try {
+                            const order = await fairshareApi.me.billing.checkout({
+                              planId: 'plus',
+                              interval: 'monthly',
+                              idempotencyKey: generateIdempotencyKey(),
+                            });
+                            await fairshareApi.me.billing.sandboxComplete(order.order.id, 'success');
+                            const latest = await fairshareApi.me.billing.status();
+                            setBillingStatus(latest);
+                            onBillingUpdatedRef.current?.(latest);
+                            setUpgradePopupOpen(false);
+                            setMessages((prev) => [
+                              ...prev,
+                              {
+                                id: `pro-${Date.now()}`,
+                                role: 'saathi',
+                                text: `Upgraded to ${latest.planName}. Daily AI limit is now ${latest.usage?.features?.aiAssistant?.limit ?? latest.entitlements.aiAssistantDaily} chats per day.`,
+                                quota: latest.usage?.features?.aiAssistant
+                                  ? {
+                                      used: latest.usage.features.aiAssistant.used,
+                                      limit: latest.usage.features.aiAssistant.limit,
+                                      remaining: latest.usage.features.aiAssistant.remaining,
+                                      resetsAt: latest.usage.resetsAt,
+                                      charged: false,
+                                      planId: latest.planId,
+                                    }
+                                  : undefined,
+                              },
+                            ]);
+                          } catch (err) {
+                            setUpgradeError(describeApiError(err).text);
+                          } finally {
+                            setUpgradeBusy(false);
+                          }
+                        }}
+                      >
+                        {upgradeBusy ? 'Activating…' : 'Activate Pro now (Sandbox)'}
+                      </button>
+                    )}
                     {onOpenPricing && (
                       <button
                         type="button"
                         className="btn btn-primary"
+                        disabled={upgradeBusy}
                         onClick={() => {
                           setUpgradePopupOpen(false);
                           onClose();

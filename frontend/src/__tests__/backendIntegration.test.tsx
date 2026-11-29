@@ -1212,4 +1212,78 @@ describe('Portfolio pre-existing schemes & Gemini comparison', () => {
     expect(windowStatusLabel(null)).toBe('');
     expect(mapBackendWindowDetail('UNKNOWN').en).toBe('');
   });
+
+  it('allows opening Pro upgrade pop-up voluntarily before hitting limit and activating Plus via sandbox', async () => {
+    let planId: 'free' | 'plus' = 'free';
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.endsWith('/me/billing')) {
+        return okEnvelope({
+          planId,
+          planName: planId === 'plus' ? 'FairShare Plus' : 'FairShare Free',
+          entitlements: {
+            aiAssistantDaily: planId === 'plus' ? 100 : 5,
+            familyMembers: planId === 'plus' ? 6 : 1,
+            advancedPortfolio: planId === 'plus',
+            householdPlanning: planId === 'plus',
+            reportExport: planId === 'plus',
+          },
+          subscription: null,
+          usage: {
+            planId,
+            period: 'day',
+            resetsAt: '2026-11-30T00:00:00.000Z',
+            features: {
+              aiAssistant: {
+                used: 0,
+                limit: planId === 'plus' ? 100 : 5,
+                remaining: planId === 'plus' ? 100 : 5,
+                unit: 'messages',
+                note: '',
+              },
+            },
+          },
+        });
+      }
+      if (url.endsWith('/me/family')) return okEnvelope({ members: [] });
+      if (url.endsWith('/me/billing/checkout') && init?.method === 'POST') {
+        return okEnvelope({
+          order: { id: 'ord-pro-1', planId: 'plus', interval: 'monthly', amountInr: 49, status: 'PENDING', createdAt: '2026-11-29T00:00:00.000Z' },
+          replayed: false,
+          provider: 'sandbox',
+          sandbox: { label: 'Sandbox payment', completeUrl: '/api/v1/me/billing/sandbox/orders/ord-pro-1/complete' },
+          governmentFeesNote: '',
+        });
+      }
+      if (url.includes('/sandbox/orders/ord-pro-1/complete')) {
+        planId = 'plus';
+        return okEnvelope({ label: 'Sandbox', result: 'SUBSCRIPTION_ACTIVE', status: 'ACTIVE', planId: 'plus', periodEnd: '2026-12-29T00:00:00.000Z' });
+      }
+      return okEnvelope({});
+    });
+
+    render(
+      <SaathiDrawer
+        open
+        lang="en"
+        mode="api"
+        authenticated
+        isDemoSession={false}
+        profile={DEMO_PROFILES.meera_household}
+        recommendations={null}
+        onOpenPricing={vi.fn()}
+        onClose={vi.fn()}
+        onOpenScheme={vi.fn()}
+        onStartTour={vi.fn()}
+      />
+    );
+
+    const openPopupBtn = await screen.findByRole('button', { name: 'Get Pro pop-up' });
+    fireEvent.click(openPopupBtn);
+    expect(screen.getByRole('heading', { name: /Upgrade to FairShare Plus \(Pro\)/i })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Activate Pro now \(Sandbox\)/i }));
+    expect(await screen.findByText(/Upgraded to FairShare Plus/i)).toBeInTheDocument();
+    expect(screen.getByText(/0 \/ 100 today \(100 left\)/i)).toBeInTheDocument();
+  });
 });

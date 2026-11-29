@@ -17,6 +17,7 @@ import {
   Search,
   Settings,
   ShieldAlert,
+  Sparkles,
   UserCog,
   UserPlus,
   Users,
@@ -128,8 +129,14 @@ const NAV: NavItem[] = [
     icon: <Bell size={20} aria-hidden="true" />,
     group: 'tools',
   },
+  {
+    id: 'pricing',
+    label: { en: 'Plans & Pro', hi: 'प्लान व प्रो', pa: 'ਪਲਾਨ ਅਤੇ ਪ੍ਰੋ' },
+    short: { en: 'Plans', hi: 'प्लान', pa: 'ਪਲਾਨ' },
+    icon: <Sparkles size={20} aria-hidden="true" />,
+    group: 'tools',
+  },
 ];
-// Family and Plans are hidden for now; their routes still exist and can be added back here.
 
 /** Phone bottom bar: the three most used places, Saathi, and "More" for the rest. */
 const BOTTOM: ActiveRoute[] = ['matches', 'lookup', 'documents', 'portfolio'];
@@ -354,6 +361,12 @@ export function AppShell({
                       </DropdownMenu.Item>
                     )}
                     <DropdownMenu.Separator className="dropdown-separator" />
+                    <DropdownMenu.Item className="dropdown-item" onSelect={() => go('pricing')}>
+                      <span className="dropdown-row">
+                        <Sparkles size={16} aria-hidden="true" />
+                        {lang === 'hi' ? 'प्लान व प्रो (Plus)' : lang === 'pa' ? 'ਪਲਾਨ ਅਤੇ ਪ੍ਰੋ (Plus)' : 'Plans & Pro (Plus)'}
+                      </span>
+                    </DropdownMenu.Item>
                     <DropdownMenu.Item className="dropdown-item" onSelect={(e) => onReplayTour(e.target as HTMLElement)}>
                       <span className="dropdown-row">
                         <HelpCircle size={16} aria-hidden="true" />
