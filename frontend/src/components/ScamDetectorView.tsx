@@ -60,10 +60,48 @@ const FALLBACK_OFFICIAL_PORTALS = [
 ];
 
 const RISK_INDICATOR_LABELS: Record<string, string> = {
-  CREDENTIAL_DISCLOSURE: 'Asks for OTP, PIN, or banking password',
-  ADVANCE_PAYMENT: 'Demands a registration or processing fee',
-  SUSPICIOUS_LINK: 'Contains an unverified or lookalike website link',
-  URGENT_THREAT: 'Uses urgent deadline or account-suspension threats',
+  CREDENTIAL_DISCLOSURE: 'Asks for OTP, PIN, or banking password (real portals never ask for this)',
+  ADVANCE_PAYMENT: 'Demands a registration, processing, or approval fee',
+  SUSPICIOUS_LINK: 'Contains a fake, lookalike, shortened, or insecure website link',
+  UNOFFICIAL_WEBSITE: 'Website is NOT an official Indian government (.gov.in / .nic.in) portal',
+  UNVERIFIED_REGISTRATION_CHANNEL: 'Asks you to register or apply through an unverified external website',
+  SENSITIVE_ID_REQUEST: 'Asks you to send Aadhaar or bank details over chat/form',
+  URGENT_THREAT: 'Uses urgent deadline or account-suspension threats to rush you',
+  GUARANTEED_PAYOUT: 'Promises guaranteed instant cash or grant without eligibility checks',
+  PAYMENT_INSTRUCTIONS: 'Asks you to scan a QR code or pay via UPI/wallet',
+};
+
+const LINK_REASON_LABELS: Record<string, string> = {
+  RESERVED_OR_FAKE_TLD: 'Uses a fake, test, or reserved domain extension (.invalid, .test, .example, .local) — not a real portal',
+  NON_GOVERNMENT_DOMAIN: 'Not hosted on an official .gov.in or .nic.in government domain',
+  SCHEME_IMPERSONATION_DOMAIN: 'Uses an official scheme name inside an unofficial non-government web address',
+  GOVERNMENT_LOOKALIKE: 'Lookalike domain mimicking .gov.in or .nic.in',
+  NON_HTTPS: 'Insecure HTTP link (official government portals use HTTPS)',
+  SHORTENER: 'Shortened URL hiding the real destination',
+  IP_ADDRESS: 'Raw numeric IP address instead of an official domain name',
+  USER_INFO: 'Deceptive @-sign web address hiding the true destination host',
+  ENCODED_HOST: 'Encoded or Punycode characters in the domain name',
+  NONSTANDARD_PORT: 'Unusual port number in the web address',
+  MALFORMED_URL: 'Broken or malformed web link',
+};
+
+const LINK_CLASS_LABELS: Record<string, { label: string; tone: 'sage' | 'danger' | 'neutral' }> = {
+  APPROVED_APPLICATION_DESTINATION: {
+    label: 'Verified official application portal',
+    tone: 'sage',
+  },
+  GOVERNMENT_DOMAIN: {
+    label: 'Official .gov.in / .nic.in government domain (confirm exact page before submitting)',
+    tone: 'sage',
+  },
+  UNVERIFIED_EXTERNAL: {
+    label: 'Unofficial external website — not a .gov.in / .nic.in government portal',
+    tone: 'danger',
+  },
+  SUSPICIOUS: {
+    label: 'High-risk / fake link — do not open or enter personal details',
+    tone: 'danger',
+  },
 };
 
 export function ScamDetectorView({
@@ -339,11 +377,90 @@ export function ScamDetectorView({
             )}
 
             {apiResult.links.length > 0 && (
-              <div style={{ fontSize: '0.86rem' }}>
-                <strong>Links inspected:</strong>{' '}
-                {apiResult.links
-                  .map((l) => `${l.classification}${l.reasons?.length ? ` (${l.reasons.join(', ')})` : ''}`)
-                  .join('; ')}
+              <div style={{ display: 'grid', gap: '6px', fontSize: '0.88rem' }}>
+                <div style={{ fontWeight: 600 }}>Link inspection:</div>
+                {apiResult.links.map((l, idx) => {
+                  const meta = LINK_CLASS_LABELS[l.classification] ?? {
+                    label: l.classification.replace(/_/g, ' ').toLowerCase(),
+                    tone: 'neutral' as const,
+                  };
+                  return (
+                    <div
+                      key={idx}
+                      style={{
+                        padding: '8px 10px',
+                        borderRadius: 'var(--radius-sm)',
+                        background:
+                          meta.tone === 'sage'
+                            ? 'rgba(23, 112, 58, 0.08)'
+                            : meta.tone === 'danger'
+                              ? 'rgba(180, 35, 24, 0.08)'
+                              : 'rgba(11, 12, 14, 0.04)',
+                        border:
+                          meta.tone === 'sage'
+                            ? '1px solid rgba(23, 112, 58, 0.25)'
+                            : meta.tone === 'danger'
+                              ? '1px solid rgba(180, 35, 24, 0.25)'
+                              : '1px solid var(--border-rule)',
+                      }}
+                    >
+                      <div style={{ fontWeight: 600, color: meta.tone === 'sage' ? 'var(--eligible)' : meta.tone === 'danger' ? 'var(--error)' : 'var(--ink-primary)' }}>
+                        {meta.label}
+                      </div>
+                      {l.reasons && l.reasons.length > 0 && (
+                        <ul style={{ margin: '4px 0 0', paddingLeft: '1.1rem', color: 'var(--ink-secondary)' }}>
+                          {l.reasons.map((r) => (
+                            <li key={r}>{LINK_REASON_LABELS[r] ?? r.replace(/_/g, ' ').toLowerCase()}</li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {apiResult.result === 'UNVERIFIED' && apiResult.links.length === 0 && (
+              <div style={{ fontSize: '0.88rem', color: 'var(--ink-secondary)' }}>
+                No official claim quote or verified <code>.gov.in</code> / <code>.nic.in</code> link was found in this text. Treat unverified forwards cautiously and check the official scheme portal directly.
+              </div>
+            )}
+
+            {apiResult.matchedSchemes.some((m) => sanitizeGovUrl(m.applicationUrl) || sanitizeGovUrl(m.sourceUrl)) && (
+              <div
+                style={{
+                  padding: '10px 12px',
+                  borderRadius: 'var(--radius-sm)',
+                  background: 'var(--bg-positive-tint)',
+                  border: '1px solid rgba(23, 112, 58, 0.28)',
+                  display: 'grid',
+                  gap: '6px',
+                  fontSize: '0.88rem',
+                }}
+              >
+                <div style={{ fontWeight: 700, color: 'var(--eligible)', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <ShieldCheck size={16} aria-hidden="true" />
+                  <span>Use the genuine official portal instead:</span>
+                </div>
+                {apiResult.matchedSchemes.map((m) => {
+                  const safePortal = sanitizeGovUrl(m.applicationUrl) || sanitizeGovUrl(m.sourceUrl);
+                  if (!safePortal) return null;
+                  return (
+                    <div key={m.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+                      <span><strong>{m.name}:</strong> {safePortal}</span>
+                      <a
+                        href={safePortal}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn-quiet-link"
+                        style={{ fontSize: '0.86rem' }}
+                      >
+                        <span>Open official site</span>
+                        <ExternalLink size={13} aria-hidden="true" />
+                      </a>
+                    </div>
+                  );
+                })}
               </div>
             )}
 

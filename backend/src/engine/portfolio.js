@@ -234,6 +234,87 @@ export function buildPortfolio(evaluations, ctx = {}) {
     }
 
   const recommended = entries.filter((e) => chosen.has(e.schemeId));
+
+  // Switch / drop trade-off analysis (hypothetical, deterministic, never mixes cash with non-cash).
+  const entryById = new Map(entries.map((e) => [e.schemeId, e]));
+  const switchOptions = [];
+  for (const h of fixed) {
+    const blockedCandidates = candidates.filter((c) => {
+      const selfBlock = c.blockedBy.some((b) => b.causedBy?.holder === "SELF" && b.causedBy?.schemeId === h.schemeId);
+      const pairBlock = confirmedPairs.some((p) => p.schemes.includes(h.schemeId) && p.schemes.includes(c.schemeId));
+      return selfBlock || pairBlock;
+    });
+    if (!blockedCandidates.length) continue;
+    const hCash = h.benefit.summable ? cashValue(h.benefit) : null;
+    for (const c of blockedCandidates) {
+      const cCash = c.benefit.summable ? cashValue(c.benefit) : null;
+      const bothCash = hCash !== null && cCash !== null;
+      const netAnnualCashDeltaInr = bothCash ? cCash - hCash : null;
+      const verdict = bothCash
+        ? (netAnnualCashDeltaInr > 0 ? "GAIN" : netAnnualCashDeltaInr < 0 ? "LOWER_CASH" : "EQUAL_CASH")
+        : "TRADE_OFF";
+      const conflictRef =
+        c.blockedBy.find((b) => b.causedBy?.holder === "SELF" && b.causedBy?.schemeId === h.schemeId) ??
+        confirmedPairs.find((p) => p.schemes.includes(h.schemeId) && p.schemes.includes(c.schemeId));
+      switchOptions.push({
+        type: "DROP_CURRENT_FOR_CANDIDATE",
+        dropScheme: {
+          schemeId: h.schemeId,
+          name: h.name,
+          participation: h.participation,
+          benefitKind: h.benefit.kind,
+          annualCashInr: hCash,
+          benefitText: h.benefit.text,
+        },
+        unlockScheme: {
+          schemeId: c.schemeId,
+          name: c.name,
+          eligibility: c.eligibility,
+          benefitKind: c.benefit.kind,
+          annualCashInr: cCash,
+          benefitText: c.benefit.text,
+        },
+        netAnnualCashDeltaInr,
+        verdict,
+        reason: conflictRef?.explanation ?? conflictRef?.reason ?? "Official rules restrict holding both schemes together.",
+        citation: conflictRef?.restriction?.citation ?? conflictRef?.citations?.[0] ?? null,
+        caution: "Hypothetical comparison only. Do not withdraw from an existing scheme before the implementing government office confirms eligibility and impact.",
+      });
+    }
+  }
+  for (const ex of excluded.filter((x) => x.reason === "MUTUALLY_EXCLUSIVE_WITH_SELECTED")) {
+    const exEntry = entryById.get(ex.schemeId);
+    const rivalEntries = (ex.conflictsWith ?? []).map((id) => entryById.get(id)).filter(Boolean);
+    if (!exEntry || !rivalEntries.length) continue;
+    const exCash = exEntry.benefit.summable ? cashValue(exEntry.benefit) : null;
+    const allCash = exCash !== null && rivalEntries.every((r) => r.benefit.summable);
+    const rivalsCash = allCash ? rivalEntries.reduce((s, r) => s + cashValue(r.benefit), 0) : null;
+    switchOptions.push({
+      type: "SELECTED_OVER_EXCLUDED",
+      dropScheme: {
+        schemeId: exEntry.schemeId,
+        name: exEntry.name,
+        participation: exEntry.participation,
+        benefitKind: exEntry.benefit.kind,
+        annualCashInr: exCash,
+        benefitText: exEntry.benefit.text,
+      },
+      unlockScheme: {
+        schemeId: rivalEntries.map((r) => r.schemeId).join("+"),
+        name: rivalEntries.map((r) => r.name).join(" + "),
+        eligibility: rivalEntries[0].eligibility,
+        benefitKind: rivalEntries.length === 1 ? rivalEntries[0].benefit.kind : "COMBINATION",
+        annualCashInr: rivalsCash,
+        benefitText: rivalEntries.map((r) => r.benefit.text).filter(Boolean).join(" | "),
+      },
+      netAnnualCashDeltaInr: allCash ? rivalsCash - exCash : null,
+      verdict: allCash ? (rivalsCash > exCash ? "GAIN" : rivalsCash < exCash ? "LOWER_CASH" : "EQUAL_CASH") : "GAIN",
+      reason: ex.explanation ?? "Selected combination gives more confirmed or annual cash benefit under documented conflict rules.",
+      citation: ex.details?.[0]?.citations?.[0] ?? null,
+      caution: "Estimated from official rules. Confirm final amounts and eligibility with the implementing office.",
+    });
+  }
+
   const pairsAmong = (list) => report.pairwise.filter((p) => p.schemes.every((id) => list.some((e) => e.schemeId === id)));
   const held = entries.filter((e) => e.participation === "ENROLLED");
   const applied = entries.filter((e) => e.participation === "APPLIED");
@@ -244,6 +325,7 @@ export function buildPortfolio(evaluations, ctx = {}) {
     recommendation: {
       selected: [...chosen],
       excluded,
+      switchOptions,
       method: result.method,
       ...(result.nodesExplored !== undefined ? { nodesExplored: result.nodesExplored } : {}),
       objective: "Maximise confirmed-eligible schemes, then schemes needing confirmation, then annual cash value — subject to documented conflicts and existing enrolments.",
@@ -265,7 +347,7 @@ export function buildPortfolio(evaluations, ctx = {}) {
         .map(([a, b]) => ({ schemes: [a.schemeId, b.schemeId], reason: "Same kind of benefit in different groups; no official rule says whether both can be received." })),
       note: "Groups are never added together. Amounts are official rates for planning only — not a promise of payment. Receipt of money cannot be verified by FairShare.",
     },
-    conflicts: { enrolmentConflicts: report.enrolmentConflicts, contradictions: report.contradictions, summary: report.summary },
+    conflicts: { enrolmentConflicts: report.enrolmentConflicts, contradictions: report.contradictions, summary: report.summary, switchTradeoffs: switchOptions },
     prerequisites: report.prerequisites,
     disclaimer: "Estimated from official rules. Final approval and amounts are decided by the implementing government office.",
   };

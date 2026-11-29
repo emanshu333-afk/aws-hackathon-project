@@ -421,6 +421,8 @@ export interface ScamCheckResponse {
     reviewStatus: string;
     humanVerified: boolean;
     lastVerifiedAt: string | null;
+    sourceUrl?: string | null;
+    applicationUrl?: string | null;
   }>;
   claims: Array<{
     type: string;
@@ -692,6 +694,32 @@ export interface ConflictsResponse {
     documentedCompatiblePairs: number;
     unknownPairs: number;
   };
+  switchTradeoffs?: PortfolioSwitchOption[];
+}
+
+export interface PortfolioSwitchOption {
+  type: 'DROP_CURRENT_FOR_CANDIDATE' | 'SELECTED_OVER_EXCLUDED' | string;
+  dropScheme: {
+    schemeId: string;
+    name: string;
+    participation: string;
+    benefitKind: string;
+    annualCashInr: number | null;
+    benefitText?: string | null;
+  };
+  unlockScheme: {
+    schemeId: string;
+    name: string;
+    eligibility: string;
+    benefitKind: string;
+    annualCashInr: number | null;
+    benefitText?: string | null;
+  };
+  netAnnualCashDeltaInr: number | null;
+  verdict: 'GAIN' | 'LOWER_CASH' | 'EQUAL_CASH' | 'TRADE_OFF' | string;
+  reason: string;
+  citation?: BackendCitation | null;
+  caution: string;
 }
 
 export interface CompatibilityResponse {
@@ -787,8 +815,11 @@ export interface PortfolioResponse {
         excluded: Array<{
           schemeId: string;
           reason: string;
+          conflictsWith?: string[];
+          explanation?: string;
           details?: unknown[];
         }>;
+        switchOptions?: PortfolioSwitchOption[];
         method?: string;
         nodesExplored?: number;
         objective?: string;

@@ -243,6 +243,42 @@ describe('FairShare Connected Views (Backend Integration & Edge States)', () => 
     expect(screen.getByText(/Stored on server: false/i)).toBeInTheDocument();
   });
 
+  it('ScamDetectorView explains fake TLDs clearly and displays genuine official portal links for matched schemes', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      okEnvelope({
+        result: 'SUSPICIOUS',
+        schemeMatch: 'MATCHED',
+        matchedSchemes: [
+          {
+            id: 'stand_up_india',
+            name: 'Stand-Up India',
+            approved: true,
+            availableForChecks: true,
+            reviewStatus: 'APPROVED',
+            humanVerified: false,
+            lastVerifiedAt: null,
+            sourceUrl: 'https://financialservices.gov.in/stand-up-india',
+          },
+        ],
+        claims: [],
+        links: [{ classification: 'SUSPICIOUS', reasons: ['RESERVED_OR_FAKE_TLD'] }],
+        riskIndicators: ['SUSPICIOUS_LINK'],
+        safeActions: ['Use an official channel found independently.'],
+        coverage: 'Limited to available approved catalog evidence.',
+        stored: false,
+      })
+    );
+
+    render(<ScamDetectorView lang="en" mode="api" onBack={vi.fn()} />);
+
+    expect(await screen.findByText(/Uses a fake, test, or reserved domain extension/i)).toBeInTheDocument();
+    expect(screen.getByText(/Use the genuine official portal instead:/i)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Open official site/i })).toHaveAttribute(
+      'href',
+      'https://financialservices.gov.in/stand-up-india'
+    );
+  });
+
   it('SaathiDrawer shows loading state, Groq openai/gpt-oss-20b & cache models, safe citations, deterministic fallback, quota, and identical-payload Idempotency-Key retries', async () => {
     const sentRequests: Array<{ key: string; body: { message: string; history: unknown[] } }> = [];
     let chatTurn = 0;
@@ -544,6 +580,88 @@ describe('FairShare Connected Views (Backend Integration & Edge States)', () => 
     fireEvent.click(screen.getByRole('tab', { name: /Conflicts/i }));
     expect(await screen.findByText(/Do not leave or cancel an existing scheme without asking the office/i)).toBeInTheDocument();
     expect(screen.getByText('UNKNOWN (Confirm)')).toBeInTheDocument();
+  });
+
+  it('PortfolioView renders the conflict graph, green/red indicators, and drop-vs-switch comparison', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/me/portfolio')) {
+        return okEnvelope({
+          entries: [
+            {
+              schemeId: 'ignoaps',
+              name: 'IGNOAPS',
+              categories: ['pension'],
+              participation: 'ENROLLED',
+              eligibility: 'ELIGIBLE_CONFIRMED',
+              benefitStatus: 'USER_REPORTED_APPROVED',
+              benefit: { kind: 'RECURRING_CASH', monetary: true, summable: true, note: 'Cash', text: '₹200/mo', annualInr: 2400 },
+              nextActions: [],
+            },
+            {
+              schemeId: 'pb_old_age_pension',
+              name: 'Punjab Old Age Pension',
+              categories: ['pension'],
+              participation: 'NOT_TRACKED',
+              eligibility: 'ELIGIBLE_CONFIRMED',
+              benefitStatus: 'BLOCKED_BY_EXISTING_ENROLMENT',
+              benefit: { kind: 'RECURRING_CASH', monetary: true, summable: true, note: 'Cash', text: '₹1,500/mo', annualInr: 18000 },
+              blockedBy: [{ schemeId: 'pb_old_age_pension', schemeName: 'Punjab Old Age Pension', status: 'CONFIRMED_CONFLICT', causedBy: { schemeId: 'ignoaps', holder: 'SELF' }, explanation: 'Clashes with IGNOAPS.', withdrawalAdvice: 'Ask office.' }],
+              nextActions: [],
+            },
+          ],
+          recommendation: {
+            selected: ['pb_old_age_pension'],
+            excluded: [{ schemeId: 'ignoaps', reason: 'LOWER_BENEFIT' }],
+            switchOptions: [
+              {
+                type: 'DROP_CURRENT_FOR_CANDIDATE',
+                dropScheme: { schemeId: 'ignoaps', name: 'IGNOAPS', participation: 'ENROLLED', benefitKind: 'RECURRING_CASH', annualCashInr: 2400 },
+                unlockScheme: { schemeId: 'pb_old_age_pension', name: 'Punjab Old Age Pension', eligibility: 'ELIGIBLE_CONFIRMED', benefitKind: 'RECURRING_CASH', annualCashInr: 18000 },
+                netAnnualCashDeltaInr: 15600,
+                verdict: 'GAIN',
+                reason: 'Switching unlocks higher monthly pension.',
+                caution: 'Confirm with office before withdrawing.',
+              },
+            ],
+          },
+          totals: {
+            userReported: { recurringCashPerYear: { minInr: 2400, maxInr: 2400, certain: true }, oneTimeCash: { minInr: 0, maxInr: 0, certain: true }, includedSchemes: ['ignoaps'], overlapGroups: [], notAddedToTotals: [] },
+            potentialConfirmed: { recurringCashPerYear: { minInr: 18000, maxInr: 18000, certain: true }, oneTimeCash: { minInr: 0, maxInr: 0, certain: true }, includedSchemes: ['pb_old_age_pension'], overlapGroups: [], notAddedToTotals: [] },
+          },
+          conflicts: {
+            enrolments: [],
+            enrolmentConflicts: [],
+            pairwise: [{ schemes: ['ignoaps', 'pb_old_age_pension'], status: 'CONFIRMED_CONFLICT', reason: 'Mutually exclusive.' }],
+            summary: { confirmedConflicts: 1, potentialConflicts: 0, conditionalPairs: 0, documentedCompatiblePairs: 0, unknownPairs: 0 },
+          },
+          disclaimer: 'Estimated from official rules.',
+        });
+      }
+      if (url.endsWith('/me/billing')) {
+        return okEnvelope({ planId: 'plus', planName: 'FairShare Plus', entitlements: { aiAssistantDaily: 100, familyMembers: 6, advancedPortfolio: true, householdPlanning: true, reportExport: true }, subscription: null, usage: { planId: 'plus', period: '', resetsAt: '', features: { aiAssistant: { used: 0, limit: 100, remaining: 100, unit: '', note: '' } } } });
+      }
+      return okEnvelope({});
+    });
+
+    render(
+      <PortfolioView
+        lang="en"
+        mode="api"
+        authenticated
+        isDemoSession={false}
+        onBack={vi.fn()}
+        onOpenScheme={vi.fn()}
+        onOpenPricing={vi.fn()}
+        onRequireSignIn={vi.fn()}
+      />
+    );
+
+    expect(await screen.findByRole('img', { name: /Benefit portfolio conflict and compatibility graph/i })).toBeInTheDocument();
+    expect(screen.getByText(/More beneficial \(\+₹15,600\/year\)/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Simulate dropping IGNOAPS/i }));
+    expect(await screen.findByText(/HYPOTHETICAL COMPARISON — Current vs Simulated Switch/i)).toBeInTheDocument();
+    expect(screen.getByText(/\(\+₹15,600\)/i)).toBeInTheDocument();
   });
 
   it('PricingCheckoutView renders /billing/plans, runs sandbox failure & success checkout, and only activates Plus after refreshing /me/billing', async () => {

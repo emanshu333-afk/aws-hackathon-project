@@ -144,4 +144,18 @@ describe("public tool HTTP boundary", () => {
       trap.mockRestore();
     }
   });
+
+  it("flags reserved/fake TLDs and non-government external URLs as SUSPICIOUS and returns official portal links", async () => {
+    const fakeRes = analyzeMessage({ message: "https://example.invalid", schemeId: "stand_up_india" }, active);
+    expect(fakeRes.result).toBe("SUSPICIOUS");
+    expect(fakeRes.links[0].reasons).toContain("RESERVED_OR_FAKE_TLD");
+    expect(fakeRes.riskIndicators).toContain("SUSPICIOUS_LINK");
+    expect(fakeRes.matchedSchemes[0].sourceUrl).toMatch(/gov\.in|nic\.in/);
+    expect(JSON.stringify(fakeRes)).not.toContain("example.invalid");
+
+    const extRes = analyze("https://fake-scheme-portal.com");
+    expect(extRes.result).toBe("SUSPICIOUS");
+    expect(extRes.links[0].reasons).toContain("NON_GOVERNMENT_DOMAIN");
+    expect(extRes.riskIndicators).toContain("UNOFFICIAL_WEBSITE");
+  });
 });

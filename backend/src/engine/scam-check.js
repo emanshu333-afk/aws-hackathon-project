@@ -34,7 +34,7 @@ const aliasList = (s) => [
   ),
 ];
 const urls =
-  /(?:javascript|data|file|mailto):[^\s<>"']+|(?:[a-z][a-z0-9+.-]*:\/\/|www\.)[^\s<>"']*|(?:[\p{L}\p{N}-]+\.)+(?:in|com|org|net|xyz|top|link|info|co|ly|me|test)(?:[/:?#][^\s<>"']*)?/giu;
+  /(?:javascript|data|file|mailto):[^\s<>"']+|(?:[a-z][a-z0-9+.-]*:\/\/|www\.)[^\s<>"']*|(?:[\p{L}\p{N}-]+\.)+(?:in|com|org|net|xyz|top|link|info|co|ly|me|test|invalid|example|localhost|local|site|online|club|icu|buzz|click|vip|shop|store|pro|app)(?:[/:?#][^\s<>"']*)?/giu;
 const shorteners = new Set([
   "bit.ly",
   "tinyurl.com",
@@ -93,6 +93,13 @@ function inspectUrl(raw, scheme) {
     );
     const h = u.hostname.toLowerCase().replace(/\.$/, "");
     const gov = /(^|\.)(gov|nic)\.in$/.test(h);
+    const application = scheme?.applicationUrl;
+    let appHost = null;
+    try {
+      if (application) appHost = new URL(application).hostname.toLowerCase().replace(/\.$/, "");
+    } catch {
+      appHost = null;
+    }
     const reasons = [];
     if (u.protocol !== "https:") reasons.push("NON_HTTPS");
     if (u.username || u.password) reasons.push("USER_INFO");
@@ -103,12 +110,19 @@ function inspectUrl(raw, scheme) {
       input.split("://").at(-1).split(/[/?#]/)[0].includes("%")
     )
       reasons.push("ENCODED_HOST");
+    if (/\.(?:invalid|test|example|localhost|local|onion)$/i.test(h))
+      reasons.push("RESERVED_OR_FAKE_TLD");
     if (!gov && /(?:gov|g0v|nic)[.-]?in|govt[-.]/i.test(h))
       reasons.push("GOVERNMENT_LOOKALIKE");
+    if (
+      !gov &&
+      h !== appHost &&
+      /pmkisan|pm-kisan|ujjwala|pmuy|pmsby|pmjjby|pmay|ayushman|pmjay|mudra|pmmy|standup|stand-up|vishwakarma|svanidhi|jandhan|pmjdy|yojana|yojna|sarkari/i.test(h)
+    )
+      reasons.push("SCHEME_IMPERSONATION_DOMAIN");
     if (u.port) reasons.push("NONSTANDARD_PORT");
     if (reasons.length) return { classification: "SUSPICIOUS", reasons };
     // A curated URL plus a citation explicitly naming that destination is needed.
-    const application = scheme?.applicationUrl;
     const cited = scheme?.version?.procedure?.find((p) =>
       p.citation?.quote
         ?.split(/\s+/)
@@ -121,7 +135,7 @@ function inspectUrl(raw, scheme) {
       };
     return {
       classification: gov ? "GOVERNMENT_DOMAIN" : "UNVERIFIED_EXTERNAL",
-      reasons: [],
+      reasons: gov ? [] : ["NON_GOVERNMENT_DOMAIN"],
     };
   } catch {
     return { classification: "SUSPICIOUS", reasons: ["MALFORMED_URL"] };
@@ -274,6 +288,8 @@ export function analyzeMessage(
     .map(([id]) => id);
   if (links.some((l) => l.classification === "SUSPICIOUS"))
     riskIndicators.push("SUSPICIOUS_LINK");
+  if (links.some((l) => l.classification === "UNVERIFIED_EXTERNAL"))
+    riskIndicators.push("UNOFFICIAL_WEBSITE");
   if (
     links.some((l) => l.classification === "UNVERIFIED_EXTERNAL") &&
     /register|apply|पंजीकरण|ਰਜਿਸਟ/i.test(local)
@@ -351,6 +367,8 @@ export function analyzeMessage(
         : (catalogStatus.get(s.id) ?? "UNKNOWN"),
       humanVerified: Boolean(s.version?.humanVerified),
       lastVerifiedAt: s.lastVerifiedAt ?? null,
+      sourceUrl: s.sourceUrl ?? null,
+      applicationUrl: s.applicationUrl ?? null,
     })),
     claims,
     links,

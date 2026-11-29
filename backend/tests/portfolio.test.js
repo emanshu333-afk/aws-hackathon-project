@@ -180,4 +180,14 @@ describe("benefit portfolio", () => {
     const t = totalsFor([mk("a", 1000), mk("b", 500)], [{ schemes: ["a", "b"], status: "CONDITIONAL" }]);
     expect(t.recurringCashPerYear).toEqual({ minInr: 1000, maxInr: 1500, certain: false });
   });
+
+  it("computes drop-vs-switch trade-offs when an enrolled scheme blocks another candidate", () => {
+    const p = buildPortfolio(evals(artisan), { profile: artisan, enrolments: [{ schemeId: "pmmy", status: "ENROLLED" }], now: NOW });
+    const opt = p.recommendation.switchOptions.find((o) => o.dropScheme.schemeId === "pmmy" && o.unlockScheme.schemeId === "pm_vishwakarma");
+    expect(opt).toBeDefined();
+    expect(opt.verdict).toBe("TRADE_OFF");
+    expect(opt.netAnnualCashDeltaInr).toBeNull();
+    expect(opt.caution).toMatch(/Do not withdraw/i);
+    expect(p.conflicts.switchTradeoffs).toEqual(p.recommendation.switchOptions);
+  });
 });
