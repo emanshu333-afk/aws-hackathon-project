@@ -6,7 +6,6 @@ import {
   CreditCard,
   RefreshCw,
   ShieldCheck,
-  Sparkles,
 } from 'lucide-react';
 import { describeApiError, fairshareApi, generateIdempotencyKey, inrFormat } from '../lib/fairshareApi';
 import type {
@@ -74,7 +73,7 @@ const DEMO_PREVIEW_PLANS: BillingPlansResponse = {
         householdPlanning: true,
         reportExport: true,
       },
-      fairUse: 'Subject to daily Gemini fair-use limits.',
+      fairUse: 'Subject to daily assistant fair-use limits.',
     },
   ],
   pricingNote: 'Demo preview. Sign in to activate FairShare Plus using the verified billing endpoint.',
@@ -245,9 +244,6 @@ export function PricingCheckoutView({
           <h1 className="page-heading" style={{ marginBottom: 0 }}>
             FairShare Free &amp; Plus
           </h1>
-          {isSandboxBilling && (
-            <span className="badge badge-marigold">SANDBOX PAYMENTS ONLY</span>
-          )}
         </div>
         <p className="readable-copy" style={{ color: 'var(--ink-secondary)', marginBottom: 0 }}>
           FairShare Plus is optional. Government schemes, eligibility checks, official links and scam protection are free.
@@ -271,7 +267,7 @@ export function PricingCheckoutView({
                 {billing.subscription ? ` · ${billing.subscription.status}` : ''}
               </h2>
             </div>
-            <span className={aiUsage.remaining > 0 ? 'badge badge-sage' : 'badge badge-marigold'}>
+            <span className={aiUsage.remaining > 0 ? 'badge badge-sage' : 'badge badge-neutral'}>
               {aiUsage.used} / {aiUsage.limit} AI explanations used today ({aiUsage.remaining} left)
             </span>
           </div>
@@ -293,7 +289,7 @@ export function PricingCheckoutView({
               style={{
                 width: `${usagePct}%`,
                 height: '100%',
-                background: aiUsage.remaining > 0 ? 'var(--accent-primary)' : 'var(--needs-info)',
+                background: aiUsage.remaining > 0 ? 'var(--accent-primary)' : 'var(--ink-muted)',
                 transition: 'width 200ms ease',
               }}
             />
@@ -397,7 +393,7 @@ export function PricingCheckoutView({
                       onClick={() => void handleStartCheckout(plan.id)}
                       disabled={busyAction}
                     >
-                      <Sparkles size={15} aria-hidden="true" />
+                      <CreditCard size={15} aria-hidden="true" />
                       <span>{isLiveCitizen ? `Upgrade to ${plan.name}` : 'Sign in to upgrade'}</span>
                     </button>
                   )}
@@ -453,7 +449,7 @@ export function PricingCheckoutView({
               <CreditCard size={18} aria-hidden="true" style={{ marginRight: '6px' }} />
               Checkout ({checkoutOrder.provider.toUpperCase()})
             </h2>
-            <span className="badge badge-marigold">Status: {checkoutOrder.order.status}</span>
+            <span className="badge badge-neutral">Status: {checkoutOrder.order.status}</span>
           </div>
 
           <p style={{ marginBottom: '6px', fontWeight: 600 }}>

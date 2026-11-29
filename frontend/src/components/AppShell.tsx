@@ -5,6 +5,7 @@ import {
   Bell,
   Check,
   ChevronDown,
+  CreditCard,
   FileCheck2,
   Globe,
   HelpCircle,
@@ -17,7 +18,6 @@ import {
   Search,
   Settings,
   ShieldAlert,
-  Sparkles,
   UserCog,
   UserPlus,
   Users,
@@ -133,7 +133,7 @@ const NAV: NavItem[] = [
     id: 'pricing',
     label: { en: 'Plans & Pro', hi: 'प्लान व प्रो', pa: 'ਪਲਾਨ ਅਤੇ ਪ੍ਰੋ' },
     short: { en: 'Plans', hi: 'प्लान', pa: 'ਪਲਾਨ' },
-    icon: <Sparkles size={20} aria-hidden="true" />,
+    icon: <CreditCard size={20} aria-hidden="true" />,
     group: 'tools',
   },
 ];
@@ -363,7 +363,7 @@ export function AppShell({
                     <DropdownMenu.Separator className="dropdown-separator" />
                     <DropdownMenu.Item className="dropdown-item" onSelect={() => go('pricing')}>
                       <span className="dropdown-row">
-                        <Sparkles size={16} aria-hidden="true" />
+                        <CreditCard size={16} aria-hidden="true" />
                         {lang === 'hi' ? 'प्लान व प्रो (Plus)' : lang === 'pa' ? 'ਪਲਾਨ ਅਤੇ ਪ੍ਰੋ (Plus)' : 'Plans & Pro (Plus)'}
                       </span>
                     </DropdownMenu.Item>

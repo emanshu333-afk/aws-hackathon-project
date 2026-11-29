@@ -154,7 +154,7 @@ export function OnboardingTour({
           marginBottom: '0.45rem',
         }}
       >
-        <span className="badge badge-marigold">{counterLabel}</span>
+        <span className="badge badge-neutral">{counterLabel}</span>
         <button
           type="button"
           className="btn btn-ghost"

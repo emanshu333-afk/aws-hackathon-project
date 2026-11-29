@@ -37,14 +37,14 @@ export function FreshnessStrip({
         </span>
 
         {freshness.sourceChangeDetected && (
-          <span className="badge badge-marigold">
+          <span className="badge badge-neutral">
             <AlertTriangle size={13} aria-hidden="true" />
             {t(lang, 'sourceChangeLabel')}
           </span>
         )}
 
         {freshness.latestCheckUnavailable && (
-          <span className="badge badge-marigold">
+          <span className="badge badge-neutral">
             <RefreshCw size={13} aria-hidden="true" />
             {t(lang, 'latestCheckUnavailableLabel')}
           </span>
@@ -69,10 +69,10 @@ export function FreshnessStrip({
           role="status"
           style={{
             padding: '0.55rem 0.75rem',
-            background: 'var(--bg-marigold-tint)',
-            border: '1px solid var(--accent-marigold)',
+            background: 'var(--sheet-sunk)',
+            border: '1px solid var(--border-strong)',
             borderRadius: 'var(--radius-sm)',
-            color: 'var(--ink-marigold)',
+            color: 'var(--ink-secondary)',
             display: 'flex',
             alignItems: 'flex-start',
             gap: '0.5rem',

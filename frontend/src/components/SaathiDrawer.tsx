@@ -1200,7 +1200,7 @@ export function SaathiDrawer({
                               </span>
                             )}
                             {msg.grounded === false && !msg.isError && (
-                              <span className="badge badge-marigold" style={{ fontSize: '0.72rem' }}>
+                              <span className="badge badge-neutral" style={{ fontSize: '0.72rem' }}>
                                 Unverified passage check
                               </span>
                             )}
@@ -1295,7 +1295,7 @@ export function SaathiDrawer({
 
                           {msg.silenceNotice && (
                             <div
-                              className="badge badge-marigold"
+                              className="badge badge-neutral"
                               style={{ marginTop: '0.55rem', borderRadius: '6px' }}
                             >
                               <AlertTriangle size={13} aria-hidden="true" />
@@ -1479,7 +1479,7 @@ export function SaathiDrawer({
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                    <span className={upgradePopupReason === 'limit' ? 'badge badge-marigold' : 'badge badge-sage'}>
+                    <span className={upgradePopupReason === 'limit' ? 'badge badge-danger' : 'badge badge-sage'}>
                       {upgradePopupReason === 'limit' ? 'Daily AI Limit Reached' : 'FairShare Plus (Pro)'}
                     </span>
                     <button

@@ -190,10 +190,10 @@ export function ApplicationGuidePanel({
           role="status"
           style={{
             padding: '0.8rem 1rem',
-            background: 'var(--bg-marigold-tint)',
-            border: '1px solid var(--accent-marigold)',
+            background: 'var(--sheet-sunk)',
+            border: '1px solid var(--border-strong)',
             borderRadius: 'var(--radius-sm)',
-            color: 'var(--ink-marigold)',
+            color: 'var(--ink-secondary)',
             fontSize: '0.9rem',
           }}
         >
@@ -350,10 +350,10 @@ export function ApplicationGuidePanel({
                 borderRadius: 'var(--radius-sm)',
                 background: customResponse.foundInSources
                   ? 'var(--bg-sage)'
-                  : 'var(--bg-marigold-tint)',
+                  : 'var(--sheet-sunk)',
                 border: customResponse.foundInSources
                   ? '1px solid #c9e4d2'
-                  : '1px solid var(--accent-marigold)',
+                  : '1px solid var(--border-strong)',
                 fontSize: '0.88rem',
               }}
             >
@@ -367,7 +367,7 @@ export function ApplicationGuidePanel({
                     {customResponse.modelTag ? ` · ${customResponse.modelTag}` : ''}
                   </span>
                   {customResponse.fallbackReason && (
-                    <span className="badge badge-marigold" style={{ fontSize: '0.72rem' }}>
+                    <span className="badge badge-neutral" style={{ fontSize: '0.72rem' }}>
                       Fallback: {customResponse.fallbackReason}
                     </span>
                   )}
@@ -375,7 +375,7 @@ export function ApplicationGuidePanel({
               )}
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.45rem' }}>
                 {!customResponse.foundInSources && (
-                  <AlertTriangle size={15} aria-hidden="true" color="var(--ink-marigold)" style={{ marginTop: '2px', flexShrink: 0 }} />
+                  <AlertTriangle size={15} aria-hidden="true" color="var(--ink-secondary)" style={{ marginTop: '2px', flexShrink: 0 }} />
                 )}
                 <span style={{ whiteSpace: 'pre-line' }}>{customResponse.answer}</span>
               </div>

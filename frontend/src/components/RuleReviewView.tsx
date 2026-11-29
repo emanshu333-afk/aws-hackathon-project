@@ -120,7 +120,7 @@ export function RuleReviewView({
       </header>
 
       {mode === 'api' && !isAdminApi && (
-        <div role="status" className="surface-panel" style={{ padding: '14px 18px', background: 'var(--bg-attention-tint)' }}>
+        <div role="status" className="surface-panel" style={{ padding: '14px 18px', background: 'var(--sheet-sunk)' }}>
           Admin role (`ADMIN`) is required to load live backend rule review queues (`GET /admin/review-queue`). Showing reference specimen below.
         </div>
       )}
@@ -142,7 +142,7 @@ export function RuleReviewView({
             onClick={() => selectItem(item)}
           >
             <span>{getText(item.ruleLabel, lang)}</span>
-            <span className="badge badge-marigold">{item.confidencePercent}%</span>
+            <span className="badge badge-neutral">{item.confidencePercent}%</span>
           </button>
         ))}
       </div>
@@ -190,7 +190,7 @@ export function RuleReviewView({
                     ? 'badge badge-sage'
                     : selected.status === 'rejected'
                       ? 'badge badge-danger'
-                      : 'badge badge-marigold'
+                      : 'badge badge-neutral'
                 }
               >
                 {selected.status.toUpperCase()}

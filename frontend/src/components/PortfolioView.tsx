@@ -760,7 +760,7 @@ export function PortfolioView({
             My benefits
           </h1>
           {!isLiveCitizen && isDemoPreview && (
-            <span className="badge badge-marigold">Demo portfolio preview</span>
+            <span className="badge badge-neutral">Demo portfolio preview</span>
           )}
         </div>
         <p className="readable-copy" style={{ color: 'var(--ink-secondary)', marginBottom: 0 }}>
@@ -831,7 +831,7 @@ export function PortfolioView({
           </div>
 
           {activePortfolio.totals.crossGroupOverlaps && activePortfolio.totals.crossGroupOverlaps.length > 0 && (
-            <div className="surface-panel" style={{ padding: '14px 16px', background: 'var(--bg-attention-tint)' }}>
+            <div className="surface-panel" style={{ padding: '14px 16px', background: 'var(--sheet-sunk)' }}>
               <strong>Cross-group overlaps noticed:</strong> Some schemes overlap across groups — review conflicts below before counting totals.
             </div>
           )}
@@ -971,7 +971,7 @@ export function PortfolioView({
                         compareResult.verdict === 'GO_FOR_NEITHER'
                           ? 'badge badge-danger'
                           : compareResult.verdict === 'CONDITIONAL'
-                            ? 'badge badge-marigold'
+                            ? 'badge badge-neutral'
                             : 'badge badge-sage'
                       }
                     >
@@ -1022,11 +1022,11 @@ export function PortfolioView({
                                 ? 'var(--bg-positive-tint)'
                                 : isAvoid
                                   ? 'var(--bg-danger-tint)'
-                                  : 'var(--bg-attention-tint)',
+                                  : 'var(--sheet-sunk)',
                               border: `1px solid ${isGo ? 'rgba(23,112,58,0.28)' : isAvoid ? 'rgba(180,35,24,0.28)' : 'var(--border-strong)'}`,
                             }}
                           >
-                            <div style={{ fontSize: '0.76rem', fontWeight: 700, color: isGo ? 'var(--eligible)' : isAvoid ? 'var(--error)' : 'var(--needs-info)' }}>
+                            <div style={{ fontSize: '0.76rem', fontWeight: 700, color: isGo ? 'var(--eligible)' : isAvoid ? 'var(--error)' : 'var(--ink-secondary)' }}>
                               {isGo ? '✓ GO FOR THIS' : isAvoid ? '✕ SKIP / WAIT' : '? CONFIRM FIRST'}
                             </div>
                             <div style={{ fontWeight: 600, marginTop: '2px', fontSize: '0.9rem' }}>{schemeName}</div>
@@ -1082,7 +1082,7 @@ export function PortfolioView({
                     <span>{visualData.redCount} Clash / Drop</span>
                   </span>
                   {visualData.amberCount > 0 && (
-                    <span className="badge badge-marigold">
+                    <span className="badge badge-neutral">
                       <HelpCircle size={13} aria-hidden="true" />
                       <span>{visualData.amberCount} To confirm</span>
                     </span>
@@ -1101,9 +1101,9 @@ export function PortfolioView({
                       const amt = entry.benefit.annualInr ?? 0;
                       const pct = Math.max(8, Math.round((amt / visualData.maxCash) * 100));
                       const barColor =
-                        tone === 'green' ? 'var(--eligible)' : tone === 'red' ? 'var(--error)' : 'var(--needs-info)';
+                        tone === 'green' ? 'var(--eligible)' : tone === 'red' ? 'var(--error)' : 'var(--ink-muted)';
                       const bgTint =
-                        tone === 'green' ? 'var(--bg-positive-tint)' : tone === 'red' ? 'var(--bg-danger-tint)' : 'var(--bg-attention-tint)';
+                        tone === 'green' ? 'var(--bg-positive-tint)' : tone === 'red' ? 'var(--bg-danger-tint)' : 'var(--bg-surface-subtle)';
                       return (
                         <div key={entry.schemeId} style={{ display: 'grid', gap: '4px' }}>
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap', fontSize: '0.86rem' }}>
@@ -1122,7 +1122,7 @@ export function PortfolioView({
                                     ? 'badge badge-sage'
                                     : tone === 'red'
                                       ? 'badge badge-danger'
-                                      : 'badge badge-marigold'
+                                      : 'badge badge-neutral'
                                 }
                                 style={{ fontSize: '0.72rem' }}
                               >
@@ -1331,7 +1331,7 @@ export function PortfolioView({
                         ? 'badge badge-sage'
                         : opt.verdict === 'LOWER_CASH'
                           ? 'badge badge-danger'
-                          : 'badge badge-marigold';
+                          : 'badge badge-neutral';
                     return (
                       <article
                         key={`${opt.dropScheme.schemeId}-${opt.unlockScheme.schemeId}-${idx}`}
@@ -1543,7 +1543,7 @@ export function PortfolioView({
             <span className="badge badge-danger">
               Confirmed conflicts: {conflictsObj.summary.confirmedConflicts}
             </span>
-            <span className="badge badge-marigold">
+            <span className="badge badge-neutral">
               Potential conflicts: {conflictsObj.summary.potentialConflicts}
             </span>
             <span className="badge badge-sage">
@@ -1578,7 +1578,7 @@ export function PortfolioView({
                       style={{ padding: '16px' }}
                     >
                       <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap', marginBottom: '6px' }}>
-                        <span className={c.status === 'CONFIRMED_CONFLICT' ? 'badge badge-danger' : 'badge badge-marigold'}>
+                        <span className={c.status === 'CONFIRMED_CONFLICT' ? 'badge badge-danger' : 'badge badge-neutral'}>
                           <ShieldAlert size={13} aria-hidden="true" />
                           <span>{c.status.replace(/_/g, ' ')}</span>
                         </span>
@@ -1598,7 +1598,7 @@ export function PortfolioView({
                         </blockquote>
                       )}
                       {clarificationText && (
-                        <p style={{ fontSize: '0.9rem', color: 'var(--needs-info)', marginBottom: '8px' }}>
+                        <p style={{ fontSize: '0.9rem', color: 'var(--ink-secondary)', marginBottom: '8px' }}>
                           <HelpCircle size={14} aria-hidden="true" /> Clarification needed: {clarificationText}
                         </p>
                       )}
@@ -1606,7 +1606,8 @@ export function PortfolioView({
                         style={{
                           padding: '10px 12px',
                           borderRadius: 'var(--radius-sm)',
-                          background: 'var(--bg-attention-tint)',
+                          background: 'var(--sheet-sunk)',
+                          border: '1px solid var(--border-rule)',
                           fontSize: '0.88rem',
                           fontWeight: 500,
                         }}
@@ -1661,9 +1662,7 @@ export function PortfolioView({
                         ? 'badge badge-sage'
                         : pair.status === 'CONFIRMED_CONFLICT'
                           ? 'badge badge-danger'
-                          : pair.status === 'CONDITIONAL'
-                            ? 'badge badge-marigold'
-                            : 'badge badge-neutral'
+                          : 'badge badge-neutral'
                     }
                   >
                     {pair.status === 'UNKNOWN' ? 'UNKNOWN (Confirm)' : pair.status}

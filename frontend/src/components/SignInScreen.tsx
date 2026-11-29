@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff } from 'lucide-react';
 import type { DataMode, Language } from '../types/yojana';
 import { t } from '../i18n/translations';
 import { BrandMark } from './BrandMark';
@@ -37,6 +37,7 @@ export function SignInScreen({
   const [fullName, setFullName] = useState('');
   const [identifier, setIdentifier] = useState('');
   const [passcode, setPasscode] = useState('');
+  const [showPasscode, setShowPasscode] = useState(false);
 
   const shouldReduceMotion = useReducedMotion();
 
@@ -141,33 +142,8 @@ export function SignInScreen({
           </ol>
         </div>
 
-        {/* Right: start */}
+        {/* Right: Sign in & Demo preview */}
         <div className="signin-panel">
-          <section aria-labelledby="demo-session-heading">
-            <h2 id="demo-session-heading" style={{ fontSize: '1.15rem', marginBottom: '6px' }}>
-              {t(lang, 'modeDemo')}
-            </h2>
-            <p style={{ fontSize: '0.94rem', color: 'var(--ink-secondary)', marginBottom: '16px' }}>
-              {t(lang, 'demoSessionNote')}
-            </p>
-            <button
-              type="button"
-              className="btn btn-primary"
-              style={{ width: '100%', minHeight: '52px', fontSize: '1.02rem' }}
-              onClick={() => {
-                onChangeMode('demo');
-                onStartDemoSession();
-              }}
-            >
-              <span>{t(lang, 'demoSessionButton')}</span>
-              <ArrowRight size={18} className="btn-arrow-glide" aria-hidden="true" />
-            </button>
-          </section>
-
-          <div className="signin-divider" aria-hidden="true">
-            {lang === 'hi' ? 'या' : lang === 'pa' ? 'ਜਾਂ' : 'or'}
-          </div>
-
           <section aria-labelledby="backend-auth-heading">
             <div
               style={{
@@ -176,73 +152,73 @@ export function SignInScreen({
                 alignItems: 'center',
                 gap: '0.5rem',
                 flexWrap: 'wrap',
-                marginBottom: '6px',
+                marginBottom: '12px',
               }}
             >
-              <h2 id="backend-auth-heading" style={{ fontSize: '1.15rem', marginBottom: 0 }}>
+              <h2 id="backend-auth-heading" style={{ fontSize: '1.22rem', marginBottom: 0 }}>
                 {t(lang, 'signInBackendTitle')}
               </h2>
-              {onAttemptBackendRegister && (
-                <div className="lang-toggle" role="tablist" aria-label="Authentication mode">
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={authTab === 'login'}
-                    aria-pressed={authTab === 'login'}
-                    style={{ minHeight: '32px', padding: '0.2rem 0.65rem', fontSize: '0.86rem' }}
-                    onClick={() => setAuthTab('login')}
-                  >
-                    Sign in
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={authTab === 'register'}
-                    aria-pressed={authTab === 'register'}
-                    style={{ minHeight: '32px', padding: '0.2rem 0.65rem', fontSize: '0.86rem' }}
-                    onClick={() => setAuthTab('register')}
-                  >
-                    Create account
-                  </button>
-                </div>
+              {backendReachable !== null && (
+                <span className={backendReachable ? 'badge badge-sage' : 'badge badge-neutral'} style={{ fontSize: '0.76rem' }}>
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      width: '7px',
+                      height: '7px',
+                      borderRadius: '999px',
+                      background: backendReachable ? 'var(--eligible)' : 'var(--ink-muted)',
+                    }}
+                  />
+                  <span>{backendReachable ? 'Live server connected' : 'Server offline'}</span>
+                </span>
               )}
             </div>
+
+            {onAttemptBackendRegister && (
+              <div
+                className="lang-toggle signin-auth-tabs"
+                role="tablist"
+                aria-label="Authentication mode"
+                style={{ width: '100%', display: 'grid', gridTemplateColumns: '1fr 1fr', marginBottom: '12px' }}
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={authTab === 'login'}
+                  aria-pressed={authTab === 'login'}
+                  onClick={() => setAuthTab('login')}
+                >
+                  Sign in
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={authTab === 'register'}
+                  aria-pressed={authTab === 'register'}
+                  onClick={() => setAuthTab('register')}
+                >
+                  Create account
+                </button>
+              </div>
+            )}
+
             <p
               style={{
-                display: 'flex',
-                alignItems: 'flex-start',
-                gap: '8px',
-                fontSize: '0.9rem',
-                color: backendReachable === false ? 'var(--needs-info)' : 'var(--ink-muted)',
+                fontSize: '0.88rem',
+                color: 'var(--ink-secondary)',
                 marginBottom: '16px',
+                lineHeight: 1.45,
               }}
             >
-              <span
-                aria-hidden="true"
-                style={{
-                  width: '8px',
-                  height: '8px',
-                  borderRadius: '999px',
-                  marginTop: '0.5em',
-                  flexShrink: 0,
-                  background:
-                    backendReachable === true
-                      ? 'var(--eligible)'
-                      : backendReachable === false
-                        ? 'var(--needs-info)'
-                        : 'var(--border-strong)',
-                }}
-              />
-              <span>
-                {backendReachable === true
-                  ? authTab === 'register'
-                    ? 'Create an account with FairShare backend (password must be 12–128 characters).'
-                    : 'FairShare backend is online. Sign in to load your live matches, documents, and plan.'
-                  : backendReachable === false
-                    ? 'FairShare backend server is not reachable right now. Start the backend server or use Demo Mode above.'
-                    : t(lang, 'signInBackendUnavailableNote')}
-              </span>
+              {backendReachable === true
+                ? authTab === 'register'
+                  ? 'Create a citizen account with FairShare to save your profile, documents, and plan.'
+                  : 'Sign in with your email or mobile identifier to load your live matches and documents.'
+                : backendReachable === false
+                  ? 'FairShare backend server is not reachable right now. Start the backend server or use Demo Mode below.'
+                  : t(lang, 'signInBackendUnavailableNote')}
             </p>
+
             <form onSubmit={handleSubmit}>
               {authTab === 'register' && (
                 <div className="field-group" style={{ marginBottom: '0.9rem' }}>
@@ -290,16 +266,32 @@ export function SignInScreen({
                 <label htmlFor="auth-passcode" className="field-label">
                   {t(lang, 'signInPasswordLabel')}
                 </label>
-                <input
-                  id="auth-passcode"
-                  name="passcode"
-                  type="password"
-                  autoComplete={authTab === 'register' ? 'new-password' : 'current-password'}
-                  className="field-input"
-                  value={passcode}
-                  onChange={(e) => setPasscode(e.target.value)}
-                  required
-                />
+                <div className="password-input-wrap">
+                  <input
+                    id="auth-passcode"
+                    name="passcode"
+                    type={showPasscode ? 'text' : 'password'}
+                    autoComplete={authTab === 'register' ? 'new-password' : 'current-password'}
+                    className="field-input"
+                    style={{ paddingRight: '44px' }}
+                    value={passcode}
+                    onChange={(e) => setPasscode(e.target.value)}
+                    required
+                  />
+                  <button
+                    type="button"
+                    className="password-toggle-btn"
+                    aria-label={showPasscode ? 'Hide password' : 'Show password'}
+                    onClick={() => setShowPasscode((prev) => !prev)}
+                  >
+                    {showPasscode ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}
+                  </button>
+                </div>
+                {authTab === 'register' && (
+                  <span style={{ fontSize: '0.8rem', color: 'var(--ink-muted)' }}>
+                    Passcode must be 12–128 characters.
+                  </span>
+                )}
                 {authFieldErrors.password && (
                   <span role="alert" className="field-error">{authFieldErrors.password}</span>
                 )}
@@ -315,29 +307,57 @@ export function SignInScreen({
               )}
               <button
                 type="submit"
-                className="btn btn-secondary"
-                style={{ width: '100%' }}
+                className="btn btn-primary"
+                style={{ width: '100%', minHeight: '48px', fontSize: '1rem' }}
                 disabled={isSubmitting}
               >
-                {isSubmitting
-                  ? '...'
-                  : authTab === 'register'
-                    ? 'Create account via backend'
-                    : t(lang, 'signInSubmit')}
+                <span>
+                  {isSubmitting
+                    ? '...'
+                    : authTab === 'register'
+                      ? 'Create account via backend'
+                      : t(lang, 'signInSubmit')}
+                </span>
+                {!isSubmitting && <ArrowRight size={17} className="btn-arrow-glide" aria-hidden="true" />}
               </button>
             </form>
-
-            {onBrowsePublicTools && (
-              <button
-                type="button"
-                className="btn-quiet-link"
-                style={{ marginTop: '0.75rem', width: '100%', justifyContent: 'center', textAlign: 'center' }}
-                onClick={onBrowsePublicTools}
-              >
-                Browse schemes, scam check and pricing without signing in
-              </button>
-            )}
           </section>
+
+          <div className="signin-divider" aria-hidden="true">
+            {lang === 'hi' ? 'या' : lang === 'pa' ? 'ਜਾਂ' : 'or'}
+          </div>
+
+          <section aria-labelledby="demo-session-heading" className="signin-demo-box">
+            <h2 id="demo-session-heading" style={{ fontSize: '1.05rem', marginBottom: '4px' }}>
+              {t(lang, 'modeDemo')}
+            </h2>
+            <p style={{ fontSize: '0.88rem', color: 'var(--ink-secondary)', marginBottom: '12px' }}>
+              {t(lang, 'demoSessionNote')}
+            </p>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              style={{ width: '100%', minHeight: '44px' }}
+              onClick={() => {
+                onChangeMode('demo');
+                onStartDemoSession();
+              }}
+            >
+              <span>{t(lang, 'demoSessionButton')}</span>
+              <ArrowRight size={16} aria-hidden="true" />
+            </button>
+          </section>
+
+          {onBrowsePublicTools && (
+            <button
+              type="button"
+              className="btn-quiet-link"
+              style={{ marginTop: '0.9rem', width: '100%', justifyContent: 'center', textAlign: 'center' }}
+              onClick={onBrowsePublicTools}
+            >
+              Browse schemes, scam check and pricing without signing in
+            </button>
+          )}
         </div>
       </motion.main>
     </div>

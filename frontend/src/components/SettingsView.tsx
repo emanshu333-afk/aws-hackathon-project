@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Bell, Database, Download, HelpCircle, KeyRound, Shield, Sparkles, Trash2 } from 'lucide-react';
+import { Bell, CreditCard, Database, Download, HelpCircle, KeyRound, Shield, Trash2 } from 'lucide-react';
 import type { CitizenProfile, DataMode, Language, SystemMeta, TextScale } from '../types/yojana';
 import type { BackendUser, MetaResponse, NotificationPreferenceItem } from '../types/backend';
 import { describeApiError, fairshareApi } from '../lib/fairshareApi';
@@ -225,7 +225,7 @@ export function SettingsView({
           </button>
           {onOpenPricing && (
             <button type="button" className="btn btn-secondary" onClick={onOpenPricing}>
-              <Sparkles size={16} aria-hidden="true" />
+              <CreditCard size={16} aria-hidden="true" />
               <span>Plans &amp; subscription</span>
             </button>
           )}

@@ -213,7 +213,7 @@ export function DocumentUploadPanel({ uploadMaxMb, preferredDocType, onRefreshBa
                     <td style={{ padding: '12px 14px', verticalAlign: 'middle' }}>
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
                         {isPendingRow ? (
-                          <span className="badge badge-marigold">
+                          <span className="badge badge-neutral">
                             <Clock size={13} aria-hidden="true" />
                             <span>Submitted — review below</span>
                           </span>
@@ -293,8 +293,8 @@ export function DocumentUploadPanel({ uploadMaxMb, preferredDocType, onRefreshBa
           style={{
             padding: '16px',
             borderRadius: 'var(--radius-sm)',
-            background: 'var(--bg-attention-tint)',
-            border: '1px solid var(--needs-info)',
+            background: 'var(--sheet-sunk)',
+            border: '1px solid var(--border-strong)',
             display: 'grid',
             gap: '10px',
           }}

@@ -180,7 +180,7 @@ export function ProfileDrawer({
           <section
             role="status"
             className="surface-panel"
-            style={{ padding: '16px', background: 'var(--bg-attention-tint)', borderColor: 'var(--needs-info)' }}
+            style={{ padding: '16px', background: 'var(--sheet-sunk)', borderColor: 'var(--border-strong)' }}
           >
             <h2 style={{ fontSize: '1rem', fontWeight: 700, marginBottom: '6px' }}>
               Clarifications needed (contradictory or ambiguous facts)
@@ -212,7 +212,7 @@ export function ProfileDrawer({
                       ? 'badge badge-sage'
                       : dv.status === 'EXPIRED'
                         ? 'badge badge-danger'
-                        : 'badge badge-marigold'
+                        : 'badge badge-neutral'
                   }
                 >
                   {dv.docType}: {dv.status}

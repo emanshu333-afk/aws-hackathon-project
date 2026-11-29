@@ -347,7 +347,7 @@ export function FamilyView({
                           </div>
                         )}
                       </div>
-                      <span className={r.status === 'ELIGIBLE' ? 'badge badge-sage' : 'badge badge-marigold'}>
+                      <span className={r.status === 'ELIGIBLE' ? 'badge badge-sage' : 'badge badge-neutral'}>
                         {r.category.replace(/_/g, ' ')}
                       </span>
                     </div>
@@ -511,7 +511,7 @@ export function FamilyView({
             </section>
           ) : householdLockedMsg ? (
             <section className="featured-match-card" style={{ padding: '18px' }}>
-              <div className="badge badge-marigold" style={{ marginBottom: '6px' }}>
+              <div className="badge badge-neutral" style={{ marginBottom: '6px' }}>
                 <Lock size={12} aria-hidden="true" />
                 <span>FairShare Plus Feature</span>
               </div>

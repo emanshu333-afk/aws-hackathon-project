@@ -212,7 +212,11 @@ describe('FairShare Connected Views (Backend Integration & Edge States)', () => 
     fireEvent.click(screen.getByRole('tab', { name: 'Create account' }));
     fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Asha' } });
     fireEvent.change(screen.getByLabelText(/Email or mobile identifier/i), { target: { value: 'asha@example.test' } });
-    fireEvent.change(screen.getByLabelText(/Passcode/i), { target: { value: 'very-secure-password-123' } });
+    const passcodeInput = screen.getByLabelText(/Passcode/i) as HTMLInputElement;
+    expect(passcodeInput.type).toBe('password');
+    fireEvent.click(screen.getByRole('button', { name: 'Show password' }));
+    expect(passcodeInput.type).toBe('text');
+    fireEvent.change(passcodeInput, { target: { value: 'very-secure-password-123' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create account via backend' }));
 
     await waitFor(() => {
@@ -742,6 +746,8 @@ describe('FairShare Connected Views (Backend Integration & Edge States)', () => 
 
     expect(await screen.findByText('₹49')).toBeInTheDocument();
     expect(screen.getByText(/FairShare Plus is optional/i)).toBeInTheDocument();
+    expect(screen.queryByText(/SANDBOX PAYMENTS ONLY/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Gemini/i)).not.toBeInTheDocument();
 
     // Start checkout -> stays Free (PENDING) until completed & GET /me/billing refreshed
     fireEvent.click(screen.getByRole('button', { name: /Upgrade to FairShare Plus/i }));

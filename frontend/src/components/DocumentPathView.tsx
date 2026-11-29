@@ -314,10 +314,10 @@ export function DocumentPathView({
         <section
           role="status"
           className="surface-panel"
-          style={{ padding: '14px 18px', background: 'var(--bg-attention-tint)', borderColor: 'var(--needs-info)' }}
+          style={{ padding: '14px 18px', background: 'var(--sheet-sunk)', borderColor: 'var(--border-strong)' }}
         >
           <div style={{ fontWeight: 700, marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <AlertTriangle size={16} aria-hidden="true" color="var(--needs-info)" />
+            <AlertTriangle size={16} aria-hidden="true" color="var(--ink-secondary)" />
             <span>Document &amp; profile discrepancies detected</span>
           </div>
           <ul style={{ margin: 0, paddingLeft: '1.15rem', fontSize: '0.9rem' }}>
@@ -401,7 +401,7 @@ export function DocumentPathView({
                     {pathfinder.totals.costNote || `${inrFormat(pathfinder.totals.knownCostInr)} known cost`}
                   </span>
                   {pathfinder.comparison?.duplicateActionsAvoided ? (
-                    <span className="badge badge-marigold">
+                    <span className="badge badge-neutral">
                       {pathfinder.comparison.duplicateActionsAvoided} duplicate steps avoided
                     </span>
                   ) : null}
@@ -592,7 +592,7 @@ export function DocumentPathView({
                             </div>
                           </div>
                           {validity && (
-                            <span className={validity.status === 'EXPIRED' ? 'badge badge-danger' : 'badge badge-marigold'}>
+                            <span className={validity.status === 'EXPIRED' ? 'badge badge-danger' : 'badge badge-neutral'}>
                               {validity.status}
                               {validity.expiresOn ? ` (${validity.expiresOn.slice(0, 10)})` : ''}
                             </span>
@@ -678,7 +678,7 @@ export function DocumentPathView({
                             {provenanceLabel(lang, doc.provenance)}
                           </div>
                         </div>
-                        <span className={validity?.status === 'EXPIRING_SOON' ? 'badge badge-marigold' : 'badge badge-sage'}>
+                        <span className={validity?.status === 'EXPIRING_SOON' ? 'badge badge-neutral' : 'badge badge-sage'}>
                           {validity?.status && validity.status !== 'VALID'
                             ? `${validity.status}${validity.daysRemaining !== null ? ` (${validity.daysRemaining}d)` : ''}`
                             : 'Declared available'}
@@ -895,8 +895,8 @@ export function DocumentPathView({
                       role="status"
                       style={{
                         padding: '12px 14px',
-                        background: 'var(--bg-attention-tint)',
-                        border: '1px solid rgba(128, 83, 21, 0.3)',
+                        background: 'var(--sheet-sunk)',
+                        border: '1px solid var(--border-strong)',
                         borderRadius: 'var(--radius-sm)',
                         marginBottom: '12px',
                       }}

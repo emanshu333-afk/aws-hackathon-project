@@ -282,9 +282,9 @@ export function ScamDetectorView({
             style={{
               padding: '1rem 1.15rem',
               borderRadius: 'var(--radius-md)',
-              background: 'var(--bg-attention-tint)',
-              border: '1px solid rgba(133, 82, 8, 0.35)',
-              color: 'var(--needs-info)',
+              background: 'var(--sheet-sunk)',
+              border: '1px solid var(--border-strong)',
+              color: 'var(--ink-secondary)',
             }}
           >
             <strong>Backend scam checker unavailable:</strong> {apiError}

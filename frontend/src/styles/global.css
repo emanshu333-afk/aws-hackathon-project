@@ -2136,15 +2136,56 @@ html[lang='pa'] .official-quote-block {
   border: 1px solid var(--border-rule);
   border-radius: var(--radius-md);
   padding: clamp(22px, 3vw, 32px);
+  box-shadow: 0 8px 28px rgba(15, 23, 42, 0.05);
+}
+
+.signin-auth-tabs button {
+  min-height: 36px;
+  font-size: 0.9rem;
+}
+
+.password-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.password-toggle-btn {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.password-toggle-btn:hover {
+  color: var(--ink-primary);
+  background: var(--bg-surface-subtle);
+}
+
+.signin-demo-box {
+  background: var(--sheet-sunk);
+  border: 1px solid var(--border-rule);
+  border-radius: var(--radius-sm);
+  padding: 16px;
 }
 
 .signin-divider {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin: 24px 0 20px;
+  margin: 20px 0 18px;
   color: var(--ink-muted);
-  font-size: 0.9rem;
+  font-size: 0.88rem;
 }
 
 .signin-divider::before,

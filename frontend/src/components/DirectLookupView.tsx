@@ -338,10 +338,10 @@ export function DirectLookupView({
           const statusClass = !isLiveApi || isSignedInCitizen
             ? scheme.eligible
               ? isToConfirm
-                ? 'badge badge-marigold'
+                ? 'badge badge-neutral'
                 : 'badge badge-sage'
               : isNeedsInfo
-                ? 'badge badge-marigold'
+                ? 'badge badge-neutral'
                 : 'badge badge-danger'
             : 'badge badge-neutral';
 

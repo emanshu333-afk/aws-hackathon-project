@@ -171,7 +171,7 @@ export function NotificationsView({
               >
                 <div style={{ flex: 1 }}>
                   <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap', marginBottom: '4px' }}>
-                    <span className={n.readAt ? 'badge badge-neutral' : 'badge badge-marigold'}>
+                    <span className="badge badge-neutral">
                       {n.type.replace(/_/g, ' ')}
                     </span>
                     <span style={{ fontSize: '0.8rem', color: 'var(--ink-muted)' }}>

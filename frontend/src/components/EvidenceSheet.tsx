@@ -412,13 +412,13 @@ export function EvidenceSheet({
               freshnessCheckState === 'error'
                 ? '1px solid rgba(152, 45, 38, 0.3)'
                 : freshnessChanged
-                  ? '1px solid rgba(128, 83, 21, 0.35)'
+                  ? '1px solid var(--border-strong)'
                   : '1px solid rgba(36, 96, 68, 0.3)',
             background:
               freshnessCheckState === 'error'
                 ? 'var(--bg-danger-tint)'
                 : freshnessChanged
-                  ? 'var(--bg-attention-tint)'
+                  ? 'var(--sheet-sunk)'
                   : 'var(--bg-positive-tint)',
             display: 'flex',
             alignItems: 'center',
@@ -494,7 +494,7 @@ export function EvidenceSheet({
                   ? 'badge badge-sage'
                   : effectiveWindowStatus === 'CLOSED'
                     ? 'badge badge-danger'
-                    : 'badge badge-marigold'
+                    : 'badge badge-neutral'
               }
             >
               {windowStatusLabel(effectiveWindowStatus)}
@@ -508,7 +508,8 @@ export function EvidenceSheet({
             role="status"
             style={{
               padding: '10px 14px',
-              background: 'var(--bg-attention-tint)',
+              background: 'var(--sheet-sunk)',
+              border: '1px solid var(--border-rule)',
               borderRadius: 'var(--radius-sm)',
               marginBottom: '10px',
               fontSize: '0.88rem',
@@ -735,7 +736,7 @@ export function EvidenceSheet({
                             ? 'badge badge-sage'
                             : cond.status === 'failed'
                               ? 'badge badge-danger'
-                              : 'badge badge-marigold'
+                              : 'badge badge-neutral'
                         }
                       >
                         {statusText}
@@ -874,7 +875,7 @@ export function EvidenceSheet({
               )}
 
               {simResult && (
-                <div role="status" className="badge badge-marigold" style={{ display: 'block', padding: '10px 12px' }}>
+                <div role="status" className="badge badge-neutral" style={{ display: 'block', padding: '10px 12px' }}>
                   <strong>{simResult.label}:</strong> Actual: {simResult.actualStatus} → Hypothetical:{' '}
                   {simResult.hypotheticalStatus} (Document readiness: {simResult.result.documentReadiness.status})
                 </div>
@@ -930,7 +931,7 @@ export function EvidenceSheet({
                         ? 'badge badge-sage'
                         : scheme.existingBenefitCompatibility === 'prohibited'
                           ? 'badge badge-danger'
-                          : 'badge badge-marigold'
+                          : 'badge badge-neutral'
                     }
                     style={{ marginRight: '8px' }}
                   >
