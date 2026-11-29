@@ -1,23 +1,16 @@
 {
-  "version": 2,
-  "builds": [
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "npx prisma generate",
+  "rewrites": [
     {
-      "src": "api/index.js",
-      "use": "@vercel/node",
-      "config": {
-        "includeFiles": [
-          "src/**",
-          "docs/openapi.json",
-          "prisma/**",
-          "public/**"
-        ]
-      }
+      "source": "/(.*)",
+      "destination": "/api/index.js"
     }
   ],
-  "routes": [
-    {
-      "src": "/(.*)",
-      "dest": "api/index.js"
+  "functions": {
+    "api/index.js": {
+      "includeFiles": "{src/**,docs/openapi.json,prisma/**,public/**,node_modules/.prisma/**}",
+      "maxDuration": 30
     }
-  ]
+  }
 }

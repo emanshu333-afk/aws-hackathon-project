@@ -67,6 +67,8 @@ export function authRoutes(db, config, { originAllowed = (req, origin) => config
     limit: 20,
     standardHeaders: "draft-8",
     legacyHeaders: false,
+    keyGenerator: (req) => req.ip || String(req.headers["x-forwarded-for"] || "anonymous").split(",")[0].trim(),
+    validate: { ip: false, trustProxy: false, xForwardedForHeader: false, keyGeneratorIpFallback: false },
     handler: (req, res, next) =>
       next(new ApiError(429, "RATE_LIMITED", "Too many attempts")),
   });
