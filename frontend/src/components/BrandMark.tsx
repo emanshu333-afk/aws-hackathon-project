@@ -9,31 +9,31 @@ interface BrandMarkProps {
 }
 
 /**
- * FairShare mark: a neel tile holding three equal bars (an equal share for each),
- * with the middle bar in saffron. Original mark; not derived from any state emblem.
+ * FairShare logo mark — the official handshake‑F emblem.
  */
 export function FairShareEmblem({ size = 34 }: { size?: number }) {
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 32 32"
-      fill="none"
+    <img
+      src="/fairshare-logo.jpg"
+      alt="FairShare"
       aria-hidden="true"
-      style={{ flexShrink: 0 }}
-    >
-      <rect width="32" height="32" rx="8" fill="#22397D" />
-      <rect x="8" y="9" width="16" height="3" rx="1.5" fill="#FFFFFF" />
-      <rect x="8" y="14.5" width="16" height="3" rx="1.5" fill="#F2913D" />
-      <rect x="8" y="20" width="16" height="3" rx="1.5" fill="#FFFFFF" />
-    </svg>
+      style={{
+        width: size,
+        height: size,
+        objectFit: 'contain',
+        objectPosition: 'center top',
+        flexShrink: 0,
+        borderRadius: '6px',
+        background: '#fff',
+      }}
+    />
   );
 }
 
 export function BrandMark({ lang, compact = false, showTagline = false }: BrandMarkProps) {
   return (
-    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.65rem' }}>
-      <FairShareEmblem size={compact ? 32 : 36} />
+    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.55rem' }}>
+      <FairShareEmblem size={compact ? 30 : 34} />
       <div>
         <div
           style={{
