@@ -507,6 +507,10 @@ export interface DocumentExtractionResponse {
   method?: string;
   warnings?: string[];
   expired?: boolean;
+  verificationStatus?: 'VERIFIED' | 'REJECTED';
+  verificationReason?: string;
+  reuploadRequired?: boolean;
+  detectedDocType?: string | null;
   disclaimer?: string;
   rawFileStored?: boolean;
   id?: string;

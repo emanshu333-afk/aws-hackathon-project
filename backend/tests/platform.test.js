@@ -367,11 +367,62 @@ describe.skipIf(!configured)("Scheme platform with PostgreSQL", () => {
     expect(up.disclaimer).toMatch(/does not verify/);
     const done = (await as(token).post(`/me/documents/extractions/${up.extractionId}/confirm`).send({ applyFields: ["annualFamilyIncome"] }).expect(200)).body.data;
     expect(done.appliedFields).toEqual(["annualFamilyIncome"]);
+    expect(up.verificationStatus).toBe("VERIFIED");
+    expect(up.reuploadRequired).toBe(false);
     const p = (await as(token).get("/me/profile")).body.data.profile;
     expect(p.annualFamilyIncome).toBe(96000);
     expect(p.documents).toContain("income_certificate");
     // Extraction can be confirmed only once.
     await as(token).post(`/me/documents/extractions/${up.extractionId}/confirm`).send({}).expect(404);
+  });
+
+  it("document uploads: AI accepts valid scan and rejects mismatched or AI-rejected uploads for re-upload", async () => {
+    const { token } = await register();
+    const tinyPng = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+
+    // 1. AI rejects unreadable/blurry image scan
+    aiMode.handler = () => ({
+      docType: "unknown",
+      fields: {},
+      suspiciousInstructions: false,
+      accepted: false,
+      rejectionReason: "Blurry photo, text is unreadable.",
+    });
+    const rejScan = (await as(token).post("/me/documents/upload")
+      .field("consentToAi", "true")
+      .field("docType", "income_certificate")
+      .attach("file", tinyPng, "blurry.png").expect(200)).body.data;
+    expect(rejScan.verificationStatus).toBe("REJECTED");
+    expect(rejScan.reuploadRequired).toBe(true);
+    expect(rejScan.verificationReason).toMatch(/Blurry photo/i);
+    const confirmRej = (await as(token).post(`/me/documents/extractions/${rejScan.extractionId}/confirm`).send({}).expect(200)).body.data;
+    expect(confirmRej.addedToDocuments).toBe(false);
+    expect((await as(token).get("/me/profile").expect(200)).body.data.profile.documents ?? []).not.toContain("income_certificate");
+
+    // 2. Wrong document type uploaded for declared row -> rejected deterministically
+    const mismatch = (await as(token).post("/me/documents/upload")
+      .field("docType", "income_certificate")
+      .attach("file", makePdf("Caste Certificate Scheduled Caste SC Authority Certificate"), "caste.pdf").expect(200)).body.data;
+    expect(mismatch.verificationStatus).toBe("REJECTED");
+    expect(mismatch.reuploadRequired).toBe(true);
+    expect(mismatch.verificationReason).toMatch(/Caste certificate/i);
+
+    // 3. AI accepts valid image scan
+    aiMode.handler = () => ({
+      docType: "income_certificate",
+      fields: { annualIncome: 72000, validUntil: "2028-03-31" },
+      suspiciousInstructions: false,
+      accepted: true,
+    });
+    const accepted = (await as(token).post("/me/documents/upload")
+      .field("consentToAi", "true")
+      .field("docType", "income_certificate")
+      .attach("file", tinyPng, "valid.png").expect(200)).body.data;
+    expect(accepted.verificationStatus).toBe("VERIFIED");
+    expect(accepted.reuploadRequired).toBe(false);
+    const saved = (await as(token).post(`/me/documents/extractions/${accepted.extractionId}/confirm`).send({ applyFields: ["annualFamilyIncome"] }).expect(200)).body.data;
+    expect(saved.addedToDocuments).toBe(true);
+    expect((await as(token).get("/me/profile").expect(200)).body.data.profile.documents).toContain("income_certificate");
   });
 
   it("ingestion proposes AI-extracted rules for review only; admin approval activates them", async () => {

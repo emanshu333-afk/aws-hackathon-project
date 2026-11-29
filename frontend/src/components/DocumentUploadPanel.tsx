@@ -18,6 +18,7 @@ export function DocumentUploadPanel({ uploadMaxMb, preferredDocType, onRefreshBa
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [rejectedByDoc, setRejectedByDoc] = useState<Record<string, string>>({});
 
   useEffect(() => {
     let active = true;
@@ -48,6 +49,24 @@ export function DocumentUploadPanel({ uploadMaxMb, preferredDocType, onRefreshBa
       if (!result.extractionId) {
         throw new Error('The backend did not return a review reference. Please retry.');
       }
+      const isRejected = result.verificationStatus === 'REJECTED' || result.reuploadRequired === true;
+      if (isRejected) {
+        const reason =
+          result.verificationReason ||
+          result.warnings?.[0] ||
+          'Upload could not be verified. Please re-upload a valid matching file.';
+        setRejectedByDoc((prev) => ({ ...prev, [docId]: reason }));
+        setError(reason);
+        await fairshareApi.me.documents.discardExtraction(result.extractionId).catch(() => {});
+        setActiveDocType('');
+        return;
+      }
+      setRejectedByDoc((prev) => {
+        if (!(docId in prev)) return prev;
+        const next = { ...prev };
+        delete next[docId];
+        return next;
+      });
       setPending(result);
       setApplyFields([]);
     } catch (err) {
@@ -159,11 +178,13 @@ export function DocumentUploadPanel({ uploadMaxMb, preferredDocType, onRefreshBa
             <tbody>
               {rows.map((doc) => {
                 const up = uploadedMap.get(doc.id);
+                const rejectedReason = rejectedByDoc[doc.id] || (up?.source === 'UPLOAD_REJECTED' ? 'Upload was rejected. Please re-upload a valid file.' : null);
+                const isRejectedRow = Boolean(rejectedReason);
                 const isPendingRow = Boolean(pending && (pending.docType === doc.id || activeDocType === doc.id));
                 const isHeld = heldSet.has(doc.id);
                 const isPreferred = preferredDocType === doc.id;
                 const actionDisabled = busy || Boolean(pending);
-                const actionLabel = up ? (up.expired ? 'Re-upload' : 'Replace') : 'Upload';
+                const actionLabel = isRejectedRow || up?.expired ? 'Re-upload' : up && up.source !== 'UPLOAD_REJECTED' ? 'Replace' : 'Upload';
 
                 return (
                   <tr
@@ -175,7 +196,11 @@ export function DocumentUploadPanel({ uploadMaxMb, preferredDocType, onRefreshBa
                   >
                     <td style={{ padding: '12px 14px', verticalAlign: 'middle' }}>
                       <div style={{ fontWeight: 600, color: 'var(--ink-primary)' }}>{doc.name}</div>
-                      {up ? (
+                      {isRejectedRow ? (
+                        <div style={{ fontSize: '0.8rem', color: 'var(--error)', marginTop: '2px' }}>
+                          {rejectedReason}
+                        </div>
+                      ) : up ? (
                         <div style={{ fontSize: '0.8rem', color: 'var(--ink-muted)', marginTop: '2px' }}>
                           {up.expiresOn ? `Expiry: ${up.expiresOn.slice(0, 10)}` : 'Expiry unknown'}
                         </div>
@@ -191,6 +216,11 @@ export function DocumentUploadPanel({ uploadMaxMb, preferredDocType, onRefreshBa
                           <span className="badge badge-marigold">
                             <Clock size={13} aria-hidden="true" />
                             <span>Submitted — review below</span>
+                          </span>
+                        ) : isRejectedRow ? (
+                          <span className="badge badge-danger">
+                            <XCircle size={13} aria-hidden="true" />
+                            <span>Rejected</span>
                           </span>
                         ) : up && !up.expired ? (
                           <span className="badge badge-sage">
@@ -212,7 +242,7 @@ export function DocumentUploadPanel({ uploadMaxMb, preferredDocType, onRefreshBa
                         )}
 
                         <label
-                          className={up && !up.expired ? 'btn btn-ghost' : 'btn btn-secondary'}
+                          className={up && !up.expired && !isRejectedRow ? 'btn btn-ghost' : 'btn btn-secondary'}
                           style={{
                             minHeight: '34px',
                             padding: '0.3rem 0.75rem',
@@ -222,7 +252,7 @@ export function DocumentUploadPanel({ uploadMaxMb, preferredDocType, onRefreshBa
                           }}
                         >
                           <Upload size={14} aria-hidden="true" />
-                          <span>{busy && activeDocType === doc.id ? 'Reading…' : actionLabel}</span>
+                          <span>{busy && activeDocType === doc.id ? 'Checking…' : actionLabel}</span>
                           <input
                             type="file"
                             aria-label={`Upload ${doc.name}`}
@@ -270,6 +300,11 @@ export function DocumentUploadPanel({ uploadMaxMb, preferredDocType, onRefreshBa
           }}
         >
           <h3 style={{ margin: 0, fontSize: '1rem' }}>Review before saving</h3>
+          {pending.verificationReason && (
+            <p role="status" style={{ margin: 0, fontSize: '0.88rem', color: 'var(--eligible)', fontWeight: 600 }}>
+              {pending.verificationReason}
+            </p>
+          )}
           <p style={{ margin: 0, fontSize: '0.88rem' }}>
             {pending.disclaimer ?? 'Extraction cannot prove document authenticity. Confirm the document type and values before saving.'}
           </p>
@@ -316,7 +351,7 @@ export function DocumentUploadPanel({ uploadMaxMb, preferredDocType, onRefreshBa
       )}
 
       <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--ink-muted)' }}>
-        Self-declared items show as <strong>Submitted</strong>; confirmed non-expired uploads show as <strong>Verified</strong> in your checklist (the official office still checks authenticity). Raw files are processed in memory and are not stored.
+        Self-declared items show as <strong>Submitted</strong>; accepted uploads show as <strong>Verified</strong> after confirmation; rejected or expired uploads show <strong>Rejected</strong> with a <strong>Re-upload</strong> action (the official office still checks authenticity). Raw files are processed in memory and are not stored.
       </p>
     </section>
   );

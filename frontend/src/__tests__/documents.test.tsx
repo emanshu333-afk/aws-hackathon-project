@@ -85,4 +85,61 @@ describe('Honest document readiness and upload workflow', () => {
     expect(screen.queryByText(/Document upload is available after signing in/i)).not.toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Document Checklist' })).toBeInTheDocument();
   });
+
+  it('marks rejected uploads as Rejected with a Re-upload button and accepts clean re-upload', async () => {
+    vi.mocked(fairshareApi.me.documents.list)
+      .mockResolvedValueOnce({ held: [], uploaded: [], catalog })
+      .mockResolvedValueOnce({
+        held: ['income_certificate'],
+        uploaded: [{ docType: 'income_certificate', source: 'UPLOAD_CONFIRMED', expired: false, expiresOn: '2027-06-01T00:00:00.000Z', createdAt: '2026-11-29T00:00:00.000Z' }],
+        catalog,
+      });
+    vi.mocked(fairshareApi.me.documents.discardExtraction).mockResolvedValue(undefined as never);
+    vi.mocked(fairshareApi.me.documents.upload)
+      .mockResolvedValueOnce({
+        extractionId: 'rej-1',
+        docType: 'income_certificate',
+        verificationStatus: 'REJECTED',
+        reuploadRequired: true,
+        verificationReason: 'Rejected by AI check: Blurry image, text is unreadable.',
+        warnings: ['Could not read text clearly.'],
+      })
+      .mockResolvedValueOnce({
+        extractionId: 'acc-2',
+        docType: 'income_certificate',
+        verificationStatus: 'VERIFIED',
+        reuploadRequired: false,
+        verificationReason: 'Accepted: matches Income certificate.',
+        fields: { annualIncome: 84000 },
+        suggestions: { annualFamilyIncome: 84000 },
+      });
+    vi.mocked(fairshareApi.me.documents.confirmExtraction).mockResolvedValue({
+      docType: 'income_certificate',
+      appliedFields: ['annualFamilyIncome'],
+      addedToDocuments: true,
+    });
+
+    render(<DocumentUploadPanel uploadMaxMb={5} />);
+    const input = await screen.findByLabelText('Upload Income certificate');
+    const row = input.closest('tr')!;
+
+    fireEvent.change(input, {
+      target: { files: [new File(['png'], 'blurry.png', { type: 'image/png' })] },
+    });
+
+    await waitFor(() => expect(row).toHaveTextContent('Rejected'));
+    expect(row).toHaveTextContent('Re-upload');
+    expect(row).toHaveTextContent(/Blurry image/i);
+    expect(screen.queryByRole('heading', { name: 'Review before saving' })).not.toBeInTheDocument();
+    expect(fairshareApi.me.documents.discardExtraction).toHaveBeenCalledWith('rej-1');
+
+    // Re-upload valid copy
+    fireEvent.change(input, {
+      target: { files: [new File(['%PDF-1.4'], 'clear.pdf', { type: 'application/pdf' })] },
+    });
+    expect(await screen.findByText('Accepted: matches Income certificate.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm document and selected changes' }));
+    await waitFor(() => expect(row).toHaveTextContent('Verified'));
+    expect(row).toHaveTextContent('Replace');
+  });
 });
