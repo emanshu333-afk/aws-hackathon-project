@@ -425,6 +425,23 @@ describe.skipIf(!configured)("Scheme platform with PostgreSQL", () => {
     const saved = (await as(token).post(`/me/documents/extractions/${accepted.extractionId}/confirm`).send({ applyFields: ["annualFamilyIncome"] }).expect(200)).body.data;
     expect(saved.addedToDocuments).toBe(true);
     expect((await as(token).get("/me/profile").expect(200)).body.data.profile.documents).toContain("income_certificate");
+
+    // 4. Random text PDF (even with Name/DOB/gender words) uploaded into Aadhaar card must be REJECTED
+    const randomPdfInAadhaar = (await as(token).post("/me/documents/upload")
+      .field("docType", "aadhaar")
+      .attach("file", makePdf("Resume Name: Rahul Kumar Date of Birth: 01/05/1998 Male Software Notes Project"), "random-resume.pdf")
+      .expect(200)).body.data;
+    expect(randomPdfInAadhaar.verificationStatus).toBe("REJECTED");
+    expect(randomPdfInAadhaar.reuploadRequired).toBe(true);
+    expect(randomPdfInAadhaar.verificationReason).toMatch(/Aadhaar card/i);
+
+    // 5. Real Aadhaar card PDF is accepted
+    const validAadhaar = (await as(token).post("/me/documents/upload")
+      .field("docType", "aadhaar")
+      .attach("file", makePdf("Unique Identification Authority of India UIDAI Government of India Aadhaar Card"), "aadhaar.pdf")
+      .expect(200)).body.data;
+    expect(validAadhaar.verificationStatus).toBe("VERIFIED");
+    expect(validAadhaar.reuploadRequired).toBe(false);
   });
 
   it("ingestion proposes AI-extracted rules for review only; admin approval activates them", async () => {
