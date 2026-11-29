@@ -420,7 +420,7 @@ export function ApplicationGuidePanel({
                     )
                   }
                 >
-                  Retry request
+                  {lang === 'hi' ? 'फिर से कोशिश करें' : lang === 'pa' ? 'ਮੁੜ ਕੋਸ਼ਿਸ਼ ਕਰੋ' : 'Retry request'}
                 </button>
               )}
             </div>
@@ -454,7 +454,7 @@ export function ApplicationGuidePanel({
           )}
           {!safeApplyUrl && (
             <p style={{ fontSize: '0.84rem', color: 'var(--ink-secondary)', margin: '0.35rem 0 0' }}>
-              No verified online application link is available for this scheme. Follow the official steps above and confirm with the office.
+              {lang === 'hi' ? 'इस योजना के लिए कोई सत्यापित ऑनलाइन आवेदन लिंक नहीं है। ऊपर दिए सरकारी चरणों का पालन करें और कार्यालय से पुष्टि करें।' : lang === 'pa' ? 'ਇਸ ਸਕੀਮ ਲਈ ਕੋਈ ਪ੍ਰਮਾਣਿਤ ਆਨਲਾਈਨ ਅਰਜ਼ੀ ਲਿੰਕ ਨਹੀਂ ਹੈ। ਉੱਪਰ ਦਿੱਤੇ ਸਰਕਾਰੀ ਕਦਮਾਂ ਦੀ ਪਾਲਣਾ ਕਰੋ ਅਤੇ ਦਫ਼ਤਰ ਤੋਂ ਪੁਸ਼ਟੀ ਕਰੋ।' : 'No verified online application link is available for this scheme. Follow the official steps above and confirm with the office.'}
             </p>
           )}
           <p style={{ fontSize: '0.84rem', color: 'var(--ink-secondary)', margin: '0.25rem 0 0' }}>

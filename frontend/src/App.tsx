@@ -70,7 +70,6 @@ import { NewlyEligibleDialog } from './components/NewlyEligibleDialog';
 import { CommandPalette } from './components/CommandPalette';
 import { SaathiDrawer } from './components/SaathiDrawer';
 import { LiveCatalogPanel } from './components/LiveCatalogPanel';
-import { PersonalizedSchemeGroups } from './components/PersonalizedSchemeGroups';
 
 const LANG_STORAGE_KEY = 'fairshare_lang';
 const TEXT_SCALE_KEY = 'fairshare_text_scale';
@@ -1688,21 +1687,6 @@ export function App() {
               }
               onAnswerHostel={handleAnswerHostel}
             />
-            {mode === 'api' && session.authenticated && !session.isDemoSession && !isTemporaryProfile && backendDashboard && (
-              <PersonalizedSchemeGroups
-                lang={lang}
-                dashboard={backendDashboard}
-                checklist={backendChecklist}
-                documentValidity={backendDocValidity}
-                profileState={typeof backendProfileFacts.state === 'string' ? backendProfileFacts.state : null}
-                onOpenScheme={(schemeId, tab = 'why') =>
-                  navigate({ screen: 'app', route: 'matches', schemeId, tab, docId: null })
-                }
-                onOpenDocuments={() => navigate({ screen: 'app', route: 'documents', schemeId: null, tab: 'why', docId: null })}
-                onOpenProfile={() => navigate({ screen: 'app', route: 'profile', schemeId: null, tab: 'why', docId: null })}
-                onOpenExplore={() => navigate({ screen: 'app', route: 'lookup', schemeId: null, tab: 'why', docId: null })}
-              />
-            )}
             </div>
           )}
         </motion.div>

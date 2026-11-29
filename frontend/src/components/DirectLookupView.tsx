@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CheckCircle2, Heart, HelpCircle, Search, Users, XCircle } from 'lucide-react';
+import { Heart, Search, Users } from 'lucide-react';
 import type { SchemeListItem } from '../types/backend';
 import type {
   DataMode,
@@ -89,12 +89,12 @@ export function DirectLookupView({
     return (
       <section className="surface-panel" style={{ padding: '24px', maxWidth: '640px' }} role="status">
         <h1 className="standard-scheme-title" style={{ marginBottom: '8px' }}>
-          {apiError ? t(lang, 'apiErrorTitle') : 'Loading scheme catalogue…'}
+          {apiError ? t(lang, 'apiErrorTitle') : (lang === 'hi' ? 'योजना सूची लोड हो रही है…' : lang === 'pa' ? 'ਸਕੀਮ ਸੂਚੀ ਲੋਡ ਹੋ ਰਹੀ ਹੈ…' : 'Loading scheme catalogue…')}
         </h1>
         <p style={{ color: 'var(--ink-secondary)', marginBottom: apiError ? '16px' : 0 }}>
           {apiError
             ? `${t(lang, 'apiErrorBody')} (${apiError})`
-            : 'Fetching published schemes from GET /api/v1/schemes…'}
+            : (lang === 'hi' ? 'प्रकाशित योजनाएँ लाई जा रही हैं…' : lang === 'pa' ? 'ਪ੍ਰਕਾਸ਼ਿਤ ਸਕੀਮਾਂ ਲਿਆਂਦੀਆਂ ਜਾ ਰਹੀਆਂ ਹਨ…' : 'Fetching published schemes…')}
         </p>
         {apiError && (
           <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
@@ -212,7 +212,7 @@ export function DirectLookupView({
               aria-pressed={category === 'all'}
               onClick={() => setCategory('all')}
             >
-              All categories ({all.length})
+              {lang === 'hi' ? 'सभी श्रेणियाँ' : lang === 'pa' ? 'ਸਾਰੀਆਂ ਸ਼੍ਰੇਣੀਆਂ' : 'All categories'} ({all.length})
             </button>
             {backendCategories.map((cat) => (
               <button
@@ -301,129 +301,109 @@ export function DirectLookupView({
         </div>
 
         {(isSignedInCitizen || mode === 'demo') && (
-          <div className="lang-toggle" role="group" aria-label="Filter schemes by eligibility">
+          <div className="lang-toggle" role="group" aria-label={lang === 'hi' ? 'पात्रता से छाँटें' : lang === 'pa' ? 'ਯੋਗਤਾ ਨਾਲ ਛਾਂਟੋ' : 'Filter schemes by eligibility'}>
             <button type="button" aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>
-              {lang === 'hi' ? 'सभी' : lang === 'pa' ? 'ਸਭ' : `All (${all.length})`}
+              {`${lang === 'hi' ? 'सभी' : lang === 'pa' ? 'ਸਭ' : 'All'} (${all.length})`}
             </button>
             <button type="button" aria-pressed={filter === 'eligible'} onClick={() => setFilter('eligible')}>
-              {lang === 'hi'
-                ? 'पात्र'
-                : lang === 'pa'
-                  ? 'ਯੋਗ'
-                  : `Matched (${recommendations.matches.length})`}
+              {`${lang === 'hi' ? 'पात्र' : lang === 'pa' ? 'ਯੋਗ' : 'Matched'} (${recommendations.matches.length})`}
             </button>
             {needsInfoCount > 0 && (
               <button type="button" aria-pressed={filter === 'needs_info'} onClick={() => setFilter('needs_info')}>
-                Needs info ({needsInfoCount})
+                {lang === 'hi' ? 'जानकारी चाहिए' : lang === 'pa' ? 'ਜਾਣਕਾਰੀ ਚਾਹੀਦੀ' : 'Needs info'} ({needsInfoCount})
               </button>
             )}
             <button type="button" aria-pressed={filter === 'excluded'} onClick={() => setFilter('excluded')}>
-              {lang === 'hi'
-                ? 'बहिष्कृत'
-                : lang === 'pa'
-                  ? 'ਬਾਹਰ ਰੱਖੀਆਂ'
-                  : `Not eligible (${notEligibleCount})`}
+              {`${lang === 'hi' ? 'पात्र नहीं' : lang === 'pa' ? 'ਯੋਗ ਨਹੀਂ' : 'Not eligible'} (${notEligibleCount})`}
             </button>
           </div>
         )}
       </div>
 
-      <ul style={{ margin: 0, padding: 0, listStyle: 'none' }}>
-        {filtered.map((scheme, idx) => {
-          const isLiked = likedSchemeIds?.has(scheme.schemeId) ?? false;
-          const isNeedsInfo = needsInfoSchemeIds.has(scheme.schemeId);
-          const isToConfirm = eligibleToConfirmIds.has(scheme.schemeId);
-          const pubMeta = backendMetaMap.get(scheme.schemeId);
-          const statusClass = !isLiveApi || isSignedInCitizen
-            ? scheme.eligible
-              ? isToConfirm
-                ? 'badge badge-neutral'
-                : 'badge badge-sage'
-              : isNeedsInfo
-                ? 'badge badge-neutral'
-                : 'badge badge-danger'
-            : 'badge badge-neutral';
-
-          const statusLabel = isLiveApi && !isSignedInCitizen
-            ? 'Public scheme record'
-            : scheme.eligible
-              ? isToConfirm
-                ? 'Eligible — confirm conditions'
-                : t(lang, 'statusEligibilityMatch')
-              : isNeedsInfo
-                ? 'Needs more information'
-                : t(lang, 'directLookupNotEligible');
-
-          return (
-            <li key={scheme.schemeId} className="match-row-divider" style={idx === 0 ? { borderTop: 'none', paddingTop: '8px' } : undefined}>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', marginBottom: '12px' }}>
-                <span className={statusClass}>
-                  {statusClass.includes('sage') ? (
-                    <CheckCircle2 size={12} aria-hidden="true" />
-                  ) : statusClass.includes('marigold') ? (
-                    <HelpCircle size={12} aria-hidden="true" />
-                  ) : statusClass.includes('danger') ? (
-                    <XCircle size={12} aria-hidden="true" />
-                  ) : null}
-                  <span>{statusLabel}</span>
-                </span>
-                <span className="eyebrow">{getText(scheme.ministryOrDepartment, lang)}</span>
-                {pubMeta?.applicationWindow && windowStatusLabel(pubMeta.applicationWindow.status) && (
-                  <span className="badge badge-neutral" style={{ fontSize: '0.76rem' }}>
-                    {windowStatusLabel(pubMeta.applicationWindow.status)}
-                  </span>
-                )}
-              </div>
-
-              <h2 className="standard-scheme-title" style={{ marginBottom: '10px' }}>
-                {getText(scheme.title, lang)}
-              </h2>
-
-              <p className="readable-copy" style={{ color: 'var(--ink-secondary)', marginBottom: '20px', lineHeight: '1.7' }}>
-                {scheme.eligible
+      {(() => {
+        const TEXT = {
+          en: { matched: 'Matched to your profile', confirm: 'Eligible — confirm conditions', needs: 'Needs more information', excluded: 'Not eligible right now', public: 'Published schemes', needsBtn: 'See missing questions', inspect: 'View scheme details', empty: 'No schemes match your search.' },
+          hi: { matched: 'आपकी प्रोफ़ाइल से मेल', confirm: 'पात्र — शर्तों की पुष्टि करें', needs: 'और जानकारी चाहिए', excluded: 'अभी पात्र नहीं', public: 'प्रकाशित योजनाएँ', needsBtn: 'बाकी सवाल देखें', inspect: 'योजना का विवरण देखें', empty: 'आपकी खोज से कोई योजना नहीं मिली।' },
+          pa: { matched: 'ਤੁਹਾਡੀ ਪ੍ਰੋਫਾਈਲ ਨਾਲ ਮੇਲ', confirm: 'ਯੋਗ — ਸ਼ਰਤਾਂ ਦੀ ਪੁਸ਼ਟੀ ਕਰੋ', needs: 'ਹੋਰ ਜਾਣਕਾਰੀ ਚਾਹੀਦੀ ਹੈ', excluded: 'ਹੁਣ ਯੋਗ ਨਹੀਂ', public: 'ਪ੍ਰਕਾਸ਼ਿਤ ਸਕੀਮਾਂ', needsBtn: 'ਬਾਕੀ ਸਵਾਲ ਵੇਖੋ', inspect: 'ਸਕੀਮ ਦਾ ਵੇਰਵਾ ਵੇਖੋ', empty: 'ਤੁਹਾਡੀ ਖੋਜ ਨਾਲ ਕੋਈ ਸਕੀਮ ਨਹੀਂ ਮਿਲੀ।' },
+        };
+        const L3 = TEXT[lang as 'en' | 'hi' | 'pa'] ?? TEXT.en;
+        const personal = !isLiveApi || isSignedInCitizen;
+        const groups = personal
+          ? [
+              { id: 'matched', title: L3.matched, items: filtered.filter((s) => s.eligible && !eligibleToConfirmIds.has(s.schemeId)) },
+              { id: 'confirm', title: L3.confirm, items: filtered.filter((s) => s.eligible && eligibleToConfirmIds.has(s.schemeId)) },
+              { id: 'needs', title: L3.needs, items: filtered.filter((s) => !s.eligible && needsInfoSchemeIds.has(s.schemeId)) },
+              { id: 'excluded', title: L3.excluded, items: filtered.filter((s) => !s.eligible && !needsInfoSchemeIds.has(s.schemeId)) },
+            ].filter((g) => g.items.length > 0)
+          : [{ id: 'public', title: L3.public, items: filtered }];
+        if (!filtered.length) return <p className="lookup-empty" role="status">{L3.empty}</p>;
+        return groups.map((group) => (
+          <section key={group.id} className={`lookup-group lookup-group--${group.id}`} aria-labelledby={`lookup-group-${group.id}`}>
+            <h2 id={`lookup-group-${group.id}`} className="lookup-group-title">
+              <span>{group.title}</span>
+              <span className="lookup-group-count">{group.items.length}</span>
+            </h2>
+            <ul className="lookup-list">
+              {group.items.map((scheme) => {
+                const isLiked = likedSchemeIds?.has(scheme.schemeId) ?? false;
+                const isNeedsInfo = needsInfoSchemeIds.has(scheme.schemeId);
+                const pubMeta = backendMetaMap.get(scheme.schemeId);
+                const windowLabel = pubMeta?.applicationWindow ? windowStatusLabel(pubMeta.applicationWindow.status) : null;
+                const summary = scheme.eligible
                   ? getText(scheme.whyMatchedOneLine, lang)
                   : scheme.exclusionSummary
                     ? getText(scheme.exclusionSummary, lang)
-                    : getText(scheme.whyMatchedOneLine, lang)}
-              </p>
-
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', alignItems: 'center' }}>
-                <button
-                  type="button"
-                  className={scheme.eligible ? 'btn btn-primary' : 'btn btn-secondary'}
-                  onClick={() => onOpenScheme(scheme.schemeId, 'why')}
-                >
-                  {scheme.eligible
-                    ? t(lang, 'viewMatchBtn')
-                    : isNeedsInfo
-                      ? 'See missing questions & rules'
-                      : isLiveApi && !isSignedInCitizen
-                        ? 'Inspect scheme details'
-                        : t(lang, 'inspectExclusionBtn')}
-                </button>
-                {(scheme.eligible || isSignedInCitizen) && onToggleLikeScheme && (
-                  <button
-                    type="button"
-                    className="btn btn-ghost"
-                    aria-pressed={isLiked}
-                    onClick={() => onToggleLikeScheme(scheme.schemeId)}
-                  >
-                    <Heart
-                      size={15}
-                      aria-hidden="true"
-                      style={{
-                        color: isLiked ? 'var(--accent-primary)' : 'var(--ink-secondary)',
-                        fill: isLiked ? 'var(--accent-primary)' : 'none',
-                      }}
-                    />
-                    <span>{isLiked ? t(lang, 'savedLikedLabel') : t(lang, 'saveToLikedLabel')}</span>
-                  </button>
-                )}
-              </div>
-            </li>
-          );
-        })}
-      </ul>
+                    : getText(scheme.whyMatchedOneLine, lang);
+                return (
+                  <li key={scheme.schemeId} className="lookup-row">
+                    <div className="lookup-row-main">
+                      <p className="lookup-row-meta">
+                        <span>{getText(scheme.ministryOrDepartment, lang)}</span>
+                        {windowLabel && <span className="lookup-row-window">{windowLabel}</span>}
+                      </p>
+                      <h3 className="lookup-row-title">{getText(scheme.title, lang)}</h3>
+                      {summary && <p className="lookup-row-summary">{summary}</p>}
+                    </div>
+                    <div className="lookup-row-actions">
+                      <button
+                        type="button"
+                        className={scheme.eligible ? 'btn btn-primary' : 'btn btn-secondary'}
+                        onClick={() => onOpenScheme(scheme.schemeId, 'why')}
+                      >
+                        {group.id === 'public'
+                          ? L3.inspect
+                          : scheme.eligible
+                            ? t(lang, 'viewMatchBtn')
+                            : isNeedsInfo
+                              ? L3.needsBtn
+                              : t(lang, 'inspectExclusionBtn')}
+                      </button>
+                      {(scheme.eligible || isSignedInCitizen) && onToggleLikeScheme && (
+                        <button
+                          type="button"
+                          className="btn btn-ghost"
+                          aria-pressed={isLiked}
+                          onClick={() => onToggleLikeScheme(scheme.schemeId)}
+                        >
+                          <Heart
+                            size={15}
+                            aria-hidden="true"
+                            style={{
+                              color: isLiked ? 'var(--accent-primary)' : 'var(--ink-secondary)',
+                              fill: isLiked ? 'var(--accent-primary)' : 'none',
+                            }}
+                          />
+                          <span>{isLiked ? t(lang, 'savedLikedLabel') : t(lang, 'saveToLikedLabel')}</span>
+                        </button>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ));
+      })()}
     </div>
   );
 }

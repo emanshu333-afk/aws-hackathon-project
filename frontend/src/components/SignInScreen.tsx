@@ -23,8 +23,8 @@ interface SignInScreenProps {
 export function SignInScreen({
   lang,
   onChangeLang,
-  onChangeMode,
-  onStartDemoSession,
+  onChangeMode: _onChangeMode,
+  onStartDemoSession: _onStartDemoSession,
   onAttemptBackendSignIn,
   onAttemptBackendRegister,
   onBrowsePublicTools,
@@ -215,7 +215,7 @@ export function SignInScreen({
                   ? 'Create a citizen account with FairShare to save your profile, documents, and plan.'
                   : 'Sign in with your email or mobile identifier to load your live matches and documents.'
                 : backendReachable === false
-                  ? 'FairShare backend server is not reachable right now. Start the backend server or use Demo Mode below.'
+                  ? 'FairShare backend server is not reachable right now. Please try again in a moment.'
                   : t(lang, 'signInBackendUnavailableNote')}
             </p>
 
@@ -323,30 +323,6 @@ export function SignInScreen({
             </form>
           </section>
 
-          <div className="signin-divider" aria-hidden="true">
-            {lang === 'hi' ? 'या' : lang === 'pa' ? 'ਜਾਂ' : 'or'}
-          </div>
-
-          <section aria-labelledby="demo-session-heading" className="signin-demo-box">
-            <h2 id="demo-session-heading" style={{ fontSize: '1.05rem', marginBottom: '4px' }}>
-              {t(lang, 'modeDemo')}
-            </h2>
-            <p style={{ fontSize: '0.88rem', color: 'var(--ink-secondary)', marginBottom: '12px' }}>
-              {t(lang, 'demoSessionNote')}
-            </p>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              style={{ width: '100%', minHeight: '44px' }}
-              onClick={() => {
-                onChangeMode('demo');
-                onStartDemoSession();
-              }}
-            >
-              <span>{t(lang, 'demoSessionButton')}</span>
-              <ArrowRight size={16} aria-hidden="true" />
-            </button>
-          </section>
 
           {onBrowsePublicTools && (
             <button

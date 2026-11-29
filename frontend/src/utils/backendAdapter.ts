@@ -21,8 +21,24 @@ import type {
   SchemeRecommendation,
 } from '../types/yojana';
 
+// Fixed UI labels produced by this adapter. Scheme names and official quotes stay as published.
+const UI_LABELS: Record<string, { hi: string; pa: string }> = {
+  'Applications open': { hi: 'आवेदन खुले हैं', pa: 'ਅਰਜ਼ੀਆਂ ਖੁੱਲ੍ਹੀਆਂ ਹਨ' },
+  'Applications closed': { hi: 'आवेदन बंद हैं', pa: 'ਅਰਜ਼ੀਆਂ ਬੰਦ ਹਨ' },
+  'Check official guidelines and issuer office instructions.': { hi: 'सरकारी दिशानिर्देश और कार्यालय के निर्देश देखें।', pa: 'ਸਰਕਾਰੀ ਦਿਸ਼ਾ-ਨਿਰਦੇਸ਼ ਅਤੇ ਦਫ਼ਤਰ ਦੀਆਂ ਹਦਾਇਤਾਂ ਵੇਖੋ।' },
+  'Official Scheme Guidelines': { hi: 'सरकारी योजना दिशानिर्देश', pa: 'ਸਰਕਾਰੀ ਸਕੀਮ ਦਿਸ਼ਾ-ਨਿਰਦੇਸ਼' },
+  'Evaluated requirement': { hi: 'जाँची गई शर्त', pa: 'ਜਾਂਚੀ ਗਈ ਸ਼ਰਤ' },
+  'Does not satisfy condition': { hi: 'शर्त पूरी नहीं होती', pa: 'ਸ਼ਰਤ ਪੂਰੀ ਨਹੀਂ ਹੁੰਦੀ' },
+  'Sign in to evaluate': { hi: 'जाँच के लिए साइन इन करें', pa: 'ਜਾਂਚ ਲਈ ਸਾਈਨ ਇਨ ਕਰੋ' },
+  'Needs more information to determine eligibility.': { hi: 'पात्रता तय करने के लिए और जानकारी चाहिए।', pa: 'ਯੋਗਤਾ ਤੈਅ ਕਰਨ ਲਈ ਹੋਰ ਜਾਣਕਾਰੀ ਚਾਹੀਦੀ ਹੈ।' },
+  'How do I apply?': { hi: 'मैं आवेदन कैसे करूँ?', pa: 'ਮੈਂ ਅਰਜ਼ੀ ਕਿਵੇਂ ਦੇਵਾਂ?' },
+  'Official source': { hi: 'सरकारी स्रोत', pa: 'ਸਰਕਾਰੀ ਸਰੋਤ' },
+  'Anonymous check input': { hi: 'गुमनाम जाँच इनपुट', pa: 'ਗੁਮਨਾਮ ਜਾਂਚ ਇਨਪੁਟ' },
+  'Satisfied': { hi: 'पूरी होती है', pa: 'ਪੂਰੀ ਹੁੰਦੀ ਹੈ' },
+};
 function loc(text: string): LocalizedText {
-  return { en: text, hi: text, pa: text };
+  const tr = UI_LABELS[text];
+  return { en: text, hi: tr?.hi ?? text, pa: tr?.pa ?? text };
 }
 
 export function mapBackendWindowStatus(
