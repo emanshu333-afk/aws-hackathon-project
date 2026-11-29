@@ -953,6 +953,7 @@ export function EvidenceSheet({
             mode={mode}
             authenticated={authenticated}
             isDemoSession={isDemoSession}
+            allowUpload={false}
             uploadMaxMb={uploadMaxMb}
             documents={effectiveDocuments}
             profile={profile}

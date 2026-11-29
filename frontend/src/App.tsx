@@ -1400,6 +1400,7 @@ export function App() {
                 mode={mode}
                 authenticated={session.authenticated}
                 isDemoSession={session.isDemoSession}
+                allowUpload
                 uploadMaxMb={backendMeta?.uploadMaxMb ?? 5}
                 documentValidity={backendDocValidity}
                 documents={uniqueDocuments}

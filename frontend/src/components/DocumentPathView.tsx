@@ -37,6 +37,7 @@ interface DocumentPathViewProps {
   mode?: DataMode;
   authenticated?: boolean;
   isDemoSession?: boolean;
+  allowUpload?: boolean;
   uploadMaxMb?: number;
   documentValidity?: DocumentValidityItem[];
   documents: DocumentRequirement[];
@@ -149,6 +150,7 @@ export function DocumentPathView({
   mode = 'demo',
   authenticated = false,
   isDemoSession = true,
+  allowUpload = true,
   uploadMaxMb = 5,
   documentValidity = [],
   documents,
@@ -248,14 +250,12 @@ export function DocumentPathView({
   const validityMap = new Map(documentValidity.map((v) => [v.docType, v]));
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      {isLiveCitizen && <DocumentUploadPanel uploadMaxMb={uploadMaxMb} preferredDocType={selectedDocId} onRefreshBackend={onRefreshBackend} />}
-      {documents.length === 0 && <p role="status">FairShare has no verified document checklist for this scheme. This does not confirm that documents are unnecessary. Ask the official office or lender for its checklist.</p>}
-      {!isLiveCitizen && <p>Document upload is available after signing in to API mode. Demo documents are synthetic.</p>}
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
-        <p role="status" style={{ margin: 0, color: 'var(--ink-secondary)', fontSize: '0.875rem' }}>
-          {documents.length ? `${haveDocs.length} of ${documents.length} ${mode === 'demo' ? 'ready (demo)' : 'listed documents declared available'}` : 'Document requirements unverified'}
-          
+        <p role="status" style={{ margin: 0, color: 'var(--ink-secondary)', fontSize: '0.88rem', fontWeight: 500 }}>
+          {documents.length
+            ? `${haveDocs.length} of ${documents.length} ${mode === 'demo' ? 'ready (demo)' : 'listed documents declared available'}`
+            : 'Document requirements unverified'}
         </p>
 
         {isLiveCitizen && (
@@ -267,7 +267,7 @@ export function DocumentPathView({
               aria-pressed={activeViewTab === 'checklist'}
               onClick={() => setActiveViewTab('checklist')}
             >
-              Checklist &amp; Upload
+              {allowUpload ? 'Documents & Upload' : 'Document Checklist'}
             </button>
             <button
               type="button"
@@ -281,6 +281,33 @@ export function DocumentPathView({
           </div>
         )}
       </div>
+
+      {allowUpload && isLiveCitizen && activeViewTab === 'checklist' && (
+        <DocumentUploadPanel
+          uploadMaxMb={uploadMaxMb}
+          preferredDocType={selectedDocId}
+          onRefreshBackend={onRefreshBackend}
+        />
+      )}
+
+      {allowUpload && !isLiveCitizen && (
+        <div
+          className="surface-panel"
+          style={{ padding: '12px 16px', fontSize: '0.88rem', color: 'var(--ink-secondary)' }}
+        >
+          Document upload is available after signing in to your citizen account. Demo documents are synthetic.
+        </div>
+      )}
+
+      {documents.length === 0 && (
+        <div
+          role="status"
+          className="surface-panel"
+          style={{ padding: '14px 16px', fontSize: '0.9rem', color: 'var(--ink-secondary)' }}
+        >
+          FairShare has no verified document checklist for this scheme. This does not confirm that documents are unnecessary. Ask the official office or lender for its checklist.
+        </div>
+      )}
 
       {/* Discrepancies Warning (RC Contract) */}
       {isLiveCitizen && discrepancies.length > 0 && (

@@ -10,6 +10,7 @@ vi.mock('../lib/fairshareApi', () => ({
   inrFormat: (n: number) => String(n),
   fairshareApi: { me: { documents: {
     list: vi.fn(), upload: vi.fn(), confirmExtraction: vi.fn(), discardExtraction: vi.fn(),
+    discrepancies: vi.fn().mockResolvedValue({ discrepancies: [] }),
   } } },
 }));
 
@@ -26,8 +27,14 @@ describe('Honest document readiness and upload workflow', () => {
     expect(screen.getByText(/Ask the official office or lender/)).toBeInTheDocument();
   });
 
-  it('uses extractionId and selected profile suggestions, and keeps declarations separate from uploads', async () => {
-    vi.mocked(fairshareApi.me.documents.list).mockResolvedValue(records);
+  it('uses extractionId and selected profile suggestions in the document table, and shows Submitted vs Verified status', async () => {
+    vi.mocked(fairshareApi.me.documents.list)
+      .mockResolvedValueOnce(records)
+      .mockResolvedValueOnce({
+        held: ['income_certificate'],
+        uploaded: [{ docType: 'income_certificate', source: 'UPLOAD', expired: false, expiresOn: '2027-06-01T00:00:00.000Z', createdAt: '2026-11-29T00:00:00.000Z' }],
+        catalog,
+      });
     vi.mocked(fairshareApi.me.documents.upload).mockResolvedValue({
       extractionId: 'review-reference', docType: 'income_certificate', fields: { annualIncome: 96000 },
       suggestions: { annualFamilyIncome: 96000 }, disclaimer: 'Automated reading only.',
@@ -37,23 +44,45 @@ describe('Honest document readiness and upload workflow', () => {
     });
     const refresh = vi.fn();
     render(<DocumentUploadPanel uploadMaxMb={5} onRefreshBackend={refresh} />);
-    await screen.findByRole('option', { name: 'Income certificate' });
-    expect(screen.getByText('No uploaded documents have been confirmed.')).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Document type'), { target: { value: 'income_certificate' } });
-    fireEvent.change(screen.getByLabelText(/Document file/), { target: { files: [new File(['%PDF-1.4'], 'proof.pdf', { type: 'application/pdf' })] } });
-    fireEvent.submit(screen.getByRole('button', { name: 'Upload and review' }).closest('form')!);
+    const uploadInput = await screen.findByLabelText('Upload Income certificate');
+    const row = uploadInput.closest('tr')!;
+    expect(row).toHaveTextContent('Submitted');
+    fireEvent.change(uploadInput, {
+      target: { files: [new File(['%PDF-1.4'], 'proof.pdf', { type: 'application/pdf' })] },
+    });
     await screen.findByRole('heading', { name: 'Review before saving' });
     expect(fairshareApi.me.documents.confirmExtraction).not.toHaveBeenCalled();
     expect(screen.getByRole('checkbox', { name: /annualFamilyIncome/ })).not.toBeChecked();
-    expect(screen.getByLabelText('Document type')).toBeDisabled();
+    expect(screen.getByLabelText('Upload Income certificate')).toBeDisabled();
     fireEvent.click(screen.getByRole('checkbox', { name: /annualFamilyIncome/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Confirm document and selected changes' }));
     await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+    await waitFor(() => expect(row).toHaveTextContent('Verified'));
     expect(fairshareApi.me.documents.confirmExtraction).toHaveBeenCalledWith('review-reference', {
       docType: 'income_certificate', applyFields: ['annualFamilyIncome'],
     });
     expect(fairshareApi.me.documents.upload).toHaveBeenCalledWith(expect.any(File), {
       consentToAi: false, docType: 'income_certificate',
     });
+  });
+
+  it('hides the upload section when allowUpload is false (exploring schemes)', () => {
+    vi.mocked(fairshareApi.me.documents.discrepancies).mockResolvedValue({ discrepancies: [] });
+    render(
+      <DocumentPathView
+        lang="en"
+        mode="api"
+        authenticated
+        isDemoSession={false}
+        allowUpload={false}
+        documents={[]}
+        profile={DEMO_PROFILES.meera_household}
+        onToggleDocReady={() => {}}
+        onConfirmExtractedValue={() => {}}
+      />
+    );
+    expect(screen.queryByRole('region', { name: /Upload and verify documents/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Document upload is available after signing in/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Document Checklist' })).toBeInTheDocument();
   });
 });
