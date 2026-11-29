@@ -23,6 +23,7 @@
 //     registers are skipped (incremental sync by publisher updated_date + record count).
 import { createHash } from "node:crypto";
 import { STATES } from "../engine/fields.js";
+import { ENRICHMENT_TARGETS } from "../data/enrichment-targets.js";
 
 const API = "https://api.data.gov.in/resource/";
 const sha = (v) => createHash("sha256").update(typeof v === "string" ? v : JSON.stringify(v)).digest("hex");
@@ -426,11 +427,13 @@ export function makeCatalogService(db, config, { fetchImpl = fetch, notification
     };
   }
 
+  const routesByName = new Map(ENRICHMENT_TARGETS.filter((t) => t.route && t.catalogName).map((t) => [normalizeSchemeName(t.catalogName), { ...t.route, url: t.route.url ?? t.sources[0], evidenceUrl: t.sources[0] }]));
+  const applicationFor = (r) => (r.level === "CENTRAL" && routesByName.get(normalizeSchemeName(r.name))) || { mode: r.applicationMode ?? "UNKNOWN", url: r.applicationUrl ?? null, note: r.applicationUrl ? null : "No application link has been published in the official register. Check the implementing ministry or department." };
   const publicEntry = (r) => ({
     id: r.id, name: r.name, ministry: r.ministry, level: r.level, state: r.state, categories: r.categories, categoriesInferred: true,
     description: r.description, source: r.source, sourceTitle: r.sourceTitle, sourceOrg: r.sourceOrg, sourceUrl: r.sourceUrl,
     sourcePublishedAt: r.sourcePublishedAt, discoveredAt: r.firstSeenAt, lastSeenAt: r.lastSeenAt, status: r.status,
-    applicationUrl: r.applicationUrl, application: { mode: r.applicationMode ?? "UNKNOWN", url: r.applicationUrl ?? null, note: r.applicationUrl ? null : "No application link has been published in the official register. Check the implementing ministry or department." },
+    applicationUrl: applicationFor(r).url, application: applicationFor(r),
     linkedSchemeId: r.linkedSchemeId,
     eligibility: r.linkedSchemeId ? "VERIFIED_RULES_AVAILABLE" : "VERIFICATION_PENDING",
     eligibilityNote: r.linkedSchemeId ? "Verified eligibility rules exist for this scheme." : "Eligibility verification pending: FairShare has not modelled this scheme's official rules, so it cannot say whether you qualify.",

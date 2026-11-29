@@ -238,6 +238,7 @@ describe("publication controls",()=>{
   const row={id:"example",sourceUrl:"https://sswcd.punjab.gov.in/en/wcd",activeVersion:{status:"APPROVED",origin:"CURATED"}};
   it("requires corroboration for legacy Punjab evidence",()=>{
     expect(needsTransportReview(row)).toBe(true);
+    expect(needsTransportReview({...row,activeVersion:{...row.activeVersion,origin:"AI_EXTRACTED",sourceUrl:"https://example.gov.in/new"}})).toBe(true);
     expect(needsTransportReview({...row,activeVersion:{...row.activeVersion,humanVerifiedAt:new Date(),humanVerificationNotes:"Checked"}})).toBe(true);
     expect(needsTransportReview({...row,activeVersion:{...row.activeVersion,humanVerifiedAt:new Date(),humanVerificationNotes:"Independently checked https://example.gov.in/guideline"}})).toBe(false);
   });

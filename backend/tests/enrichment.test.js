@@ -4,7 +4,8 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { makeEnrichment } from "../src/services/enrichment.js";
-import { ENRICHMENT_TARGETS } from "../src/data/enrichment-targets.js";
+import { ENRICHMENT_TARGETS, namedEnrichmentTarget } from "../src/data/enrichment-targets.js";
+import { buildProposal } from "../src/services/ingestion.js";
 import { makeAssistant } from "../src/services/assistant.js";
 import { SCHEMES } from "../src/data/schemes.js";
 
@@ -22,7 +23,8 @@ describe("enrichment pipeline", () => {
     const statePath = join(mkdtempSync(join(tmpdir(), "enrich-")), "state.json");
     const outcomes = { "https://a.gov.in/": "PROPOSED_FOR_REVIEW", "https://b.gov.in/": "NOT_A_SCHEME_PAGE", "https://c.gov.in/": "PROPOSED_FOR_REVIEW" };
     const processSource = vi.fn(async ({ url }) => ({ url, outcome: outcomes[url], schemeId: "s", versionId: "v" }));
-    const e = makeEnrichment({}, {}, { ingestion: { processSource }, statePath, targets });
+    const db = {schemeRuleVersion:{findMany: async()=>[{id:"v",schemeId:"s",sourceUrl:"https://a.gov.in/"}]}};
+    const e = makeEnrichment(db, {}, { ingestion: { processSource }, statePath, targets });
     const first = await e.run({ batch: 2, concurrency: 2 });
     expect(first.processed).toBe(2);
     expect(JSON.parse(readFileSync(statePath, "utf8")).items.a.outcome).toBe("PROPOSED_FOR_REVIEW");
@@ -34,6 +36,30 @@ describe("enrichment pipeline", () => {
     expect(retry.results.map((r) => r.key)).toEqual(["b"]);
     expect(retry.remaining).toBe(0);
     expect(processSource).toHaveBeenCalledTimes(4);
+  });
+  it("tries the next official source and checkpoints the source that produced evidence", async () => {
+    const statePath = join(mkdtempSync(join(tmpdir(), "enrich-")), "state.json");
+    const processSource = vi.fn().mockRejectedValueOnce(Object.assign(Error(), { code: "NO_CONTENT" })).mockResolvedValue({ outcome: "PROPOSED_FOR_REVIEW", schemeId:"a",versionId:"v" });
+    const target = { ...targets[0], sources: [targets[0].sources[0], "https://a.gov.in/guidelines.pdf"] };
+    const versions = [{id:"v",schemeId:"a",sourceUrl:target.sources[1]}];
+    const e = makeEnrichment({schemeRuleVersion:{findMany:async()=>versions}}, {}, { ingestion: { processSource }, statePath, targets: [target] });
+    const [result] = (await e.run()).results;
+    expect(result.url).toBe(target.sources[1]);
+    expect(result.attempts.map(a => a.outcome)).toEqual(["FAILED","PROPOSED_FOR_REVIEW"]);
+    expect((await e.run()).processed).toBe(0);
+    versions.length=0;
+    expect((await e.run()).processed).toBe(1);
+  });
+  it("keeps only grounded instructions, mentioned documents and benefit quotes", () => {
+    const quote = "Visit the district office with the original certificate.";
+    const sourceUrl = "https://a.gov.in/guidelines";
+    const p = buildProposal({ requirements: [], unmappedConditions: [], benefits: [{text:"Unsupported amount",quote:" "},{text:"Different claim",quote}], procedure: [{quote},{quote:"This is invented."}], documents: [{name:"certificate",quote},{name:"invented",quote:""}] }, quote,sourceUrl);
+    expect(p.benefits.map(b=>b.text)).toEqual([quote]);
+    expect(p.procedure).toEqual([{step:quote,citation:{url:sourceUrl,quote}}]);
+    expect(p.documentsMentioned).toEqual([{name:"certificate",quote}]);
+  });
+  it.each([["PM-JAY","pm_jay"],["श्रम योगी","pm_sym"],["ਜਨਨੀ ਸੁਰੱਖਿਆ","jsy"],["PMFBY kaise apply karu","pmfby"]])("recognises the public scheme named in %s", (message,key) => {
+    expect(namedEnrichmentTarget(message)?.key).toBe(key);
   });
   it("records a thrown error as FAILED without stopping the batch", async () => {
     const statePath = join(mkdtempSync(join(tmpdir(), "enrich-")), "state.json");

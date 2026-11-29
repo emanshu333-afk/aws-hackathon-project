@@ -1,8 +1,8 @@
 # Application link audit
 
-Run: 2026-11-29T05:20:34.755Z (live, through the SSRF-safe official-domain fetcher: HTTPS only, gov.in/nic.in allowlist checked on every redirect hop).
+Run: 2026-11-29T06:53:09.915Z (live, through the SSRF-safe official-domain fetcher: HTTPS only, gov.in/nic.in allowlist checked on every redirect hop).
 
-URLs checked: 38 across 21 curated schemes. Application entries reachable: 16/21.
+URLs checked: 40 across 21 curated schemes. Application entries reachable: 18/21.
 
 ## Classification
 
@@ -22,8 +22,8 @@ URLs checked: 38 across 21 curated schemes. Application entries reachable: 16/21
 | pmmvy | OFFICIAL_INSTRUCTIONS | https://pmmvy.wcd.gov.in/ | Register through your Anganwadi worker or ASHA. The portal's citizen login could not be verified automatically (it redirects in a loop without a session), so FairShare does not present it as a direct application link. |
 | pmay_u | ONLINE_DIRECT | https://pmaymis.gov.in/PMAYMIS2_2024/PMAY_SURVEY/EligiblityCheck.aspx | Starts with an eligibility check on the official PMAY-U 2.0 portal; your Urban Local Body then validates the application. |
 | pm_svanidhi | REGISTRATION_ENTRY | https://pmsvanidhi.mohua.gov.in/LoginLoRCumLoan | Official loan application login. You need your Certificate of Vending / ID card or a Letter of Recommendation from your Urban Local Body. |
-| pb_old_age_pension | UNKNOWN | — | The Punjab department website could not be reached through FairShare's verified connection. Forms are available at the District Social Security Office, CDPO, Sewa Kendra, SDM office, Anganwadi centre or Panchayat. |
-| pb_widow_assistance | UNKNOWN | — | The Punjab department website could not be reached through FairShare's verified connection. Forms are available at the District Social Security Office, CDPO, Sewa Kendra, SDM office, Anganwadi centre or Panchayat. |
+| pb_old_age_pension | OFFICIAL_INSTRUCTIONS | https://amritsar.nic.in/district-social-security-office/ | The Amritsar District Social Security Office lists the Old Age Pension form for offline applications. Ask your district office about local submission and current availability. |
+| pb_widow_assistance | OFFICIAL_INSTRUCTIONS | https://amritsar.nic.in/district-social-security-office/ | The Amritsar District Social Security Office lists the Widow Pension and Dependent Pension Form form for offline applications. Ask your district office about local submission and current availability. |
 | pb_dependent_children | UNKNOWN | — | The Punjab department website could not be reached through FairShare's verified connection. Forms are available at the District Social Security Office, CDPO, Sewa Kendra, SDM office, Anganwadi centre or Panchayat. |
 | pb_disabled_assistance | UNKNOWN | — | The Punjab department website could not be reached through FairShare's verified connection. Forms are available at the District Social Security Office, CDPO, Sewa Kendra, SDM office, Anganwadi centre or Panchayat. |
 | pb_acid_attack_assistance | UNKNOWN | — | Contact your nearest District Programme Officer (DPO) for the application procedure. |
@@ -62,7 +62,9 @@ URLs checked: 38 across 21 curated schemes. Application entries reachable: 16/21
 | pm_svanidhi | APPLICATION_ENTRY | https://pmsvanidhi.mohua.gov.in/LoginLoRCumLoan | OK 200  | https://pmsvanidhi.mohua.gov.in/LoginLoRCumLoan | 0 | Login - PM SVA Nidhi |
 | pm_svanidhi | LEGACY_APPLICATION_URL | https://pmsvanidhi.mohua.gov.in/ | OK 200  | https://pmsvanidhi.mohua.gov.in/ | 0 | PM SVANidhi |
 | pm_svanidhi | OFFICIAL_SOURCE | https://pmsvanidhi.mohua.gov.in/Default/ViewFile/?id=Scheme+Guidelines.pdf&path=MiscFiles | OK 200  | https://pmsvanidhi.mohua.gov.in/Default/ViewFile/?id=Scheme+Guidelines.pdf&path=MiscFiles | 0 |  |
+| pb_old_age_pension | APPLICATION_ENTRY | https://amritsar.nic.in/district-social-security-office/ | OK 200  | https://amritsar.nic.in/district-social-security-office/ | 0 | District Social Security / District Amritsar, Government of Punjab / India |
 | pb_old_age_pension | LEGACY_APPLICATION_URL | https://sswcd.punjab.gov.in/en/social-security/pensionsfinancial-assistance | FAIL  NETWORK_ERROR | — | 0 |  |
+| pb_widow_assistance | APPLICATION_ENTRY | https://amritsar.nic.in/district-social-security-office/ | OK 200  | https://amritsar.nic.in/district-social-security-office/ | 0 | District Social Security / District Amritsar, Government of Punjab / India |
 | pb_widow_assistance | LEGACY_APPLICATION_URL | https://sswcd.punjab.gov.in/en/social-security/pensionsfinancial-assistance | FAIL  NETWORK_ERROR | — | 0 |  |
 | pb_dependent_children | LEGACY_APPLICATION_URL | https://sswcd.punjab.gov.in/en/social-security/pensionsfinancial-assistance | FAIL  NETWORK_ERROR | — | 0 |  |
 | pb_disabled_assistance | LEGACY_APPLICATION_URL | https://sswcd.punjab.gov.in/en/social-security/pensionsfinancial-assistance | FAIL  NETWORK_ERROR | — | 0 |  |

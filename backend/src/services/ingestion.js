@@ -51,6 +51,7 @@ const EXTRACTION_SCHEMA = {
     },
     benefits: { type: "ARRAY", items: { type: "OBJECT", properties: { text: { type: "STRING" }, quote: { type: "STRING" } }, required: ["text", "quote"] } },
     documents: { type: "ARRAY", items: { type: "OBJECT", properties: { name: { type: "STRING" }, quote: { type: "STRING" } }, required: ["name", "quote"] } },
+    procedure: { type: "ARRAY", description: "Application instructions in the order stated, each with an exact source quotation", items: { type: "OBJECT", properties: { quote: { type: "STRING" } }, required: ["quote"] } },
     unmappedConditions: { type: "ARRAY", items: { type: "STRING" }, description: "Eligibility conditions on the page that cannot be expressed with the given fields" },
   },
   required: ["isSchemePage", "requirements", "unmappedConditions"],
@@ -64,6 +65,7 @@ const extractionValidator = z.object({
   requirements: z.array(z.object({ anyOf: z.array(z.object({ field: z.enum(FIELD_ENUM), op: z.enum(OP_ENUM), value: z.string().max(200).optional(), label: z.string().min(3).max(300), quote: z.string().min(10).max(1500), confidence: z.number().min(0).max(1) })).min(1).max(12) })).max(25),
   benefits: z.array(z.object({ text: z.string().max(500), quote: z.string().max(1500) })).max(15).optional(),
   documents: z.array(z.object({ name: z.string().max(200), quote: z.string().max(1500) })).max(20).optional(),
+  procedure: z.array(z.object({ quote: z.string().min(10).max(1500) })).max(15).optional(),
   unmappedConditions: z.array(z.string().max(500)).max(30),
 });
 
@@ -124,8 +126,12 @@ export function buildProposal(extraction, sourceText, sourceUrl, { slug = "x" } 
   const total = extraction.requirements.reduce((s, r) => s + r.anyOf.length, 0) || 1;
   // Confidence = weakest condition, penalised for dropped conditions and unmapped criteria.
   const confidence = Math.max(0, Math.min(...confs) - (dropped.length / total) * 0.5 - Math.min(0.3, extraction.unmappedConditions.length * 0.1));
-  const benefits = (extraction.benefits ?? []).filter((b) => normalized.includes(normalizeText(b.quote))).map((b) => ({ text: b.text, citation: { url: sourceUrl, quote: b.quote } }));
-  return { rules, problems, confidence: Number(confidence.toFixed(2)), dropped, benefits, unmapped: extraction.unmappedConditions };
+  const grounded = (items) => (items ?? []).filter(({ quote }) => quote.trim().length >= 10 && normalized.includes(normalizeText(quote)));
+  const citation = (item) => ({ url: sourceUrl, quote: item.quote });
+  const benefits = grounded(extraction.benefits).map((b) => ({ text: b.quote, citation: citation(b) }));
+  const procedure = grounded(extraction.procedure).map((p) => ({ step: p.quote, citation: citation(p) }));
+  const documentsMentioned = grounded(extraction.documents);
+  return { rules, problems, confidence: Number(confidence.toFixed(2)), dropped, benefits, procedure, documentsMentioned, unmapped: extraction.unmappedConditions };
 }
 
 /** Diff two rule trees by their (field, op, value) leaves. */
@@ -165,13 +171,9 @@ export function makeIngestion(db, config, { ai, sources, store, log }) {
   async function findExisting(url, name) {
     const byUrl = await db.scheme.findFirst({ where: { sourceUrl: url }, select: { id: true } });
     if (byUrl) return byUrl.id;
-    const all = await db.scheme.findMany({ select: { id: true, name: true, sourceUrl: true, applicationUrl: true } });
-    // A dedicated scheme website (host used by exactly one scheme) identifies the scheme.
-    const host = new URL(url).hostname.replace(/^www\./, "");
-    const hostOf = (u) => (u ? new URL(u).hostname.replace(/^www\./, "") : null);
-    const sameHost = all.filter((s) => hostOf(s.sourceUrl) === host || hostOf(s.applicationUrl) === host);
-    if (new Set(sameHost.map((s) => s.id)).size === 1) return sameHost[0].id;
+    // One ministry host can publish many schemes.
     if (!name) return null;
+    const all = await db.scheme.findMany({ select: { id: true, name: true } });
     const key = nameKey(name);
     return all.find((s) => nameKey(s.name) === key)?.id ?? null;
   }
@@ -183,7 +185,7 @@ export function makeIngestion(db, config, { ai, sources, store, log }) {
     if (changed) await db.sourceSnapshot.create({ data: { schemeId: schemeId ?? null, url, contentHash: src.hash, text: src.text.slice(0, 300_000), httpStatus: src.status } });
     // Skip AI when content is unchanged and a version for this exact content already exists.
     const existing = await db.schemeRuleVersion.findFirst({ where: { sourceUrl: url, sourceHash: src.hash } });
-    if (existing) return { url, outcome: "UNCHANGED", schemeId: existing.schemeId };
+    if (existing) return { url, outcome: "UNCHANGED", schemeId: existing.schemeId, versionId: existing.id };
     schemeId ??= await findExisting(url, null);
     let scheme = schemeId ? await db.scheme.findUnique({ where: { id: schemeId }, include: { activeVersion: true } }) : null;
     // Curated schemes whose cited sentences are all still present need no new proposal.
@@ -213,9 +215,9 @@ export function makeIngestion(db, config, { ai, sources, store, log }) {
       return tx.schemeRuleVersion.create({
         data: {
           schemeId: slug, version: (latest?.version ?? 0) + 1, status: "PENDING_REVIEW", origin: "AI_EXTRACTED",
-          rules: proposal.rules, benefits: proposal.benefits, confidence: proposal.confidence, sourceUrl: src.url, sourceHash: src.hash,
+          rules: proposal.rules, benefits: proposal.benefits, procedure: proposal.procedure, confidence: proposal.confidence, sourceUrl: src.url, sourceHash: src.hash,
           reviewNotes: [low ? `LOW CONFIDENCE (${proposal.confidence} < ${config.EXTRACTION_MIN_CONFIDENCE})` : null, diff && (diff.added.length || diff.removed.length) ? "DIFFERS FROM APPROVED RULES" : null, proposal.unmapped.length ? `${proposal.unmapped.length} condition(s) could not be encoded` : null].filter(Boolean).join("; ") || "Ready for review",
-          extractionNotes: { model, dropped: proposal.dropped, unmapped: proposal.unmapped, diffFromActive: diff, documentsMentioned: extraction.documents ?? [] },
+          extractionNotes: { model, dropped: proposal.dropped, unmapped: proposal.unmapped, diffFromActive: diff, documentsMentioned: proposal.documentsMentioned },
         },
       });
     });

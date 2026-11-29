@@ -1,5 +1,6 @@
 import { detectIntent, detectSchemes, frames, isGovernmentRelevant, isOffTopic, namedDocument, normalize, pmayVariant, topicSchemes, words, HINGLISH_SMALL_TALK, HOW_ARE_YOU, MARRIAGE_TOPIC } from "./assistant-language.js";
 import { applicationRoute } from "../data/application-links.js";
+import { ENRICHMENT_TARGETS, namedEnrichmentTarget } from "../data/enrichment-targets.js";
 import { verifiedDeadline } from "./notifications.js";
 import { STATES } from "../engine/fields.js";
 export { ALIASES, detectIntent, detectSchemes } from "./assistant-language.js";
@@ -322,8 +323,11 @@ export function makeAssistant({ ai, translator, store, deadlineMs=3000, catalog:
       // Enriched schemes first: official summary + verbatim-validated benefit quotes, never eligibility.
       for (const e of enrichedHits.slice(0, 2)) {
         lines.push(e.name);
-        if (e.summary && e.summary !== "Pending review") lines.push(e.summary);
+        // Only source passages are displayed from a pending proposal.
         for (const b of e.benefits) lines.push(`${F.OVERVIEW_BENEFIT}: ${b.citation.quote}${cite(b.citation)}`);
+        if (e.application?.note) lines.push(e.application.note);
+        if (e.application?.mode !== "CLOSED") (e.procedure ?? []).forEach((p, i) => lines.push(`${i + 1}. ${p.citation.quote}${cite(p.citation)}`));
+        if (e.application?.url) lines.push(`${F.APPLY_LINK}: ${e.application.url}`);
         lines.push(`${F.OVERVIEW_SOURCE}: ${e.sourceUrl}`);
         lines.push({ en: "FairShare took this from the official page, but its eligibility rules are still under review, so I can't say whether you qualify.", hi: "यह जानकारी सरकारी पेज से ली गई है, पर इसके पात्रता नियम अभी समीक्षा में हैं, इसलिए मैं नहीं बता सकता कि आप पात्र हैं या नहीं।", pa: "ਇਹ ਜਾਣਕਾਰੀ ਸਰਕਾਰੀ ਪੰਨੇ ਤੋਂ ਲਈ ਗਈ ਹੈ, ਪਰ ਇਸਦੇ ਯੋਗਤਾ ਨਿਯਮ ਹਾਲੇ ਸਮੀਖਿਆ ਅਧੀਨ ਹਨ, ਇਸ ਲਈ ਮੈਂ ਨਹੀਂ ਦੱਸ ਸਕਦਾ ਕਿ ਤੁਸੀਂ ਯੋਗ ਹੋ ਜਾਂ ਨਹੀਂ।" }[language] ?? "FairShare took this from the official page, but its eligibility rules are still under review, so I can't say whether you qualify.");
       }
@@ -679,14 +683,18 @@ export function makeAssistant({ ai, translator, store, deadlineMs=3000, catalog:
     const askedState = Object.values(frames).some((f) => f.CATALOG_ASK_STATE && lastReply.includes(f.CATALOG_ASK_STATE));
     const stateReply = askedState ? Object.entries(STATES).find(([code, name]) => new RegExp(`^\\s*(?:${name}|${code})\\s*[.!]?\\s*$`, "i").test(message)) : null;
     const catalogProfile = stateReply ? { ...(profile ?? {}), state: stateReply[0] } : profile;
-    const catalogQuery = stateReply ? previous.find((h) => h.role === "user")?.text ?? message : message;
+    const target = namedEnrichmentTarget(message);
+    const previousTarget = !target && !directIds.length && !topicIds.length && (carry || /^(next|then what|how to apply)[?!. ]*$/i.test(message))
+      ? ENRICHMENT_TARGETS.find((item) => item.sources.some((url) => lastReply.includes(url))) : null;
+    const explicitEnrichment = target ?? previousTarget;
+    const catalogQuery = explicitEnrichment?.aliases?.[0] ?? (stateReply ? previous.find((h) => h.role === "user")?.text ?? message : message);
     if (stateReply) { intent = "OVERVIEW"; directIds = []; focus = []; advisorMode = false; }
     const marriage = MARRIAGE_TOPIC.test(catalogQuery);
-    if (catalog && !isOffTopic(message) && !["REFUSE","FAMILY","GREETING","THANKS","BYE","HELP","COMPATIBILITY","GET_DOCUMENT"].includes(intent ?? "") && !directIds.length) {
-      const wants = intent === "UNAVAILABLE" ? !variant : marriage || (intent === "OVERVIEW" && !focus.length);
+    if (catalog && !isOffTopic(message) && !["REFUSE","FAMILY","GREETING","THANKS","BYE","COMPATIBILITY"].includes(intent ?? "") && (explicitEnrichment || (!directIds.length && !["HELP","GET_DOCUMENT"].includes(intent)))) {
+      const wants = explicitEnrichment || (intent === "UNAVAILABLE" ? !variant : marriage || (intent === "OVERVIEW" && !focus.length));
       if (wants) {
         t = performance.now();
-        let hits = await catalog.searchByName(marriage ? "marriage" : catalogQuery, 8).catch(() => []);
+        let hits = await catalog.searchByName(explicitEnrichment?.catalogName ?? explicitEnrichment?.name ?? (marriage ? "marriage" : catalogQuery), 8).catch(() => []);
         if (catalogProfile?.state) {
           const local = hits.filter((h) => h.level === "CENTRAL" || h.state === catalogProfile.state);
           hits = stateReply ? local : local.length ? local : hits;
@@ -697,7 +705,7 @@ export function makeAssistant({ ai, translator, store, deadlineMs=3000, catalog:
         if (!hits.length && !enrichedHits.length && intent === "OVERVIEW" && !isGovernmentRelevant(catalogQuery, schemes, history)) {
           intent = "HELP";
           focus = [];
-        } else if (intent !== "UNAVAILABLE") {
+        } else if (enrichedHits.length || intent !== "UNAVAILABLE") {
           intent = "CATALOG";
           advisorMode = false;
           focus = [];

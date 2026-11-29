@@ -46,7 +46,7 @@ describe('Honest document readiness and upload workflow', () => {
     render(<DocumentUploadPanel uploadMaxMb={5} onRefreshBackend={refresh} />);
     const uploadInput = await screen.findByLabelText('Upload Income certificate');
     const row = uploadInput.closest('tr')!;
-    expect(row).toHaveTextContent('Submitted');
+    expect(row).toHaveTextContent('Self-declared');
     fireEvent.change(uploadInput, {
       target: { files: [new File(['%PDF-1.4'], 'proof.pdf', { type: 'application/pdf' })] },
     });

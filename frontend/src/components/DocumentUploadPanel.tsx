@@ -235,7 +235,7 @@ export function DocumentUploadPanel({ uploadMaxMb, preferredDocType, onRefreshBa
                         ) : isHeld ? (
                           <span className="badge badge-neutral">
                             <Clock size={13} aria-hidden="true" />
-                            <span>Submitted</span>
+                            <span>Self-declared</span>
                           </span>
                         ) : (
                           <span style={{ fontSize: '0.82rem', color: 'var(--ink-muted)' }}>Not uploaded</span>
@@ -351,7 +351,7 @@ export function DocumentUploadPanel({ uploadMaxMb, preferredDocType, onRefreshBa
       )}
 
       <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--ink-muted)' }}>
-        Self-declared items show as <strong>Submitted</strong>; accepted uploads show as <strong>Verified</strong> after confirmation; rejected or expired uploads show <strong>Rejected</strong> with a <strong>Re-upload</strong> action (the official office still checks authenticity). Raw files are processed in memory and are not stored.
+        Self-declared means you said you have the document. A confirmed upload has passed FairShare’s file checks. The official office checks authenticity. Raw files are processed in memory and are not stored.
       </p>
     </section>
   );

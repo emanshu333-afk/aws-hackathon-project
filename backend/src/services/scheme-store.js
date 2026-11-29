@@ -29,8 +29,8 @@ function hasCorroboration(notes) {
     try{const url=new URL(value);return !url.username && !url.password && /(?:^|\.)(?:gov|nic)\.in$/i.test(url.hostname) && url.hostname!=="sswcd.punjab.gov.in";}catch{return false;}
   });
 }
-export const needsTransportReview = row => row.activeVersion?.origin === "CURATED" &&
-  row.sourceUrl?.startsWith("https://sswcd.punjab.gov.in/") &&
+const legacySource = url => url?.startsWith("https://sswcd.punjab.gov.in/");
+export const needsTransportReview = row => Boolean(row.activeVersion && (legacySource(row.sourceUrl) || legacySource(row.activeVersion.sourceUrl))) &&
   !(row.activeVersion.humanVerifiedAt && hasCorroboration(row.activeVersion.humanVerificationNotes));
 export function makeSchemeStore(db, { requireHumanVerification = false, onChange } = {}) {
   let cache = null; // { at, schemes }
@@ -165,9 +165,9 @@ export function makeSchemeStore(db, { requireHumanVerification = false, onChange
   /** A real team member confirms the rules against the official source. */
   async function humanVerify(versionId, reviewerId, notes) {
     const v=await db.$transaction(async tx=>{
-      const current=await tx.schemeRuleVersion.findUnique({where:{id:versionId}});
+      const current=await tx.schemeRuleVersion.findUnique({where:{id:versionId},include:{scheme:{select:{sourceUrl:true}}}});
       if(current?.status!=="APPROVED")return [];
-      if(current.sourceUrl.startsWith("https://sswcd.punjab.gov.in/") && !hasCorroboration(notes)) {
+      if((legacySource(current.sourceUrl) || legacySource(current.scheme.sourceUrl)) && !hasCorroboration(notes)) {
         throw Object.assign(Error("Record an independently checked official HTTPS source in the review notes"),{code:"CORROBORATION_REQUIRED"});
       }
       const rows=await tx.schemeRuleVersion.updateManyAndReturn({where:{id:versionId,status:"APPROVED"},data:{humanVerifiedAt:new Date(),humanVerifiedById:reviewerId,humanVerificationNotes:notes??null}});

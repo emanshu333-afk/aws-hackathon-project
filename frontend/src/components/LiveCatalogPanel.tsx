@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { sanitizeGovUrl } from '../utils/urlPolicy';
 import { ExternalLink, RefreshCw, Search, ShieldCheck, Database, AlertTriangle } from 'lucide-react';
 import { fairshareApi, describeApiError } from '../lib/fairshareApi';
 import type { CatalogEntry, CatalogListResponse, CatalogStatusResponse } from '../types/backend';
@@ -176,6 +177,7 @@ export function CatalogSyncStatus({ lang, status, error }: { lang: Language; sta
 function CatalogCard({ entry, lang, onOpenVerifiedScheme }: { entry: CatalogEntry; lang: Language; onOpenVerifiedScheme?: (id: string) => void }) {
   const T = L[lang] ?? L.en;
   const verified = entry.eligibility === 'VERIFIED_RULES_AVAILABLE' && entry.linkedSchemeId;
+  const applicationUrl = sanitizeGovUrl(entry.application.url);
   return (
     <article className="fs-catalog-card surface-panel">
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
@@ -197,11 +199,16 @@ function CatalogCard({ entry, lang, onOpenVerifiedScheme }: { entry: CatalogEntr
         <br />
         {T.publisherUpdated}: {fmtDate(entry.sourcePublishedAt, lang)} · {T.discoveredOn}: {fmtDate(entry.discoveredAt, lang)}
       </p>
-      <p className="fs-catalog-meta" style={{ fontStyle: 'italic' }}>{entry.application.url ? null : T.noApply}</p>
+      <p className="fs-catalog-meta" style={{ fontStyle: 'italic' }}>{entry.application.url ? entry.application.note : T.noApply}</p>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 'auto' }}>
         <a className="btn btn-secondary" href={entry.sourceUrl} target="_blank" rel="noopener noreferrer">
           {T.officialSource} <ExternalLink size={14} aria-hidden />
         </a>
+        {applicationUrl && (
+          <a className="btn btn-secondary" href={applicationUrl} target="_blank" rel="noopener noreferrer">
+            {entry.application.mode === 'CLOSED' ? 'Read closing notice' : entry.application.mode === 'REGISTRATION_ENTRY' ? 'Official registration portal' : 'Official instructions'} <ExternalLink size={14} aria-hidden />
+          </a>
+        )}
         {verified && onOpenVerifiedScheme && (
           <button type="button" className="btn btn-primary" onClick={() => onOpenVerifiedScheme(entry.linkedSchemeId!)}>
             {T.open}
