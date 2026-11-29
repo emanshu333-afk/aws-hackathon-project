@@ -170,7 +170,7 @@ export function DirectLookupView({
   });
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '28px' }}>
       <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '12px' }}>
         <div>
           <h1 className="page-heading" style={{ marginBottom: '6px' }}>
@@ -255,12 +255,12 @@ export function DirectLookupView({
         style={{
           display: 'flex',
           flexWrap: 'wrap',
-          gap: '14px',
+          gap: '16px',
           alignItems: 'flex-end',
           justifyContent: 'space-between',
         }}
       >
-        <div role="search" style={{ flex: '1 1 300px', maxWidth: '460px' }}>
+        <div role="search" style={{ flex: '1 1 300px', maxWidth: '520px' }}>
           <form onSubmit={(e) => e.preventDefault()}>
             <label htmlFor="lookup-query" className="field-label" style={{ display: 'block', marginBottom: '6px' }}>
               {lang === 'hi'
@@ -329,12 +329,11 @@ export function DirectLookupView({
       </div>
 
       <ul style={{ margin: 0, padding: 0, listStyle: 'none' }}>
-        {filtered.map((scheme) => {
+        {filtered.map((scheme, idx) => {
           const isLiked = likedSchemeIds?.has(scheme.schemeId) ?? false;
           const isNeedsInfo = needsInfoSchemeIds.has(scheme.schemeId);
           const isToConfirm = eligibleToConfirmIds.has(scheme.schemeId);
           const pubMeta = backendMetaMap.get(scheme.schemeId);
-
           const statusClass = !isLiveApi || isSignedInCitizen
             ? scheme.eligible
               ? isToConfirm
@@ -356,8 +355,8 @@ export function DirectLookupView({
                 : t(lang, 'directLookupNotEligible');
 
           return (
-            <li key={scheme.schemeId} className="match-row-divider">
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', marginBottom: '6px' }}>
+            <li key={scheme.schemeId} className="match-row-divider" style={idx === 0 ? { borderTop: 'none', paddingTop: '8px' } : undefined}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', marginBottom: '12px' }}>
                 <span className={statusClass}>
                   {statusClass.includes('sage') ? (
                     <CheckCircle2 size={12} aria-hidden="true" />
@@ -376,11 +375,11 @@ export function DirectLookupView({
                 )}
               </div>
 
-              <h2 className="standard-scheme-title" style={{ marginBottom: '6px' }}>
+              <h2 className="standard-scheme-title" style={{ marginBottom: '10px' }}>
                 {getText(scheme.title, lang)}
               </h2>
 
-              <p className="readable-copy" style={{ color: 'var(--ink-secondary)', marginBottom: '14px' }}>
+              <p className="readable-copy" style={{ color: 'var(--ink-secondary)', marginBottom: '20px', lineHeight: '1.7' }}>
                 {scheme.eligible
                   ? getText(scheme.whyMatchedOneLine, lang)
                   : scheme.exclusionSummary
@@ -388,7 +387,7 @@ export function DirectLookupView({
                     : getText(scheme.whyMatchedOneLine, lang)}
               </p>
 
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center' }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', alignItems: 'center' }}>
                 <button
                   type="button"
                   className={scheme.eligible ? 'btn btn-primary' : 'btn btn-secondary'}
