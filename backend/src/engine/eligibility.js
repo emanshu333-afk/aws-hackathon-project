@@ -151,7 +151,9 @@ export function documentReadiness(documents = [], held = []) {
   });
   const missingRequired = items.filter((i) => i.status === "MISSING");
   return {
-    status: held == null ? "UNKNOWN" : missingRequired.length ? "MISSING_DOCUMENTS" : "READY",
+    status: !documents.length || held == null ? "UNKNOWN" : missingRequired.length ? "MISSING_DOCUMENTS" : "READY",
+    requirementsKnown: documents.length > 0,
+    note: documents.length ? "Availability is based on your declared or confirmed documents. The issuing office verifies proof." : "FairShare has no verified document checklist for this scheme. Confirm requirements with the official office or lender.",
     items,
     missing: missingRequired.map((i) => ({ docType: i.docType, alternatives: i.alternatives ?? [] })),
   };

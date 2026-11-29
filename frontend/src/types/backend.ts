@@ -442,6 +442,13 @@ export interface ScamCheckResponse {
 }
 
 export interface DocumentsListResponse {
+  uploaded?: Array<{
+    docType: string;
+    source: string;
+    expiresOn: string | null;
+    expired: boolean;
+    createdAt: string;
+  }>;
   held?: string[];
   declared?: string[];
   uploads?: Array<{
@@ -459,7 +466,8 @@ export interface DocumentsListResponse {
     extractedFacts?: Record<string, unknown>;
   }>;
   catalog?: Array<{
-    docType: string;
+    id: string;
+    docType?: string;
     name: string;
     howToGet?: string[];
     officialLinks?: string[];
@@ -492,6 +500,13 @@ export interface DocumentChecklistResponse {
 }
 
 export interface DocumentExtractionResponse {
+  extractionId?: string;
+  suggestions?: Record<string, unknown>;
+  method?: string;
+  warnings?: string[];
+  expired?: boolean;
+  disclaimer?: string;
+  rawFileStored?: boolean;
   id?: string;
   extraction?: {
     id: string;
@@ -906,7 +921,8 @@ export interface AssistantChatResponse {
     route: string;
     description: string;
   } | null;
-  askField?: string | null;
+  askField?: { field: string; question: string } | null;
+  followUp?: string;
   mode:
     | 'verified_template'
     | 'ai'

@@ -91,7 +91,7 @@ export function createApp(db, config, overrides = {}) {
         origin: Boolean(origin),
         credentials: true,
         allowedHeaders: ["Authorization", "Content-Type", "X-Requested-With", "Idempotency-Key"],
-        exposedHeaders: ["X-Request-Id"],
+        exposedHeaders: ["X-Request-Id", "Retry-After"],
         methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
       });
     }),

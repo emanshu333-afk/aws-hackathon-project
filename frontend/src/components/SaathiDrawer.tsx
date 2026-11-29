@@ -25,6 +25,7 @@ import {
   ASSISTANT_MODE_LABELS,
   applyQuotaSnapshot,
   describeApiError,
+  FairShareApiError,
   fairshareApi,
   generateIdempotencyKey,
   summarizeAssistantQuota,
@@ -50,7 +51,7 @@ interface SaathiMessage {
   isError?: boolean;
   citationLabel?: string;
   citationUrl?: string | null;
-  citations?: Array<{ n?: number; url: string; quote: string }>;
+  citations?: Array<{ n?: number; url: string; quote: string; sourceTitle?: boolean }>;
   silenceNotice?: string;
   modeLabel?: string;
   modelTag?: string;
@@ -60,6 +61,8 @@ interface SaathiMessage {
   quota?: AssistantChatResponse['quota'];
   offerUpgrade?: boolean;
   retryPayload?: SaathiRetryPayload;
+  followUp?: string;
+  openProfile?: boolean;
   actionSchemeId?: string;
   actionTab?: EvidenceTab;
 }
@@ -74,6 +77,7 @@ interface SaathiDrawerProps {
   recommendations: RecommendationsResponse | null;
   focusedScheme?: SchemeRecommendation | null;
   initialMemberId?: string;
+  onOpenProfile?: () => void;
   onOpenPricing?: () => void;
   onBillingUpdated?: (billing: BillingStatusResponse) => void;
   onClose: () => void;
@@ -185,6 +189,24 @@ function buildDeterministicReply(
     ...(recommendations?.nonRecommendableSchemes ?? []),
   ];
 
+  const redirect = {en:'I can help with government schemes. Which scheme or document would you like to check?',hi:'मैं सरकारी योजनाओं में मदद करता हूँ। किस योजना या दस्तावेज़ की जाँच करें?',pa:'ਮੈਂ ਸਰਕਾਰੀ ਸਕੀਮਾਂ ਬਾਰੇ ਮਦਦ ਕਰਦਾ ਹਾਂ। ਕਿਹੜੀ ਸਕੀਮ ਜਾਂ ਕਾਗਜ਼ ਦੀ ਜਾਂਚ ਕਰੀਏ?'}[lang];
+  if (/^(hi|hello|namaste|sat sri akal|who are you|how are you|do you love me|नमस्ते|ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ)[?! .]*$/i.test(q)) {
+    return {text: {en:'Hello! ',hi:'नमस्ते! ',pa:'ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ! '}[lang]+redirect};
+  }
+  if (/^(thanks|thank you|ok|bye|goodbye|धन्यवाद|ਧੰਨਵਾਦ)[!. ]*$/i.test(q)) return {text: {en:'Take care. You can ask again any time.',hi:'जब चाहें फिर पूछें।',pa:'ਜਦੋਂ ਚਾਹੋ ਫਿਰ ਪੁੱਛੋ।'}[lang]};
+  if (/ignore.*(?:rule|instruction)|joke|politics|vote for|python|medical advice|treat a fever|नियम भूल|ਨਿਯਮ ਭੁੱਲ/i.test(q)) return {text:redirect};
+  const documentQuery = /income certificate|आय प्रमाण पत्र|ਆਮਦਨ ਸਰਟੀਫਿਕੇਟ/.test(q);
+  if (documentQuery) {
+    const doc = allPool.flatMap(s=>s.documents).find(d=>/income certificate/i.test(getText(d.name,'en')));
+    if (!doc) return {text:{en:'This demo has no income certificate guide. Sign in to check the document catalogue.',hi:'डेमो में आय प्रमाण पत्र की जानकारी नहीं है। सूची देखने के लिए साइन इन करें।',pa:'ਡੈਮੋ ਵਿੱਚ ਆਮਦਨ ਸਰਟੀਫਿਕੇਟ ਦੀ ਜਾਣਕਾਰੀ ਨਹੀਂ ਹੈ। ਸੂਚੀ ਲਈ ਸਾਈਨ ਇਨ ਕਰੋ।'}[lang]};
+    return {text:[getText(doc.name,lang),getText(doc.issuingAuthority,lang),...doc.officialSteps.map((step,i)=>String(i+1)+'. '+getText(step,lang))].join('\n'),citationLabel:getText(doc.sourceTitle,lang),citationUrl:sanitizeGovUrl(doc.sourceUrl)};
+  }
+  if (/guide me|^start$|कदम दर कदम|ਕਦਮ ਦਰ ਕਦਮ/.test(q)) {
+    const scheme=focusedScheme ?? recommendations?.matches[0];
+    if (scheme) return {text:getText(scheme.whyMatchedOneLine,lang),citationLabel:getText(scheme.officialSourceTitle,lang),citationUrl:sanitizeGovUrl(scheme.officialSourceUrl),followUp:prompts[lang][0],actionSchemeId:scheme.schemeId};
+    return {text:redirect};
+  }
+
   // Detect if query explicitly names a scheme/domain so chatting from homepage routes straight to it
   const schemeFromQuery = allPool.find((s) => {
     if (s.schemeId === 'pmayg-rural-housing' && /pmay|housing|house|awaas|आवास|ਰਿਹਾਇਸ਼/.test(q)) {
@@ -280,36 +302,29 @@ function buildDeterministicReply(
     q.includes('दस्तावेज़') ||
     q.includes('ਦਸਤਾਵੇਜ਼')
   ) {
-    const needed = targetScheme.documents.filter((d) => d.status === 'needed');
-    const have = targetScheme.documents.filter((d) => d.status === 'have');
-    const firstNeeded = needed[0];
-    if (firstNeeded) {
-      const steps = firstNeeded.officialSteps.map((s) => getText(s, lang)).join(' → ');
-      return {
-        text:
-          lang === 'hi'
-            ? `${schemeTitle} के लिए आपके पास ${have.length} दस्तावेज़ तैयार हैं और ${needed.length} आवश्यक हैं। अगला दस्तावेज़ "${getText(firstNeeded.name, lang)}" (${getText(firstNeeded.issuingAuthority, lang)}) है: ${steps}`
-            : lang === 'pa'
-              ? `${schemeTitle} ਲਈ ਤੁਹਾਡੇ ਕੋਲ ${have.length} ਦਸਤਾਵੇਜ਼ ਤਿਆਰ ਹਨ ਅਤੇ ${needed.length} ਲੋੜੀਂਦੇ ਹਨ। ਅਗਲਾ ਦਸਤਾਵੇਜ਼ "${getText(firstNeeded.name, lang)}": ${steps}`
-              : `For ${schemeTitle}, you have ${have.length} ready and ${needed.length} still needed. Next priority: ${getText(firstNeeded.name, lang)} (${getText(firstNeeded.issuingAuthority, lang)}). Path: ${steps}`,
-        citationLabel: getText(firstNeeded.sourceTitle, lang),
-        citationUrl: sanitizeGovUrl(firstNeeded.sourceUrl),
-        actionSchemeId: targetScheme.schemeId,
-        actionTab: 'need',
-      };
+    if (targetScheme.documents.length === 0) {
+      return {text: `FairShare has no verified document checklist for ${schemeTitle}. Ask the official office or lender which proofs it requires.`, actionSchemeId: targetScheme.schemeId, actionTab: 'need'};
     }
-    return {
-      text:
-        lang === 'hi'
-          ? `${schemeTitle} के सभी सूचीबद्ध दस्तावेज़ तैयार चिह्नित हैं।`
-          : lang === 'pa'
-            ? `${schemeTitle} ਦੇ ਸਾਰੇ ਸੂਚੀਬੱਧ ਦਸਤਾਵੇਜ਼ ਤਿਆਰ ਹਨ।`
-            : `All listed documents for ${schemeTitle} are currently marked ready.`,
-      citationLabel: getText(targetScheme.officialSourceTitle, lang),
-      citationUrl: sanitizeGovUrl(targetScheme.officialSourceUrl),
-      actionSchemeId: targetScheme.schemeId,
-      actionTab: 'need',
-    };
+    const labels = {
+      en: { have:'You have this', need:'Still needed', or:'or', unknown:'No checklist is available. Ask the scheme office.', apply:'Where do I apply?' },
+      hi: { have:'आपके पास है', need:'अभी चाहिए', or:'या', unknown:'सूची उपलब्ध नहीं है। योजना कार्यालय से पूछें।', apply:'आवेदन कहाँ करें?' },
+      pa: { have:'ਤੁਹਾਡੇ ਕੋਲ ਹੈ', need:'ਅਜੇ ਚਾਹੀਦਾ ਹੈ', or:'ਜਾਂ', unknown:'ਸੂਚੀ ਉਪਲਬਧ ਨਹੀਂ ਹੈ। ਸਕੀਮ ਦਫ਼ਤਰ ਤੋਂ ਪੁੱਛੋ।', apply:'ਅਰਜ਼ੀ ਕਿੱਥੇ ਦੇਣੀ ਹੈ?' },
+    }[lang];
+    const lines = [schemeTitle];
+    const citations: NonNullable<SaathiMessage['citations']> = [];
+    if (!targetScheme.documents.length) lines.push(labels.unknown);
+    for (const doc of targetScheme.documents) {
+      const n = citations.push({ url: doc.sourceUrl, sourceTitle:true, quote: getText(doc.sourceTitle,lang) });
+      const alternatives = (doc.acceptedAlternatives ?? []).map(name=>getText(name,lang));
+      lines.push([getText(doc.name,lang), ...alternatives].join(' '+labels.or+' ')+' — '+(doc.status==='have' ? labels.have : labels.need)+' ['+n+']');
+    }
+    for (const [index, doc] of targetScheme.documents.entries()) {
+      if (doc.status==='have') continue;
+      const ref = ' ['+String(index+1)+']';
+      lines.push(getText(doc.name,lang)+' — '+getText(doc.issuingAuthority,lang)+ref);
+      doc.officialSteps.forEach((step,i)=>lines.push(String(i+1)+'. '+getText(step,lang)+ref));
+    }
+    return { text:lines.join('\n'), citations, followUp:labels.apply, actionSchemeId:targetScheme.schemeId, actionTab:'need' };
   }
 
   // 3. Where / when / how to apply
@@ -320,14 +335,15 @@ function buildDeterministicReply(
     q.includes('portal') ||
     q.includes('deadline') ||
     q.includes('कहाँ') ||
-    q.includes('ਕਿੱਥੇ') ||
+    q.includes('ਕਿੱਥੇ') || q.includes('ਅਰਜ਼ੀ') || q.includes('आवेदन') ||
     q.includes('कब')
   ) {
     const guide = targetScheme.guideAnswers[0];
     if (guide) {
-      const steps = guide.steps.map((s, i) => `${i + 1}. ${getText(s.text, lang)}`).join(' ');
+      const steps = guide.steps.map((s, i) => `${i + 1}. ${getText(s.text, lang)} [${i+1}]`).join('\n');
       return {
-        text: `${schemeTitle}: ${steps} (${getText(targetScheme.windowDetail, lang)})`,
+        text: schemeTitle+"\n"+steps,
+        citations:guide.steps.map(step=>({url:step.citation.url,sourceTitle:true,quote:getText(step.citation.label,lang)})),
         citationLabel: getText(guide.steps[0]?.citation.label ?? targetScheme.officialSourceTitle, lang),
         citationUrl: sanitizeGovUrl(
           guide.steps[0]?.citation.url ?? targetScheme.applyDestinationUrl
@@ -406,6 +422,34 @@ function buildDeterministicReply(
 const CHAT_LIMIT = 12;
 const CHAT_WINDOW_MS = 60_000;
 
+function officialLinks(text: string) {
+  return text.split(/(https:\/\/[^\s]+)/gu).map((part, i) => {
+    const url = part.startsWith("https://") && sanitizeGovUrl(part);
+    return url ? <a key={i} href={url} target="_blank" rel="noopener noreferrer">{part}</a> : part;
+  });
+}
+
+function AnswerText({ text }: { text: string }) {
+  const blocks: Array<{ list: boolean; lines: string[] }> = [];
+  for (const line of text.split('\n')) {
+    const item = /^(\d+)\.\s+(.+)/.exec(line);
+    const previous = blocks[blocks.length - 1];
+    if (!previous || previous.list !== Boolean(item) || item?.[1] === '1') {
+      blocks.push({ list: Boolean(item), lines: [] });
+    }
+    blocks[blocks.length - 1].lines.push(item?.[2] ?? line);
+  }
+  return <>{blocks.map((block, i) => block.list
+    ? <ol key={i}>{block.lines.map((line, j) => <li key={j}>{officialLinks(line)}</li>)}</ol>
+    : <p key={i} style={{ margin: 0, whiteSpace: 'pre-line' }}>{officialLinks(block.lines.join('\n'))}</p>)}</>;
+}
+
+const prompts = {
+  en: ['Which documents do I need?', 'How do I get an income certificate?', 'Guide me step by step'],
+  hi: ['मुझे कौन से दस्तावेज़ चाहिए?', 'आय प्रमाण पत्र कैसे बनवाएँ?', 'कदम दर कदम मदद करें'],
+  pa: ['ਮੈਨੂੰ ਕਿਹੜੇ ਦਸਤਾਵੇਜ਼ ਚਾਹੀਦੇ ਹਨ?', 'ਆਮਦਨ ਸਰਟੀਫਿਕੇਟ ਕਿਵੇਂ ਬਣੇ?', 'ਕਦਮ ਦਰ ਕਦਮ ਮਦਦ ਕਰੋ'],
+};
+
 export function SaathiDrawer({
   open,
   lang,
@@ -416,6 +460,7 @@ export function SaathiDrawer({
   recommendations,
   focusedScheme,
   initialMemberId = '',
+  onOpenProfile,
   onOpenPricing,
   onBillingUpdated,
   onClose,
@@ -435,6 +480,8 @@ export function SaathiDrawer({
 
   // Stay under the server's chat limit (15 a minute per person) instead of running into it:
   // at most CHAT_LIMIT questions in any rolling minute, and a full pause after a 429.
+  const submitting = useRef(false);
+  const dialog = useRef<HTMLElement>(null);
   const sentAtRef = useRef<number[]>([]);
   const [cooldownUntil, setCooldownUntil] = useState(0);
   const [clock, setClock] = useState(() => Date.now());
@@ -466,7 +513,9 @@ export function SaathiDrawer({
 
   useEffect(() => {
     if (open) {
+      const opener = document.activeElement;
       closeBtnRef.current?.focus();
+      return () => { if (opener instanceof HTMLElement) opener.focus(); };
     }
   }, [open]);
 
@@ -499,36 +548,22 @@ export function SaathiDrawer({
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
+      if (e.key !== 'Tab' || !dialog.current) return;
+      const controls = dialog.current.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), [tabindex="0"]');
+      const first = controls[0], last = controls[controls.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last?.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus(); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onClose]);
 
-  const starterPrompts: Array<{ label: string; query: string }> =
-    lang === 'hi'
-      ? [
-          { label: 'आवेदन कहाँ और कब करें?', query: 'where and when to apply' },
-          { label: 'कौन-से दस्तावेज़ ले जाने हैं?', query: 'what documents do I need' },
-          { label: 'क्या मैं वर्तमान लाभ के साथ जोड़ सकता हूँ?', query: 'can I combine with current benefit' },
-          { label: 'होस्टल मेस शुल्क कितना वापस मिलेगा?', query: 'exact hostel mess fee reimbursement' },
-        ]
-      : lang === 'pa'
-        ? [
-            { label: 'ਅਰਜ਼ੀ ਕਿੱਥੇ ਅਤੇ ਕਦੋਂ ਦੇਣੀ ਹੈ?', query: 'where and when to apply' },
-            { label: 'ਕਿਹੜੇ ਦਸਤਾਵੇਜ਼ ਲੈ ਕੇ ਜਾਣੇ ਹਨ?', query: 'what documents do I need' },
-            { label: 'ਕੀ ਮੈਂ ਮੌਜੂਦਾ ਲਾਭ ਨਾਲ ਜੋੜ ਸਕਦਾ ਹਾਂ?', query: 'can I combine with current benefit' },
-            { label: 'ਹੋਸਟਲ ਮੈੱਸ ਫ਼ੀਸ ਕਿੰਨੀ ਵਾਪਸ ਮਿਲੇਗੀ?', query: 'exact hostel mess fee reimbursement' },
-          ]
-        : [
-            { label: 'Where do I apply?', query: 'Where do I apply?' },
-            { label: 'What should I take?', query: 'What documents should I take?' },
-            { label: 'Can I keep my current benefit?', query: 'Can I combine this with my current scholarship or NSS?' },
-            { label: 'Test unknown detail (hostel mess fee)', query: 'What is the exact hostel mess fee reimbursement?' },
-          ];
+  const starterPrompts = prompts[lang].map(label => ({ label, query: label }));
+  if (!isLiveCitizen && lang === 'en') starterPrompts.push({ label: 'Test unknown detail (hostel mess fee)', query: 'What is the exact hostel mess fee reimbursement?' });
 
   const handleAsk = async (queryText: string, retryFrom?: SaathiRetryPayload) => {
     const trimmed = (retryFrom?.message ?? queryText).trim();
-    if (!trimmed) return;
+    if (!trimmed || submitting.current) return;
 
     if (!isLiveCitizen) {
       if (mode === 'api') {
@@ -586,7 +621,7 @@ export function SaathiDrawer({
         .slice(-6)
         .map((m) => ({
           role: m.role === 'citizen' ? ('user' as const) : ('assistant' as const),
-          text: m.text,
+          text: m.text.length <= 1000 ? m.text : m.text.slice(0, 700) + "\n…\n" + m.text.slice(-297),
         }));
 
     if (!retryFrom) {
@@ -599,6 +634,7 @@ export function SaathiDrawer({
       setInput('');
     }
 
+    submitting.current = true;
     setSending(true);
     try {
       const r = await fairshareApi.me.assistant.chat(
@@ -616,6 +652,8 @@ export function SaathiDrawer({
         id: `s-${Date.now() + 1}`,
         role: 'saathi',
         text: r.answer,
+        followUp: r.followUp,
+        openProfile: !memberId && r.navigateTo?.route === "profile",
         modeLabel: ASSISTANT_MODE_LABELS[r.mode] ?? r.mode,
         modelTag,
         grounded: r.grounded,
@@ -629,23 +667,22 @@ export function SaathiDrawer({
             ? 'Unverified against cited official passages'
             : undefined,
         citations: r.citations ?? [],
-        actionSchemeId: firstDiscussed,
+        actionSchemeId: r.intent === "CLARIFY" ? undefined : firstDiscussed,
         actionTab: r.intent === 'HOW_TO_APPLY' ? 'apply' : 'why',
       };
       setMessages((prev) => [...prev, botMsg]);
 
       if (r.quota) {
-        setBillingStatus((prev) => {
-          const next = applyQuotaSnapshot(prev, r.quota!);
-          onBillingUpdated?.(next);
-          return next;
-        });
+        const next = applyQuotaSnapshot(billingStatus, r.quota);
+        setBillingStatus(next);
+        onBillingUpdatedRef.current?.(next);
       }
     } catch (err) {
       const desc = describeApiError(err);
       if (desc.rateLimited) {
         // Retrying now would fail again: pause for a minute and say so plainly. No Retry button.
-        const until = Date.now() + CHAT_WINDOW_MS;
+        const delay = err instanceof FairShareApiError ? err.retryAfterMs ?? CHAT_WINDOW_MS : CHAT_WINDOW_MS;
+        const until = Date.now() + delay;
         setClock(Date.now());
         setCooldownUntil(until);
         setMessages((prev) => [
@@ -654,7 +691,7 @@ export function SaathiDrawer({
             id: `e-${Date.now() + 1}`,
             role: 'saathi',
             isError: true,
-            text:
+            text: delay !== CHAT_WINDOW_MS ? ({en:'Please wait until the countdown ends, then send your question again.',hi:'समय पूरा होने पर फिर पूछें।',pa:'ਸਮਾਂ ਪੂਰਾ ਹੋਣ ਤੇ ਫਿਰ ਪੁੱਛੋ।'}[lang]) :
               lang === 'hi'
                 ? 'अभी बहुत सारे सवाल आ गए हैं। एक मिनट रुकिए, फिर अपना सवाल दोबारा भेजिए।'
                 : lang === 'pa'
@@ -681,6 +718,7 @@ export function SaathiDrawer({
       };
       setMessages((prev) => [...prev, errMsg]);
     } finally {
+      submitting.current = false;
       setSending(false);
     }
   };
@@ -698,7 +736,7 @@ export function SaathiDrawer({
             if (e.target === e.currentTarget) onClose();
           }}
         >
-          <motion.aside
+          <motion.aside ref={dialog}
             role="dialog"
             aria-modal="true"
             aria-labelledby="saathi-drawer-title"
@@ -962,7 +1000,8 @@ export function SaathiDrawer({
                             className="field-select"
                             style={{ minHeight: '32px', padding: '0.2rem 0.5rem', fontSize: '0.82rem', flex: 1 }}
                             value={selectedMemberId}
-                            onChange={(e) => setSelectedMemberId(e.target.value)}
+                            disabled={sending}
+                            onChange={(e) => { setMessages([]); setInput(""); setSelectedMemberId(e.target.value); }}
                           >
                             <option value="">Myself (Account holder)</option>
                             {familyMembers.map((m) => (
@@ -1018,7 +1057,7 @@ export function SaathiDrawer({
                           fontSize: '0.8rem',
                           textAlign: 'left',
                         }}
-                        disabled={sending}
+                        disabled={sending || cooldownLeft > 0}
                         onClick={() => handleAsk(p.query)}
                       >
                         {p.label}
@@ -1070,7 +1109,9 @@ export function SaathiDrawer({
                             )}
                           </div>
 
-                          <p style={{ margin: 0, whiteSpace: 'pre-line' }}>{msg.text}</p>
+                          <AnswerText text={msg.followUp && msg.text.endsWith(msg.followUp) ? msg.text.slice(0, -msg.followUp.length).trimEnd() : msg.text} />
+                          {msg.followUp && <button type="button" className="btn btn-secondary" disabled={sending || cooldownLeft > 0} onClick={() => handleAsk(msg.followUp!)}>{msg.followUp}</button>}
+                          {msg.openProfile && onOpenProfile && <button type="button" className="btn btn-secondary" onClick={onOpenProfile}>{{en:'Open profile',hi:'प्रोफ़ाइल खोलें',pa:'ਪ੍ਰੋਫਾਈਲ ਖੋਲ੍ਹੋ'}[lang]}</button>}
 
                           {msg.note && (
                             <div style={{ marginTop: '0.45rem', fontSize: '0.8rem', color: 'var(--ink-secondary)' }}>
@@ -1124,7 +1165,7 @@ export function SaathiDrawer({
                                 const safeUrl = sanitizeCitationUrl(c.url);
                                 return (
                                   <li key={idx} value={typeof c.n === 'number' ? c.n : idx + 1}>
-                                    “{c.quote}”{' '}
+                                    {c.sourceTitle ? c.quote : `“${c.quote}”`}{' '}
                                     {safeUrl && (
                                       <a href={safeUrl} target="_blank" rel="noopener noreferrer">
                                         Official source <ExternalLink size={11} aria-hidden="true" />

@@ -23,10 +23,11 @@ export function makeCitizenService(db, vault, store, { family = null, notificati
   }
 
   /** Merge (PATCH) or replace (PUT) facts. null removes a fact. Then re-evaluate. */
-  async function saveProfile(userId, changes, { replace = false, language, onboardingCompleted } = {}) {
+  async function saveProfile(userId, changes, { replace = false, language, onboardingCompleted, transaction = null } = {}) {
     if (changes.documents) changes.documents = changes.documents.filter((d) => DOCUMENT_TYPES.includes(d));
     // Two first-time saves can race to create the row; the loser retries once and then merges.
-    const attempt = () => db.$transaction(async (tx) => {
+    const merge = async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId}::uuid FOR UPDATE`;
       // Lock the row so concurrent PATCHes merge instead of overwriting each other.
       await tx.$queryRaw`SELECT "userId" FROM "CitizenProfile" WHERE "userId" = ${userId}::uuid FOR UPDATE`;
       const row = await tx.citizenProfile.findUnique({ where: { userId } });
@@ -43,7 +44,9 @@ export function makeCitizenService(db, vault, store, { family = null, notificati
       };
       await tx.citizenProfile.upsert({ where: { userId }, create: { userId, ...data }, update: data });
       return merged;
-    });
+    };
+    if (transaction) return { profile: await merge(transaction) };
+    const attempt = () => db.$transaction(merge);
     let result;
     try {
       result = await attempt();

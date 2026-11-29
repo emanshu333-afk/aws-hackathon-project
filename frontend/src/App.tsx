@@ -1646,6 +1646,7 @@ export function App() {
       />
 
       <SaathiDrawer
+        key={[session.authenticated, activeProfile.id, saathiMemberId].join("|")}
         open={saathiOpen}
         lang={lang}
         mode={mode}
@@ -1655,6 +1656,10 @@ export function App() {
         recommendations={recommendations}
         focusedScheme={saathiFocusedScheme}
         initialMemberId={saathiMemberId}
+        onOpenProfile={() => {
+          setSaathiOpen(false);
+          navigate({ screen: 'app', route: 'profile', schemeId: null, tab: 'why', docId: null });
+        }}
         onOpenPricing={() =>
           navigate({
             screen: 'app',

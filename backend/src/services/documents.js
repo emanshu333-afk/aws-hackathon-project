@@ -13,7 +13,7 @@ import { z } from "zod";
 import { DOCUMENTS, DOCUMENT_TYPES } from "../data/documents.js";
 import { extractPdfText } from "./sources.js";
 import { untrusted } from "../lib/ai.js";
-import { ageOn } from "../engine/fields.js";
+import { ageOn, profileSchema } from "../engine/fields.js";
 
 export const DISCLAIMER = "Automated reading only. This does not verify that the document is genuine — the issuing/implementing office verifies documents.";
 
@@ -88,10 +88,10 @@ export function extractFieldsLocally(docType, text) {
 const visionValidator = z.object({
   docType: z.enum([...DOCUMENT_TYPES, "unknown"]),
   fields: z.object({
-    dateOfBirth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    dateOfBirth: z.iso.date().optional(),
     gender: z.enum(["female", "male", "transgender"]).optional(),
     annualIncome: z.number().nonnegative().optional(),
-    validUntil: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    validUntil: z.iso.date().optional(),
     disabilityPercent: z.number().min(0).max(100).optional(),
     category: z.enum(["sc", "st", "obc", "general"]).optional(),
     cardType: z.enum(["aay", "phh", "bpl", "apl"]).optional(),
@@ -169,10 +169,12 @@ export function makeDocumentService(db, vault, { ai, citizen }) {
       method = "manual";
       warnings.push(consentToAi ? "AI reading is currently unavailable. Please select the document type and enter details manually." : "No readable text found. Give consent to AI reading, or select the document type and enter details manually.");
     }
+    fields = Object.fromEntries(Object.entries(fields).filter(([key, value]) => (key === "nameOnDocument" ? z.string().min(1).max(100) : visionValidator.shape.fields.shape[key])?.safeParse(value).success));
     // Free the raw bytes immediately (best effort; nothing was persisted).
     file.buffer.fill(0);
     const { profile } = await citizen.getProfile(userId);
-    const suggestions = profileSuggestions(docType, fields);
+    const proposed = profileSuggestions(docType, fields);
+    const suggestions = Object.fromEntries(Object.entries(proposed).filter(([key, value]) => profileSchema.safeParse({ [key]: value }).success));
     const expired = documentValidity([{docType, expiresOn: fields.validUntil}])[0].status === "EXPIRED";
     if (expired) warnings.push(`This document appears to have expired on ${fields.validUntil}. Get a renewed copy before applying.`);
     if (suggestions.dateOfBirth && ageOn(suggestions.dateOfBirth) < 0) delete suggestions.dateOfBirth;
@@ -188,27 +190,36 @@ export function makeDocumentService(db, vault, { ai, citizen }) {
 
   /** Citizen confirms: store document (encrypted), add to held documents, apply chosen fields. */
   async function confirm(userId, extractionId, { docType, applyFields = [] }) {
-    const row = await db.documentExtraction.findFirst({ where: { id: extractionId, userId, status: "PENDING_CONFIRMATION", expiresAt: { gt: new Date() } } });
-    if (!row) return null;
-    const result = vault.open(row.resultEnc, `extraction:${userId}`);
-    const type = docType ?? result.docType;
-    if (!type || !DOCUMENT_TYPES.includes(type)) throw Object.assign(new Error("Choose the document type"), { code: "DOC_TYPE_REQUIRED" });
-    const validity = documentValidity([{docType: type, expiresOn: result.fields.validUntil}])[0];
-    const expiry = validity.expiresOn ? new Date(validity.expiresOn) : null;
-    const changes = {};
-    for (const f of applyFields) if (f in result.suggestions) changes[f] = result.suggestions[f];
-    await db.$transaction([
-      db.userDocument.upsert({
+    const outcome = await db.$transaction(async tx => {
+      // Serialize profile changes and extraction consumption in one transaction.
+      await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId}::uuid FOR UPDATE`;
+      const row = await tx.documentExtraction.findFirst({ where: { id: extractionId, userId, status: "PENDING_CONFIRMATION", expiresAt: { gt: new Date() } } });
+      if (!row) return null;
+      const result = vault.open(row.resultEnc, `extraction:${userId}`);
+      const type = docType ?? result.docType;
+      if (!type || !DOCUMENT_TYPES.includes(type)) throw Object.assign(new Error("Choose the document type"), { code: "DOC_TYPE_REQUIRED" });
+      const validity = documentValidity([{ docType: type, expiresOn: result.fields.validUntil }])[0];
+      const expiry = validity.expiresOn ? new Date(validity.expiresOn) : null;
+      const changes = {};
+      for (const field of applyFields) if (field in result.suggestions) changes[field] = result.suggestions[field];
+      const current = await tx.citizenProfile.findUnique({ where: { userId } });
+      const profile = current ? vault.open(current.dataEnc, `profile:${userId}`) : {};
+      const held = new Set(profile.documents ?? []);
+      if (validity.status === "EXPIRED") held.delete(type);
+      else held.add(type);
+      const saved = await citizen.saveProfile(userId, { ...changes, documents: [...held] }, { transaction: tx });
+      await tx.userDocument.upsert({
         where: { userId_docType: { userId, docType: type } },
         create: { userId, docType: type, source: "UPLOAD_CONFIRMED", dataEnc: vault.seal(result.fields, `doc:${userId}`), expiresOn: expiry },
         update: { source: "UPLOAD_CONFIRMED", dataEnc: vault.seal(result.fields, `doc:${userId}`), expiresOn: expiry },
-      }),
-      db.documentExtraction.update({ where: { id: row.id }, data: { status: "CONFIRMED", resultEnc: vault.seal({ confirmed: true }, `extraction:${userId}`) } }),
-    ]);
-    const { profile } = await citizen.getProfile(userId);
-    const documents = [...new Set([...(profile.documents ?? []), ...(validity.status === "EXPIRED" ? [] : [type])])];
-    const saved = await citizen.saveProfile(userId, { ...changes, documents });
-    return { docType: type, appliedFields: Object.keys(changes), addedToDocuments: validity.status !== "EXPIRED", newlyEligible: saved.newlyEligible };
+      });
+      await tx.documentExtraction.update({ where: { id: row.id }, data: { status: "CONFIRMED", resultEnc: vault.seal({ confirmed: true }, `extraction:${userId}`) } });
+      return { profile: saved.profile, docType: type, appliedFields: Object.keys(changes), addedToDocuments: validity.status !== "EXPIRED" };
+    });
+    if (!outcome) return null;
+    const { profile, ...response } = outcome;
+    const evaluation = await citizen.reevaluate(userId, profile);
+    return { ...response, newlyEligible: evaluation.newlyEligible };
   }
 
   async function list(userId) {

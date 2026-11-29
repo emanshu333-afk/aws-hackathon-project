@@ -834,7 +834,7 @@ describe('Saathi limits', () => {
     schemesDiscussed: [],
   };
 
-  function mockBackend(chatStatus: () => number) {
+  function mockBackend(chatStatus: () => number, headers: Record<string,string> = {}, answer = chatAnswer) {
     const calls = { billing: 0, chat: 0 };
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = String(input);
@@ -853,8 +853,8 @@ describe('Saathi limits', () => {
         calls.chat += 1;
         const status = chatStatus();
         return status === 429
-          ? jsonResponse({ success: false, message: 'Too many requests, please slow down', code: 'RATE_LIMITED' }, 429)
-          : okEnvelope(chatAnswer);
+          ? jsonResponse({ success: false, message: 'Too many requests, please slow down', code: 'RATE_LIMITED' }, 429, headers)
+          : okEnvelope(answer);
       }
       return okEnvelope({});
     });
@@ -903,6 +903,25 @@ describe('Saathi limits', () => {
     expect(await screen.findByText(/You can ask again in \d+ s/i)).toBeInTheDocument();
     expect(calls.chat).toBe(12);
     expect(screen.getByRole('button', { name: 'Send question to Saathi' })).toBeDisabled();
+  });
+
+  it('sends a starter and a follow-up, and renders steps in order', async () => {
+    const answer = { ...chatAnswer, answer: '1. Get the form\n2. Take it to the office', followUp: 'Where do I apply?' };
+    const calls = mockBackend(() => 200, {}, answer);
+    render(drawer(() => {}));
+    fireEvent.click(screen.getByRole('button', {name:'How do I get an income certificate?'}));
+    await screen.findByText('Take it to the office');
+    expect(screen.getAllByRole('listitem').map(item=>item.textContent)).toEqual(['Get the form','Take it to the office']);
+    fireEvent.click(screen.getByRole('button', {name:'Where do I apply?'}));
+    await waitFor(()=>expect(calls.chat).toBe(2));
+  });
+
+  it('uses the server Retry-After interval', async () => {
+    mockBackend(() => 429, {'Retry-After':'17'});
+    render(drawer(() => {}));
+    await ask('hi');
+    expect(await screen.findByText(/again in 17 s/i)).toBeInTheDocument();
+    expect(screen.getByRole('button',{name:'Guide me step by step'})).toBeDisabled();
   });
 
   it('pauses after a server 429 instead of offering a retry that would fail', async () => {

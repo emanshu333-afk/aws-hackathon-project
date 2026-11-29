@@ -47,7 +47,22 @@ import type {
   SchemesListResponse,
 } from '../types/backend';
 
+const requestTimes: number[] = [];
+function countDevelopmentRequest() {
+  const now = Date.now();
+  while (requestTimes.length && requestTimes[0] <= now - 60_000) requestTimes.shift();
+  requestTimes.push(now);
+  if (requestTimes.length === 101) console.warn('FairShare sent over 100 requests from this tab within a minute.');
+}
+
+function retryDelay(header: string | null) {
+  if (!header) return undefined;
+  const ms = /^\d+$/.test(header) ? Number(header) * 1000 : Date.parse(header) - Date.now();
+  return Number.isFinite(ms) ? Math.max(0, ms) : undefined;
+}
+
 export class FairShareApiError extends Error {
+  retryAfterMs?: number;
   status: number;
   code: string;
   errors: ApiFieldError[];
@@ -57,17 +72,20 @@ export class FairShareApiError extends Error {
     status,
     code,
     message,
+    retryAfterMs,
     errors = [],
     requestId,
   }: {
     status: number;
     code: string;
     message: string;
+    retryAfterMs?: number;
     errors?: ApiFieldError[];
     requestId?: string;
   }) {
     super(message);
     this.name = 'FairShareApiError';
+    this.retryAfterMs = retryAfterMs;
     this.status = status;
     this.code = code;
     this.errors = errors;
@@ -135,6 +153,7 @@ export function createFairShareClient({
       requestId?: string;
     };
     return new FairShareApiError({
+      retryAfterMs: retryDelay(res.headers.get("Retry-After")),
       status: res.status,
       code: json.code ?? 'HTTP_ERROR',
       message: json.message ?? `HTTP ${res.status}`,
@@ -214,6 +233,7 @@ export function createFairShareClient({
 
     let res: Response;
     try {
+      if (import.meta.env.DEV) countDevelopmentRequest();
       res = await activeFetch(`${apiRoot}${path}${qs}`, {
         method,
         credentials: 'include',
@@ -508,7 +528,7 @@ export function createFairShareClient({
           id: string,
           { docType, applyFields = [] }: { docType?: string; applyFields?: string[] } = {}
         ) =>
-          post<unknown>(`/me/documents/extractions/${enc(id)}/confirm`, {
+            post<{docType: string; appliedFields: string[]; addedToDocuments: boolean}>(`/me/documents/extractions/${enc(id)}/confirm`, {
             ...(docType ? { docType } : {}),
             applyFields,
           }),

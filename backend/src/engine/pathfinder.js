@@ -39,6 +39,10 @@ export function buildProblem(schemes, profile = {}, { now = new Date(), weights 
       notConsidered.push({ schemeId: s.id, status: r.status, reason: "Application window closed." });
       continue;
     }
+    if (!s.version.documents?.length) {
+      notConsidered.push({ schemeId: s.id, status: r.status, reason: "Document requirements are unverified. Confirm the checklist with the official office or lender." });
+      continue;
+    }
     const docReqs = (s.version.documents ?? []).filter((d) => d.required !== false).map((d) => [d.docType, ...(d.alternatives ?? [])]);
     targets.push({
       id: s.id,

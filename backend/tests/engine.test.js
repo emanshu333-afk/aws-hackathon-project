@@ -134,6 +134,14 @@ describe("scheme evaluation", () => {
 });
 
 describe("documents and simulation", () => {
+  it("keeps an empty or unknown checklist unknown while distinguishing missing and declared proof", () => {
+    expect(documentReadiness([], []).status).toBe("UNKNOWN");
+    expect(documentReadiness(undefined, []).requirementsKnown).toBe(false);
+    const list = [{ docType: "aadhaar", required: true }];
+    expect(documentReadiness(list, []).status).toBe("MISSING_DOCUMENTS");
+    expect(documentReadiness(list, ["aadhaar"]).status).toBe("READY");
+    expect(documentReadiness(list, null).status).toBe("UNKNOWN");
+  });
   it("alternative documents satisfy a requirement", () => {
     const docs = S.pmuy.documents;
     expect(documentReadiness(docs, ["migrant_self_declaration", "aadhaar", "bank_account_details"]).status).toBe("READY");

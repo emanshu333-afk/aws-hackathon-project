@@ -64,18 +64,18 @@ describe.skipIf(!configured)("Scheme platform with PostgreSQL", () => {
   };
   const fakeDataGov = { enabled: () => true, stats: () => ({}), datasets: async () => { const e = new Error("down"); e.code = "UNREACHABLE"; throw e; } };
 
-  const register = async (name = "Synthetic Citizen") => {
+  const register = async (name = "Synthetic Citizen", target = app) => {
     const email = `${tag}-${randomUUID().slice(0, 6)}@example.test`;
     emails.push(email);
-    const r = await request(app).post("/api/v1/auth/register").set("X-Requested-With", "tech4society").send({ name, email, password: "synthetic-pass-123" }).expect(201);
+    const r = await request(target).post("/api/v1/auth/register").set("X-Requested-With", "tech4society").send({ name, email, password: "synthetic-pass-123" }).expect(201);
     return { token: r.body.data.accessToken, id: r.body.data.user.id };
   };
-  const as = (t) => ({
-    get: (p) => request(app).get("/api/v1" + p).set("Authorization", "Bearer " + t),
-    post: (p) => request(app).post("/api/v1" + p).set("Authorization", "Bearer " + t),
-    patch: (p) => request(app).patch("/api/v1" + p).set("Authorization", "Bearer " + t),
-    put: (p) => request(app).put("/api/v1" + p).set("Authorization", "Bearer " + t),
-    del: (p) => request(app).delete("/api/v1" + p).set("Authorization", "Bearer " + t),
+  const as = (t, target = app) => ({
+    get: (p) => request(target).get("/api/v1" + p).set("Authorization", "Bearer " + t),
+    post: (p) => request(target).post("/api/v1" + p).set("Authorization", "Bearer " + t),
+    patch: (p) => request(target).patch("/api/v1" + p).set("Authorization", "Bearer " + t),
+    put: (p) => request(target).put("/api/v1" + p).set("Authorization", "Bearer " + t),
+    del: (p) => request(target).delete("/api/v1" + p).set("Authorization", "Bearer " + t),
   });
 
   it("returns clarification prompts and excludes expired proof through the citizen API", async () => {
@@ -314,6 +314,44 @@ describe.skipIf(!configured)("Scheme platform with PostgreSQL", () => {
     const r = (await request(app).get("/api/v1/schemes/pmjdy/open-data").expect(200)).body.data;
     expect(r.available).toBe(false);
     expect(r.items).toEqual([]);
+  });
+
+  it("upload confirmation is owner-scoped, atomic and consumed once under concurrent requests", async () => {
+    const instance = createApp(db, { ...config, AI_ENABLED: false, GOVERNMENT_API_ENABLED: false });
+    const { token } = await register("Synthetic document owner", instance);
+    const stranger = await register("Synthetic stranger", instance);
+    const client = as(token, instance);
+    const up = (await client.post("/me/documents/upload")
+      .attach("file", makePdf("Income Certificate Annual Income Rs. 96,000 Valid upto 31/03/2027"), "income.pdf").expect(200)).body.data;
+    expect(up.rawFileStored).toBe(false);
+    const before = (await client.get("/me/documents").expect(200)).body.data;
+    expect(before.uploaded).toEqual([]);
+    expect(before.held).toEqual([]);
+    await as(stranger.token, instance).post(`/me/documents/extractions/${up.extractionId}/confirm`).send({}).expect(404);
+    const requests = await Promise.all([1, 2].map(() => client.post(`/me/documents/extractions/${up.extractionId}/confirm`)
+      .send({ applyFields: ["annualFamilyIncome"] })));
+    expect(requests.map(r => r.status).sort()).toEqual([200, 404]);
+    const after = (await client.get("/me/documents").expect(200)).body.data;
+    expect(after.uploaded).toHaveLength(1);
+    expect(after.held).toEqual(["income_certificate"]);
+    expect((await client.get("/me/profile").expect(200)).body.data.profile.annualFamilyIncome).toBe(96000);
+  });
+
+  it("expired proof never becomes available and invalid calendar dates are excluded from extraction", async () => {
+    const instance = createApp(db, { ...config, AI_ENABLED: false, GOVERNMENT_API_ENABLED: false });
+    const { token } = await register("Synthetic expiry owner", instance);
+    const client = as(token, instance);
+    const up = (await client.post("/me/documents/upload")
+      .attach("file", makePdf("Income Certificate Annual Income Rs. 96,000 Valid upto 01/01/2000"), "expired.pdf").expect(200)).body.data;
+    expect(up.expired).toBe(true);
+    const saved = (await client.post(`/me/documents/extractions/${up.extractionId}/confirm`).send({}).expect(200)).body.data;
+    expect(saved.addedToDocuments).toBe(false);
+    expect((await client.get("/me/documents").expect(200)).body.data.held).toEqual([]);
+    const invalid = (await client.post("/me/documents/upload")
+      .attach("file", makePdf("Income Certificate Annual Income Rs. 96,000 Valid upto 31/02/2027"), "invalid-date.pdf").expect(200)).body.data;
+    expect(invalid.fields.validUntil).toBeUndefined();
+    await client.del(`/me/documents/extractions/${invalid.extractionId}`).expect(200);
+    await client.post(`/me/documents/extractions/${invalid.extractionId}/confirm`).send({}).expect(404);
   });
 
   it("document uploads: rejects bad files, extracts locally, confirms with consent", async () => {

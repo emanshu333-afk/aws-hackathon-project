@@ -269,6 +269,7 @@ export function citizenRoutes({ db, config, vault, store, citizen, documents, as
       if (["UNSUPPORTED_FILE", "UNSAFE_FILE", "UNREADABLE_FILE"].includes(e.code)) throw new ApiError(415, e.code, e.message);
       throw e;
     } finally {
+      req.file.buffer?.fill(0);
       req.file.buffer = null;
     }
   });

@@ -11,15 +11,13 @@ import {
   IndianRupee,
   RefreshCw,
   ScanText,
-  Trash2,
   Undo2,
-  Upload,
 } from 'lucide-react';
+import { DocumentUploadPanel } from './DocumentUploadPanel';
 import { describeApiError, fairshareApi, inrFormat } from '../lib/fairshareApi';
 import type {
   BarriersResponse,
   DocumentDiscrepanciesResponse,
-  DocumentExtractionResponse,
   DocumentValidityItem,
   PathfinderResponse,
 } from '../types/backend';
@@ -177,13 +175,6 @@ export function DocumentPathView({
   );
 
   // Real Backend Upload / Extractions / Discrepancies / Pathfinder / Barriers state
-  const [uploadFile, setUploadFile] = useState<File | null>(null);
-  const [consentToAi, setConsentToAi] = useState(false);
-  const [uploadBusy, setUploadBusy] = useState(false);
-  const [uploadError, setUploadError] = useState<string | null>(null);
-  const [pendingExtraction, setPendingExtraction] = useState<DocumentExtractionResponse | null>(null);
-  const [selectedApplyFields, setSelectedApplyFields] = useState<Set<string>>(new Set());
-  const [uploadSuccessMsg, setUploadSuccessMsg] = useState<string | null>(null);
   const [discrepancies, setDiscrepancies] = useState<DocumentDiscrepanciesResponse['discrepancies']>([]);
 
   const [pathfinder, setPathfinder] = useState<PathfinderResponse | null>(null);
@@ -226,72 +217,6 @@ export function DocumentPathView({
     }
   }, [isLiveCitizen, activeViewTab, loadBackendPlanAndDiscrepancies]);
 
-  const handleUploadSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!uploadFile || !selectedDoc) return;
-    if (uploadFile.size > uploadMaxMb * 1024 * 1024) {
-      setUploadError(`File exceeds maximum allowed size (${uploadMaxMb} MB).`);
-      return;
-    }
-    setUploadBusy(true);
-    setUploadError(null);
-    setUploadSuccessMsg(null);
-    try {
-      const res = await fairshareApi.me.documents.upload(uploadFile, {
-        consentToAi,
-        docType: selectedDoc.id,
-      });
-      setPendingExtraction(res);
-      const extFields =
-        res.extraction?.extractedFields ??
-        res.extraction?.fields ??
-        res.extractedFields ??
-        res.fields ??
-        {};
-      setSelectedApplyFields(new Set(Object.keys(extFields)));
-      setUploadFile(null);
-    } catch (err) {
-      setUploadError(describeApiError(err).text);
-    } finally {
-      setUploadBusy(false);
-    }
-  };
-
-  const handleConfirmExtraction = async () => {
-    const extId = pendingExtraction?.extraction?.id ?? pendingExtraction?.id;
-    if (!extId || !selectedDoc) return;
-    setUploadBusy(true);
-    setUploadError(null);
-    try {
-      await fairshareApi.me.documents.confirmExtraction(extId, {
-        docType: selectedDoc.id,
-        applyFields: Array.from(selectedApplyFields),
-      });
-      setPendingExtraction(null);
-      setUploadSuccessMsg('Document confirmation saved to your profile.');
-      await onRefreshBackend?.();
-    } catch (err) {
-      setUploadError(describeApiError(err).text);
-    } finally {
-      setUploadBusy(false);
-    }
-  };
-
-  const handleDiscardExtraction = async () => {
-    const extId = pendingExtraction?.extraction?.id ?? pendingExtraction?.id;
-    if (!extId) return;
-    setUploadBusy(true);
-    try {
-      await fairshareApi.me.documents.discardExtraction(extId);
-      setPendingExtraction(null);
-      setUploadSuccessMsg('Extraction discarded without saving.');
-    } catch (err) {
-      setUploadError(describeApiError(err).text);
-    } finally {
-      setUploadBusy(false);
-    }
-  };
-
   const handleRecalculateBudget = async (e: React.FormEvent) => {
     e.preventDefault();
     setPlanLoading(true);
@@ -321,19 +246,16 @@ export function DocumentPathView({
   const sourceSafeUrl = selectedDoc ? sanitizeGovUrl(selectedDoc.sourceUrl) : null;
 
   const validityMap = new Map(documentValidity.map((v) => [v.docType, v]));
-  const extractedObj =
-    pendingExtraction?.extraction?.extractedFields ??
-    pendingExtraction?.extraction?.fields ??
-    pendingExtraction?.extractedFields ??
-    pendingExtraction?.fields ??
-    {};
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      {isLiveCitizen && <DocumentUploadPanel uploadMaxMb={uploadMaxMb} preferredDocType={selectedDocId} onRefreshBackend={onRefreshBackend} />}
+      {documents.length === 0 && <p role="status">FairShare has no verified document checklist for this scheme. This does not confirm that documents are unnecessary. Ask the official office or lender for its checklist.</p>}
+      {!isLiveCitizen && <p>Document upload is available after signing in to API mode. Demo documents are synthetic.</p>}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
         <p role="status" style={{ margin: 0, color: 'var(--ink-secondary)', fontSize: '0.875rem' }}>
-          {`${haveDocs.length} of ${documents.length} `}
-          {lang === 'hi' ? 'तैयार' : lang === 'pa' ? 'ਤਿਆਰ' : 'ready'}
+          {documents.length ? `${haveDocs.length} of ${documents.length} ${mode === 'demo' ? 'ready (demo)' : 'listed documents declared available'}` : 'Document requirements unverified'}
+          
         </p>
 
         {isLiveCitizen && (
@@ -469,7 +391,7 @@ export function DocumentPathView({
 
                 {pathfinder.plan.length === 0 ? (
                   <p style={{ marginBottom: 0, color: 'var(--ink-secondary)' }}>
-                    All eligible applications are already document-ready, or missing profile questions need answers first.
+                    No additional document steps could be planned from the verified requirements. Check missing profile answers and confirm any unverified checklist with the official office.
                   </p>
                 ) : (
                   <ol style={{ margin: 0, paddingLeft: '1.25rem', display: 'grid', gap: '10px' }}>
@@ -587,7 +509,7 @@ export function DocumentPathView({
                 <FileWarning size={18} aria-hidden="true" color="var(--needs-info)" />
                 {t(lang, 'docsNeededHeading')} ({neededDocs.length})
               </h3>
-              {neededDocs.length === 0 ? (
+              {documents.length === 0 ? null : neededDocs.length === 0 ? (
                 <div
                   style={{
                     padding: '14px 16px',
@@ -603,7 +525,7 @@ export function DocumentPathView({
                     ? 'इस योजना के सभी सूचीबद्ध दस्तावेज़ तैयार चिह्नित हैं।'
                     : lang === 'pa'
                       ? 'ਇਸ ਯੋਜਨਾ ਦੇ ਸਾਰੇ ਸੂਚੀਬੱਧ ਦਸਤਾਵੇਜ਼ ਤਿਆਰ ਨਿਸ਼ਾਨਬੱਧ ਹਨ।'
-                      : 'All listed documents for this scheme are marked ready.'}
+                      : 'You have declared the listed documents available. Upload confirmation and official verification are separate steps.'}
                 </div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
@@ -732,7 +654,7 @@ export function DocumentPathView({
                         <span className={validity?.status === 'EXPIRING_SOON' ? 'badge badge-marigold' : 'badge badge-sage'}>
                           {validity?.status && validity.status !== 'VALID'
                             ? `${validity.status}${validity.daysRemaining !== null ? ` (${validity.daysRemaining}d)` : ''}`
-                            : t(lang, 'statusDocsReady')}
+                            : 'Declared available'}
                         </span>
                       </div>
                       <div style={{ display: 'flex', gap: '8px', marginTop: '12px', flexWrap: 'wrap' }}>
@@ -904,111 +826,6 @@ export function DocumentPathView({
                   </div>
                 </div>
               </div>
-
-              {/* Real Upload & Confirmation flow in API mode */}
-              {isLiveCitizen && (
-                <div
-                  style={{
-                    marginTop: '20px',
-                    paddingTop: '16px',
-                    borderTop: '1px dashed var(--border-strong)',
-                    display: 'grid',
-                    gap: '10px',
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 600 }}>
-                    <Upload size={16} aria-hidden="true" />
-                    <span>Upload document for verification (PDF / JPEG / PNG, ≤ {uploadMaxMb} MB)</span>
-                  </div>
-                  <p style={{ fontSize: '0.84rem', color: 'var(--ink-secondary)', marginBottom: 0 }}>
-                    Nothing extracted is saved to your profile until you explicitly confirm it.
-                  </p>
-
-                  <form onSubmit={handleUploadSubmit} style={{ display: 'grid', gap: '8px' }}>
-                    <input
-                      type="file"
-                      accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
-                      onChange={(e) => setUploadFile(e.target.files?.[0] ?? null)}
-                    />
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.86rem' }}>
-                      <input
-                        type="checkbox"
-                        checked={consentToAi}
-                        onChange={(e) => setConsentToAi(e.target.checked)}
-                      />
-                      <span>I consent to automated extraction of document fields (you will review before saving)</span>
-                    </label>
-                    <button
-                      type="submit"
-                      className="btn btn-secondary"
-                      disabled={!uploadFile || uploadBusy}
-                    >
-                      <Upload size={15} aria-hidden="true" />
-                      <span>{uploadBusy ? 'Uploading…' : 'Upload & extract'}</span>
-                    </button>
-                  </form>
-
-                  {uploadError && (
-                    <div role="alert" className="badge badge-danger" style={{ display: 'block', padding: '8px 10px' }}>
-                      {uploadError}
-                    </div>
-                  )}
-                  {uploadSuccessMsg && (
-                    <div role="status" className="badge badge-sage" style={{ display: 'block', padding: '8px 10px' }}>
-                      {uploadSuccessMsg}
-                    </div>
-                  )}
-
-                  {pendingExtraction && (
-                    <div
-                      role="status"
-                      style={{
-                        padding: '12px',
-                        background: 'var(--bg-attention-tint)',
-                        borderRadius: 'var(--radius-sm)',
-                        display: 'grid',
-                        gap: '8px',
-                      }}
-                    >
-                      <div style={{ fontWeight: 700 }}>Review extracted fields before saving</div>
-                      {Object.keys(extractedObj).length === 0 ? (
-                        <div style={{ fontSize: '0.85rem' }}>
-                          Document parsed; confirm below to mark document ready.
-                        </div>
-                      ) : (
-                        Object.entries(extractedObj).map(([k, v]) => (
-                          <label key={k} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.86rem' }}>
-                            <input
-                              type="checkbox"
-                              checked={selectedApplyFields.has(k)}
-                              onChange={() => {
-                                setSelectedApplyFields((prev) => {
-                                  const next = new Set(prev);
-                                  if (next.has(k)) next.delete(k);
-                                  else next.add(k);
-                                  return next;
-                                });
-                              }}
-                            />
-                            <span>
-                              <strong>{k}:</strong> {String(v)}
-                            </span>
-                          </label>
-                        ))
-                      )}
-                      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                        <button type="button" className="btn btn-primary" onClick={() => void handleConfirmExtraction()} disabled={uploadBusy}>
-                          Confirm &amp; apply
-                        </button>
-                        <button type="button" className="btn btn-ghost" onClick={() => void handleDiscardExtraction()} disabled={uploadBusy}>
-                          <Trash2 size={14} aria-hidden="true" />
-                          <span>Discard</span>
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
 
               {/* Legacy Demo OCR sample (preserved strictly for synthetic demo mode) */}
               {mode === 'demo' && selectedDoc.ocrDemoSupported && selectedDoc.ocrMockSample && (

@@ -337,8 +337,11 @@ export function adaptBackendSchemeToUi({
     windowStatus: mapBackendWindowStatus(winStatus, dashItem.applicationOpen),
     windowDetail: mapBackendWindowDetail(winStatus, listItem.applicationWindow?.note),
     documentReadiness:
-      dashItem.documentReadiness === 'READY' ||
-      eligibilityDetail?.documentReadiness?.status === 'READY'
+      documents.length > 0 && (
+        eligibilityDetail
+          ? eligibilityDetail.documentReadiness.status === 'READY'
+          : dashItem.documentReadiness === 'READY'
+      )
         ? 'all_ready'
         : documents.length > 0
           ? 'missing_some'

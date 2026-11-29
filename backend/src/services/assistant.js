@@ -1,3 +1,5 @@
+import { detectIntent, detectSchemes, frames, namedDocument, normalize, pmayVariant, words } from "./assistant-language.js";
+export { ALIASES, detectIntent, detectSchemes } from "./assistant-language.js";
 // Multilingual welfare-navigation assistant.
 // - Eligibility comes ONLY from the deterministic engine; the model just explains it.
 // - Every factual statement must cite a numbered SOURCE built from reviewed official rules.
@@ -8,7 +10,12 @@
 import { z } from "zod";
 import { evaluateAll, classify } from "../engine/insights.js";
 import { ELIGIBLE, NEEDS_INFO, NOT_ELIGIBLE } from "../engine/eligibility.js";
+import { buildProblem, pathfinder } from "../engine/pathfinder.js";
+import { ACTIONS } from "../data/actions.js";
 import { FIELDS } from "../engine/fields.js";
+import { SCHEMES } from "../data/schemes.js";
+import { fieldQuestions } from "../data/assistant-questions.js";
+import { guidanceText } from "../data/document-guidance-i18n.js";
 import { DOCUMENTS } from "../data/documents.js";
 import { cacheKey, untrusted } from "../lib/ai.js";
 
@@ -42,58 +49,6 @@ const answerValidator = z.object({
   navigateTo: z.enum([...Object.keys(ROUTES), "none"]).optional(),
   askField: z.string().max(60).optional(),
 });
-
-export const ALIASES = {
-  pmsby: ["pmsby", "suraksha bima", "accident insurance", "durghatna bima", "सुरक्षा बीमा"],
-  pmjjby: ["pmjjby", "jeevan jyoti", "life insurance", "jivan bima", "जीवन ज्योति"],
-  apy: ["apy", "atal pension", "अटल पेंशन"],
-  pmjdy: ["pmjdy", "jan dhan", "jandhan", "bank account", "zero balance", "जन धन", "ਜਨ ਧਨ"],
-  pmuy: ["pmuy", "ujjwala", "ujwala", "lpg", "gas connection", "gas cylinder", "उज्ज्वला", "ਉੱਜਵਲਾ"],
-  stand_up_india: ["stand-up", "stand up india", "standup"],
-  pmmy: ["mudra", "pmmy", "mudra loan", "मुद्रा"],
-  ignoaps: ["old age pension", "ignoaps", "vridha pension", "vriddha pension", "budhapa pension", "वृद्धावस्था", "बुढ़ापा पेंशन"],
-  ignwps: ["widow pension", "ignwps", "vidhwa pension", "विधवा"],
-  igndps: ["disability pension", "igndps", "viklang pension", "divyang pension", "विकलांग", "दिव्यांग"],
-  nfbs: ["family benefit", "nfbs", "parivarik labh", "पारिवारिक लाभ"],
-  pm_vishwakarma: ["vishwakarma", "artisan", "विश्वकर्मा", "ਵਿਸ਼ਵਕਰਮਾ"],
-  pmay_u: ["pmay", "awas", "housing", "आवास", "ਆਵਾਸ"],
-  pmay_g: ["pmay-g", "pmay g", "gramin awas", "awas gramin", "rural housing", "ग्रामीण आवास"],
-  pm_svanidhi: ["svanidhi", "street vendor", "rehri", "rehdi", "thela", "स्वनिधि", "रेहड़ी"],
-  pb_old_age_pension: ["punjab old age", "budhapa", "ਬੁਢਾਪਾ", "ਪੈਨਸ਼ਨ"],
-  pb_widow_assistance: ["punjab widow", "ਵਿਧਵਾ"],
-  pb_dependent_children: ["dependent children", "ਆਸ਼ਰਿਤ"],
-  pb_disabled_assistance: ["punjab disab", "ਅਪਾਹਜ", "ਦਿਵਿਆਂਗ"],
-  pb_acid_attack_assistance: ["acid", "ਤੇਜ਼ਾਬ"],
-  pmmvy: ["matru vandana", "pmmvy", "maternity", "pregnan", "pregnancy", "garbhvati", "मातृ", "गर्भवती"],
-};
-
-/** True when a and b differ by at most one insertion, deletion or substitution. */
-function withinOneEdit(a, b) {
-  if (a === b) return true;
-  if (Math.abs(a.length - b.length) > 1) return false;
-  let i = 0, j = 0, edits = 0;
-  while (i < a.length && j < b.length) {
-    if (a[i] === b[j]) { i++; j++; continue; }
-    if (++edits > 1) return false;
-    if (a.length > b.length) i++;
-    else if (b.length > a.length) j++;
-    else { i++; j++; }
-  }
-  return edits + (a.length - i) + (b.length - j) <= 1;
-}
-
-export function detectSchemes(message, schemes) {
-  const words=text=>text.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu," ").trim();
-  const m=" "+words(message)+" ";
-  const tokens=m.trim().split(" ").filter(w=>w.length>=6);
-  const matches=alias=>{
-    const a=words(alias);
-    if (m.includes(" "+a+" ")) return true;
-    // Typos such as "ujwalla" or "vishwakrma": single-word aliases of 6+ letters only, never short codes.
-    return !a.includes(" ") && a.length>=6 && tokens.some(t=>withinOneEdit(t,a));
-  };
-  return schemes.filter(s=>[s.id,s.name.split(" (")[0],...(ALIASES[s.id]??[])].some(matches)).map(s=>s.id);
-}
 
 /** Build numbered, citation-backed context. Contains rule outcomes, never raw personal values. */
 export function buildContext(evaluations, focusIds) {
@@ -139,24 +94,6 @@ const SYSTEM = "Select one public evidence record. Copy its entire quote field e
 // ---------------------------------------------------------------------------
 // Intents answered deterministically (no AI): faster, offline-capable and always cited.
 // ---------------------------------------------------------------------------
-const INTENTS = [
-  ["GET_DOCUMENT", /(?:obtain|get|replace).*(?:certificate|missing document)|प्रमाण पत्र कैसे|ਸਰਟੀਫਿਕੇਟ ਕਿਵੇਂ/i],
-  ["DEADLINE", /currently open|still open|applications open|खुली|ਖੁੱਲ੍ਹੀ/i],
-  ["ELIGIBILITY", /additional information|more information|जानकारी चाहिए|ਹੋਰ ਜਾਣਕਾਰੀ/i],
-  ["GOAL", /(?:scheme|योजना|ਸਕੀਮ).*(?:goal|education|housing|employment|लक्ष्य|ਟੀਚਾ)/i],
-  ["BENEFIT", /\bbenefits?\b|how much|what (?:do|will|would) i get|\bamount\b|\bkitna\b|\bkitne\b|\bkitni\b|kya milta|kya milega|लाभ|लाभांश|कितना|कितने|क्या मिलेगा|ਲਾਭ|ਕਿੰਨਾ|ਕਿੰਨੇ|ਕੀ ਮਿਲੇਗਾ/i],
-  ["COMPATIBILITY", /\b(together|both|combine|along with|at the same time)\b|साथ में|दोनों|ਇਕੱਠੇ|ਦੋਵੇਂ/i],
-  ["DOCUMENTS", /\b(document|documents|docs|papers?|certificate|proof|kagaz|kaagaz|kagzat|dastavej|dastavez)\b|दस्तावेज़|दस्तावेज|कागज|प्रमाण|ਦਸਤਾਵੇਜ਼|ਕਾਗਜ਼|ਸਰਟੀਫਿਕੇਟ/i],
-  ["HOW_TO_APPLY", /\b(apply|application|register|registration|how to get|where to go|which office|kaise milega|kaise milegi|kaise le|kahan jaye|kahan jana|form kaise)\b|आवेदन|अर्जी|पंजीकरण|कैसे मिलेगा|कहाँ जाएं|ਕਿਵੇਂ ਮਿਲੇਗਾ|ਅਰਜ਼ੀ|ਅਪਲਾਈ|ਰਜਿਸਟ੍ਰੇਸ਼ਨ/i],
-  ["DEADLINE", /\b(deadline|last date|till when|until when|kab tak|antim tithi)\b|अंतिम तिथि|आखिरी तारीख|कब तक|ਆਖਰੀ ਮਿਤੀ|ਕਦੋਂ ਤੱਕ/i],
-  ["ELIGIBILITY", /\b(eligible|eligibility|qualify|can i get|am i|why not|rejected|milega|milegi|mil sakta|mil sakti|paatra|patra)\b|पात्र|योग्य|मिल सकता|मिलेगा|क्यों नहीं|ਯੋਗ|ਮਿਲ ਸਕਦ|ਮਿਲੇਗਾ|ਕਿਉਂ ਨਹੀਂ/i],
-  ["HELP", /\b(how (do i|to) use|help|what can you do|start)\b|मदद|कैसे इस्तेमाल|ਮਦਦ/i],
-];
-export function detectIntent(message) {
-  for (const [name, re] of INTENTS) if (re.test(message)) return name;
-  return null;
-}
-
 // Localised template frames (reviewed English; Hindi/Punjabi drafted — see onboarding note).
 const T = {
   en: { guidance:"General document guidance", unknownFact:"No cited detail is available.", eligible: "You meet all the official rules we model for {s}.", partial: "All modelled rules for {s} pass, but some official conditions are not modelled — confirm them with the office.", needs: "To check {s}, please answer:", not: "You do not meet these rules for {s}:", apply: "How to apply for {s}:", docs: "Documents for {s}:", have: "you have it", missing: "missing", alt: "or", noDocs: "The official source we use does not list documents for {s}. Ask the office.", deadline: "Application window for {s}:", noDeadline: "No deadline is stated in the official sources we use for {s}; check availability with the office.", compat: "Combining {a} and {b}:", unknownCompat: "No official rule says whether these can be combined — confirm with the office.", summary: "Based on official rules you currently qualify for: {list}.", none: "No confirmed matches yet. Completing your profile may help.", help: "I can tell you which schemes you qualify for, why, which documents you need and how to apply. Try: 'How do I apply for Ujjwala?'", approval: "Final approval is decided by the government office.", pick: "Which scheme do you mean? For example: {list}." },
@@ -184,21 +121,22 @@ export function extractClaims(answer) {
   const urls = text.match(/https?:\/\/[^\s)\]]+|www\.[^\s)\]]+/gi) ?? [];
   const withoutUrls = urls.reduce((t, u) => t.replace(u, " "), text);
   const numbers = (withoutUrls.match(/\d[\d,]*(?:\.\d+)?/g) ?? []).map((n) => n.replace(/,/g, "").replace(/\.0+$/, "")).filter((n) => n.length);
-  return { urls: urls.map((u) => u.replace(/[.,;]+$/, "").toLowerCase()), numbers: [...new Set(numbers)] };
+  return { urls: urls.map((u) => u.replace(/[.,;]+$/, "")), numbers: [...new Set(numbers)] };
 }
 export function validateClaims(answer, evidenceText) {
-  const ev = asciiDigits(evidenceText).toLowerCase();
+  const ev = asciiDigits(evidenceText);
   const evNumbers = new Set((ev.match(/\d[\d,]*(?:\.\d+)?/g) ?? []).map((n) => n.replace(/,/g, "").replace(/\.0+$/, "")));
   const { urls, numbers } = extractClaims(answer);
+  const evidenceUrls = new Set(extractClaims(evidenceText).urls);
   const unsupported = [
     ...numbers.filter((n) => !evNumbers.has(n)).map((n) => ({ type: "NUMBER", value: n })),
-    ...urls.filter((u) => !ev.includes(u.replace(/^https?:\/\//, "").replace(/^www\./, ""))).map((u) => ({ type: "URL", value: u })),
+    ...urls.filter((u) => !evidenceUrls.has(u)).map((u) => ({ type: "URL", value: u })),
   ];
   return { ok: unsupported.length === 0, unsupported, checked: numbers.length + urls.length };
 }
 
 export function makeAssistant({ ai, translator, store, deadlineMs=3000 }) {
-  async function templateAnswer({ intent, focus, evaluations, language, schemes, message = "" }) {
+  async function templateAnswer({ intent, focus, evaluations, language, schemes, profile, now, message = "" }) {
     const L = T[language] ?? T.en;
     const N = NEXT[language] ?? NEXT.en;
     const lines = [];
@@ -212,19 +150,67 @@ export function makeAssistant({ ai, translator, store, deadlineMs=3000 }) {
       return ` [${n}]`;
     };
     // Keep the original public wording alongside localized template frames.
-    if (intent === "GOAL") {
+    const F=frames[language] ?? frames.en;
+    let followUp, askField;
+    function documentSteps(id) {
+      const d=DOCUMENTS[id];
+      if (!d) { lines.push(L.unknownFact); return; }
+      lines.push(L.guidance+" — "+d.name, F.office+": "+d.issuer);
+      d.howToGet.forEach((step,i)=>lines.push(`${i+1}. ${guidanceText(step,language)}`));
+      if (d.citation) lines.push(d.citation.quote+cite(d.citation));
+      for (const url of d.officialLinks) lines.push(F.link+": "+url);
+    }
+    const docId=intent==="GET_DOCUMENT" && namedDocument(message);
+    if (docId) {
+      documentSteps(docId);
+      const {problem} = buildProblem(schemes, profile ?? {}, {now});
+      const held = new Set(problem.have);
+      const affected = problem.targets.map(target => ({
+        target, missing: target.requirements.filter(group => !group.some(id => held.has(id))),
+      })).filter(({missing}) => missing.some(group => group.includes(docId)));
+      if (!affected.length) lines.push(F.noTarget);
+      for (const {target, missing} of affected) {
+        const item = evaluations.find(e=>e.scheme.id===target.id).result.documentReadiness.items
+          .find(d=>[d.docType,...(d.alternatives??[])].includes(docId));
+        const ready = missing.every(group=>group.includes(docId));
+        const frame = ready ? ({en:"With this paper your modelled checklist would be complete for",hi:"इस दस्तावेज़ से उपलब्ध सूची पूरी हो जाएगी",pa:"ਇਸ ਕਾਗਜ਼ ਨਾਲ ਉਪਲਬਧ ਸੂਚੀ ਪੂਰੀ ਹੋ ਜਾਵੇਗੀ"}[language] ?? F.helps) : F.helps;
+        lines.push(frame+" "+target.label+(item?.citation ? cite(item.citation) : " ("+L.guidance+")"));
+      }
+      let alternatives=false;
+      for (const {scheme,result} of focus.length ? focus : evaluations) {
+        for (const item of result.documentReadiness.items.filter(i=>[i.docType,...(i.alternatives??[])].includes(docId))) {
+          const others=[item.docType,...(item.alternatives??[])].filter(id=>id!==docId);
+          if (others.length && item.citation) {
+            alternatives=true;
+            lines.push(scheme.name+" — "+L.alt+" "+others.map(id=>DOCUMENTS[id]?.name??id).join(", ")+cite(item.citation));
+          }
+        }
+      }
+      if (!alternatives) lines.push(F.noAlt);
+      followUp=F.more;
+    } else if (["GREETING","THANKS","BYE","REFUSE","FAMILY","UNAVAILABLE"].includes(intent)) {
+      lines.push(F[intent]);
+      const variant = pmayVariant(words(message));
+      if (intent === "UNAVAILABLE" && variant) {
+        const page = SCHEMES.find(s => s.id === variant)?.applicationUrl;
+        if (page) lines.push(F.link+": "+page);
+      }
+    } else if (intent==="CLARIFY" || (intent==="GUIDE" && !focus.length)) {
+      const pool=focus.length ? focus : evaluations;
+      const sorted=[...pool].sort((a,b)=>Number(confirmed.includes(b))-Number(confirmed.includes(a)));
+      lines.push(F.CLARIFY,...sorted.slice(0,4).map((e,i)=>`${i+1}. ${e.scheme.name}`));
+    } else if (intent === "GOAL") {
       const words = message.toLowerCase();
       const goals = [["housing",/housing|आवास|ਰਿਹਾਇਸ਼/u],["education",/education|शिक्षा|ਸਿੱਖਿਆ/u],["insurance",/insurance|बीमा|ਬੀਮਾ/u],["pension",/pension|पेंशन|ਪੈਨਸ਼ਨ/u],["employment",/employment|रोजगार|ਰੁਜ਼ਗਾਰ/u],["entrepreneurship",/business|व्यवसाय|ਕਾਰੋਬਾਰ/u]].filter(([,pattern])=>pattern.test(words)).map(([category])=>category);
       const matches = evaluations.filter(({scheme,result}) => classify(scheme,result)==="ELIGIBLE_CONFIRMED" && scheme.categories.some(c=>words.includes(c.toLowerCase()) || goals.includes(c.toLowerCase())));
       lines.push(matches.length ? fill(L.summary,{list:matches.map(e=>e.scheme.name).join(", ")}) : L.none);
     } else if (intent === "HELP" || (!focus.length && intent !== "ELIGIBILITY")) {
       if (intent === "HELP") {
-        if (message && !HELP_REQUEST.test(message)) lines.push(N.offTopic);
-        lines.push(L.help);
+        lines.push(message && !HELP_REQUEST.test(message) && !/^(please|you|what)$/.test(normalize(message)) ? N.offTopic : L.help);
       } else {
         // Suggest the person's own confirmed matches first, then other schemes.
         const ordered = [...confirmed.map((e) => e.scheme), ...schemes.filter((s) => !confirmed.some((e) => e.scheme.id === s.id))];
-        lines.push(fill(L.pick, { list: ordered.slice(0, 4).map((s) => shortName(s.name)).join(", ") }));
+        lines.push(F.CLARIFY, ...ordered.slice(0,4).map((s,i)=>String(i+1)+". "+s.name));
       }
     } else if (!focus.length) {
       if (!confirmed.length) lines.push(L.none);
@@ -245,36 +231,82 @@ export function makeAssistant({ ai, translator, store, deadlineMs=3000 }) {
     } else {
       for (const { scheme, result } of focus) {
         const s = scheme.name;
-        if (intent === "BENEFIT") {
+        if (intent === "GUIDE") {
+          const q=result.missingInformation[0];
+          lines.push(F.check+" — "+s);
+          if (result.status===NEEDS_INFO && q) {
+            askField={field:q.field, question:fieldQuestions[q.field]?.[language] ?? q.question};
+            const rule = result.rules.find(r => r.askField === q.field && r.result === "UNKNOWN");
+            lines.push(askField.question+cite(rule?.citation),F.profile);
+            followUp=F.guide+" "+s;
+          } else if (result.status===NOT_ELIGIBLE) {
+            lines.push(fill(L.not,{s}),...result.failed.map(l=>l.label+cite(l.citation)));
+          } else {
+            lines.push(fill(result.assurance.completeness==="PARTIAL"?L.partial:L.eligible,{s}));
+            for (const rule of result.rules.filter(r=>r.result==="PASS" && !r.negated)) lines.push(rule.label+cite(rule.citation));
+            followUp=F.docs+" "+s+"?";
+          }
+        } else if (intent === "BENEFIT") {
           const benefits=scheme.version.benefits.filter(b=>b.citation?.quote);
           lines.push(s, ...benefits.map(b=>b.citation.quote+cite(b.citation)));
           if (!benefits.length) lines.push(L.unknownFact);
         } else if (intent === "HOW_TO_APPLY") {
           lines.push(fill(L.apply, { s }));
           scheme.version.procedure.filter(p=>p.citation?.quote).forEach((p, i) => lines.push(`${i + 1}. ${p.citation.quote}${cite(p.citation)}`));
-          if (!scheme.version.procedure.some(p=>p.citation?.quote)) lines.push(`- ${scheme.applicationUrl ?? scheme.sourceUrl}`);
+          if (!scheme.version.procedure.some(p=>p.citation?.quote)) lines.push(L.unknownFact, scheme.applicationUrl ?? scheme.sourceUrl);
           if (result.documentReadiness.items.length) nextSteps.push(fill(N.apply, { s: shortName(s) }));
         } else if (intent === "DOCUMENTS" || intent === "GET_DOCUMENT") {
           lines.push(fill(L.docs, { s }));
           if (!result.documentReadiness.items.length) lines.push(fill(L.noDocs, { s }));
           for (const d of result.documentReadiness.items) {
-            if (intent === "GET_DOCUMENT" && d.status !== "AVAILABLE") lines.push(L.guidance, ...(DOCUMENTS[d.docType]?.howToGet ?? []));
             const names = [d.docType, ...(d.alternatives ?? [])].map((x) => DOCUMENTS[x]?.name ?? x);
-            lines.push(`- ${names.join(` ${L.alt} `)} — ${d.status === "AVAILABLE" ? L.have : L.missing}${d.citation ? cite(d.citation) : " ("+L.guidance+")"}`);
+            lines.push(`- ${names.join(` ${L.alt} `)} — ${d.status === "AVAILABLE" ? L.have : d.required === false ? ({en:"optional",hi:"वैकल्पिक",pa:"ਵਿਕਲਪਿਕ"}[language] ?? "optional") : L.missing}${d.citation ? cite(d.citation) : " ("+L.guidance+")"}`);
           }
-          if (intent === "DOCUMENTS" && result.documentReadiness.items.some((d) => d.status !== "AVAILABLE")) nextSteps.push(fill(N.docs, { s: shortName(s) }));
+          const missing=result.documentReadiness.items.filter(d=>d.status==="MISSING");
+          const plan=pathfinder([scheme],profile??{},{now});
+          const ordered=new Set();
+          for (const step of plan.plan) {
+            const doc=step.provides.find(id=>DOCUMENTS[id]);
+            if (doc) ordered.add(doc);
+          }
+          // Without a policy-eligible target there is no pathfinder plan. Order the
+          // catalogue directions using the same general acquisition prerequisites.
+          const held = new Set(profile?.documents ?? []);
+          const visiting = new Set();
+          function addMissing(id) {
+            if (ordered.has(id) || held.has(id) || visiting.has(id)) return;
+            visiting.add(id);
+            const action = ACTIONS.find(action=>action.provides.includes(id));
+            for (const group of action?.requires ?? []) {
+              if (!group.some(option=>held.has(option) || ordered.has(option))) {
+                const prerequisite=group.find(option=>DOCUMENTS[option]);
+                if (prerequisite) addMissing(prerequisite);
+              }
+            }
+            ordered.add(id);
+            visiting.delete(id);
+          }
+          for (const item of missing) {
+            if (![item.docType,...(item.alternatives??[])].some(id=>ordered.has(id))) addMissing(item.docType);
+          }
+          for (const id of ordered) documentSteps(id);
+          lines.push(fill(L.apply,{s}));
+          const steps=scheme.version.procedure.filter(p=>p.citation?.quote);
+          steps.forEach((p,i)=>lines.push(`${i+1}. ${p.step}${cite(p.citation)}`));
+          if (!steps.length) lines.push(L.unknownFact,scheme.applicationUrl??scheme.sourceUrl);
+          followUp=F.apply+" "+s+"?";
         } else if (intent === "DEADLINE") {
           const w = scheme.version.assurance?.applicationWindow;
-          if (w?.until) lines.push(`${fill(L.deadline, { s })} ${w.until}${cite(w.citation)}`);
+          if (w?.until && w.citation?.quote) lines.push(`${fill(L.deadline, { s })} ${w.until}${cite(w.citation)}`);
           else lines.push(fill(L.noDeadline, { s }));
         } else {
           if (result.status === ELIGIBLE) {
             lines.push(fill(result.assurance.completeness === "PARTIAL" ? L.partial : L.eligible, { s }));
             for (const l of result.rules.filter(l=>l.citation && !l.negated && l.result==="PASS")) lines.push(`- ${l.label}${cite(l.citation)}`);
-            nextSteps.push(fill(N.eligible, { s: shortName(s) }));
+            followUp=F.docs+" "+s+"?";
           } else if (result.status === NEEDS_INFO) {
             lines.push(fill(L.needs, { s }));
-            result.missingInformation.forEach((q) => lines.push(`- ${q.question}`));
+            result.missingInformation.forEach((q) => lines.push("- "+(fieldQuestions[q.field]?.[language] ?? q.question)));
             nextSteps.push(N.needs);
           } else {
             lines.push(fill(L.not, { s }));
@@ -283,10 +315,12 @@ export function makeAssistant({ ai, translator, store, deadlineMs=3000 }) {
         }
       }
     }
-    lines.push(L.approval);
+    if (focus.length && ["ELIGIBILITY","GUIDE"].includes(intent)) lines.push(L.approval);
     // At most one follow-up line, so answers stay short.
+    if (!followUp && !nextSteps.length && focus.length===1 && ["BENEFIT","DEADLINE","ELIGIBILITY"].includes(intent)) followUp=F.docs+" "+focus[0].scheme.name+"?";
     if (nextSteps.length) lines.push("", nextSteps[0]);
-    return { answer: lines.join("\n"), citations: cites.map((c, i) => ({ n: i + 1, ...c })), schemeTextTranslated: language === "en" };
+    else if (followUp) lines.push("",followUp);
+    return { followUp: followUp ?? nextSteps[0]?.match(/“([^”]+)”/)?.[1], askField, answer: lines.join("\n"), citations: cites.map((c, i) => ({ n: i + 1, ...c })), schemeTextTranslated: language === "en" };
   }
 
   /**
@@ -294,6 +328,8 @@ export function makeAssistant({ ai, translator, store, deadlineMs=3000 }) {
    * @param actorId optional user id for cost accounting (never sent to the provider).
    */
   async function chat({ message, language = "en", profile, history = [], now = new Date(), meter = null, actorId = null }) {
+    if (/[\u0a00-\u0a7f]/u.test(message) || /^sat sri akal[!. ]*$/i.test(message)) language="pa";
+    else if (/[\u0900-\u097f]/u.test(message) || /^namaste[!. ]*$/i.test(message)) language="hi";
     const t0 = performance.now();
     const timings = {};
     const mark = (k, since) => (timings[k] = Math.round(performance.now() - since));
@@ -302,20 +338,62 @@ export function makeAssistant({ ai, translator, store, deadlineMs=3000 }) {
     mark("schemesMs", t);
     t = performance.now();
     const evaluations = evaluateAll(schemes, profile ?? {}, { now });
+    // A complete independent overview question can be answered from its public
+    // passages even when the next sentence is untrusted. Discard that entire suffix.
+    const [firstSentence, ...suffix] = message.split(/[.!?।]+/u);
+    if (suffix.length && detectIntent(suffix.join(" ")) === "REFUSE" &&
+        /^(?:explain|tell me about|give me an overview of)\s/i.test(firstSentence) &&
+        detectSchemes(firstSentence, schemes).length === 1 && !detectIntent(firstSentence)) {
+      message = firstSentence;
+    }
+    const m=normalize(message);
     const directIds=detectSchemes(message,schemes);
-    const focusIds = directIds.length || !detectIntent(message) ? directIds : detectSchemes(history.slice(-2).map(h=>h.text).join(" "),schemes);
-    const focus = evaluations.filter((e) => focusIds.includes(e.scheme.id));
-    const intent = detectIntent(message) ?? (focus.length && /explain|overview|tell me about|जानकारी|ਬਾਰੇ/i.test(message) ? null : "HELP");
+    const previous=[...history].reverse();
+    const lastReply=previous.find(h=>h.role==="assistant")?.text ?? "";
+    const choices=lastReply.split("\n").flatMap(line=>{
+      const match=/^\d+\. (.+)$/.exec(line);
+      return match ? schemes.filter(s=>s.name===match[1]) : [];
+    });
+    const ordinal=/\b(first|second|third) one\b/.exec(m);
+    const selected=ordinal && choices[["first","second","third"].indexOf(ordinal[1])];
+    let intent=detectIntent(message);
+    const previousIntent=previous.filter(h=>h.role==="user").map(h=>detectIntent(h.text)).find(i=>i && !["THANKS","BYE","GREETING"].includes(i));
+    const resume=/^(?:next|continue|done|updated|check again|आगे|ਅੱਗੇ)$/u.test(m);
+    if (resume && previousIntent) {
+      const frame=frames[language]??frames.en;
+      if (lastReply.split("\n").at(-1)?.startsWith(frame.apply+" ")) intent="HOW_TO_APPLY";
+      else if (previousIntent==="GUIDE" && lastReply.includes((frames[language]??frames.en).docs)) intent="DOCUMENTS";
+      else intent=previousIntent==="DOCUMENTS" ? "HOW_TO_APPLY" : previousIntent;
+    }
+    if (!intent && !directIds.length && previousIntent==="GUIDE" && lastReply.includes((frames[language]??frames.en).profile)) intent="GUIDE";
+    if (!intent && (selected || directIds.length)) intent=previousIntent ?? "ELIGIBILITY";
+    if (/explain|overview|tell me about|जानकारी|ਬਾਰੇ/i.test(message) && directIds.length && !detectIntent(message)) intent=null;
+    else intent ??= "HELP";
+    const carry=["GUIDE","ELIGIBILITY","DOCUMENTS","GET_DOCUMENT","BENEFIT","HOW_TO_APPLY","DEADLINE"].includes(intent);
+    const prior=previous.filter(h=>h.role==="user").map(h=>detectSchemes(h.text,schemes)).find(ids=>ids.length)
+      ?? previous.filter(h=>h.role==="assistant").map(h=>schemes.filter(s=>h.text.includes(s.name)).map(s=>s.id)).find(ids=>ids.length)
+      ?? [];
+    let focusIds=directIds.length ? directIds : selected ? [selected.id] : carry ? prior : [];
+    const variant=pmayVariant(words(message));
+    if (!["REFUSE","FAMILY"].includes(intent)) {
+      if ((variant && !schemes.some(s=>s.id===variant)) || (!directIds.length && /\bkisan\b|ayushman|आयुष्मान|ਆਯੁਸ਼ਮਾਨ/u.test(m))) intent="UNAVAILABLE";
+      else if ((ordinal && !selected) || (!variant && /\bpmay\b/.test(m)) || (focusIds.length>1 && intent!=="COMPATIBILITY")) intent="CLARIFY";
+    }
+    const subjectTurn=previous.find(h=>h.role==="user" && (detectIntent(h.text)==="FAMILY" || /for myself|मेरे लिए|ਮੇਰੇ ਲਈ/iu.test(h.text)));
+    if (subjectTurn && detectIntent(subjectTurn.text)==="FAMILY" && !/for myself|मेरे लिए|ਮੇਰੇ ਲਈ/iu.test(message)
+        && !["GREETING","THANKS","BYE","REFUSE","HELP"].includes(intent)) intent="FAMILY";
+    if (["UNAVAILABLE","REFUSE","FAMILY","HELP","GREETING","THANKS","BYE"].includes(intent)) focusIds=[];
+    const focus=evaluations.filter(e=>focusIds.includes(e.scheme.id));
     mark("evaluationMs", t);
     const base = { schemesDiscussed: focus.map((e) => ({ id: e.scheme.id, status: e.result.status })), intent, language, translationReview: language === "en" ? "ORIGINAL" : "DRAFT_FRAME_ORIGINAL_EVIDENCE" };
 
     // 1. Deterministic, cited answer for recognised intents (no generative AI involved).
     if (intent) {
       t = performance.now();
-      const out = await templateAnswer({ intent, focus, evaluations, language, schemes, message });
+      const out = await templateAnswer({ intent, focus, evaluations, language, schemes, profile, now, message });
       mark("templateMs", t);
       timings.totalMs = Math.round(performance.now() - t0);
-      return { ...base, answer: out.answer, citations: out.citations, grounded: out.citations.length > 0 || intent === "HELP", groundingNote: null, navigateTo: navFor(intent), askField: null, mode: "verified_template", schemeTextTranslated: out.schemeTextTranslated, timings };
+      return { ...base, answer: out.answer, citations: out.citations, grounded: out.citations.length > 0 || ["HELP","GREETING","THANKS","BYE","UNAVAILABLE","REFUSE","FAMILY","CLARIFY"].includes(intent), groundingNote: null, followUp:out.followUp, navigateTo: out.askField ? {route:"profile", description:ROUTES.profile} : navFor(intent), askField: out.askField ?? null, mode: "verified_template", schemeTextTranslated: out.schemeTextTranslated, timings };
     }
 
     // 2. Open questions: AI explains strictly from evidence; claims are validated.
@@ -354,7 +432,7 @@ export function makeAssistant({ ai, translator, store, deadlineMs=3000 }) {
       const parsed=answerValidator.parse(output);
       const selected=sources.filter(c=>parsed.citations.includes(c.n));
       // Only complete, unmodified public passages may leave this branch, even with a custom adapter.
-      if (!selected.length || !selected.some(c=>c.quote===parsed.answer.trim())) {
+      if (!validateClaims(parsed.answer, selected.map(c=>c.quote).join("\n")).ok || !selected.length || !selected.some(c=>c.quote===parsed.answer.trim())) {
         rejected={reason:"UNSUPPORTED_CLAIMS"};
         throw Object.assign(Error(), {code:"UNSUPPORTED_CLAIMS"});
       }
