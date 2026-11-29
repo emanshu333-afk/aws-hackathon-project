@@ -41,9 +41,7 @@ export function mapBackendWindowDetail(
   if (note && note.trim()) return loc(note.trim());
   if (status === 'OPEN') return loc('Applications open');
   if (status === 'CLOSED') return loc('Applications closed');
-  return loc(
-    'We have no verified information that applications are open — check the official site'
-  );
+  return loc('');
 }
 
 export function mapCategoriesToDomain(categories: string[] = []): SchemeDomainCategory {

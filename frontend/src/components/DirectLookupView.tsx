@@ -369,7 +369,7 @@ export function DirectLookupView({
                   <span>{statusLabel}</span>
                 </span>
                 <span className="eyebrow">{getText(scheme.ministryOrDepartment, lang)}</span>
-                {pubMeta?.applicationWindow && (
+                {pubMeta?.applicationWindow && windowStatusLabel(pubMeta.applicationWindow.status) && (
                   <span className="badge badge-neutral" style={{ fontSize: '0.76rem' }}>
                     {windowStatusLabel(pubMeta.applicationWindow.status)}
                   </span>

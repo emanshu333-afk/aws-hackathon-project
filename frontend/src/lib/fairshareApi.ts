@@ -793,7 +793,7 @@ export function formatBenefitRange({
 export function windowStatusLabel(windowStatus?: string | null): string {
   if (windowStatus === 'OPEN') return 'Applications open';
   if (windowStatus === 'CLOSED') return 'Applications closed';
-  return 'We have no verified information that applications are open — check the official site';
+  return '';
 }
 
 export const SCAM_BADGE_MAP: Record<

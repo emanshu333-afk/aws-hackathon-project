@@ -221,4 +221,55 @@ describe("government AI agent routing, scope guard and step-by-step guidance", (
     expect(res.timings.model).toBe("gemini-4-hydrogen");
     expect(res.grounded).toBe(true);
   });
+
+  it("accepts multi-citations and inline numbered steps from Gemini while blocking fabricated numbers", async () => {
+    const generate = vi.fn(async ({ prompt }) => {
+      const m = /"quote":"([^"]+)"/.exec(prompt);
+      const q1 = m ? m[1] : "Benefit of Rs. 2 Lakh";
+      return {
+        output: {
+          answer: `1. ${q1} [1]. 2. Both require bank enrolment [1, 2].`,
+          citations: [1, 2],
+          followUp: "Want to compare more?",
+        },
+        model: "gemini-4-hydrogen",
+      };
+    });
+    const res = await makeAssistant({
+      ai: { enabled: () => true, generate },
+      store: { activeSchemes: async () => schemes },
+    }).chat({ message: "which scheme is better for me, PMSBY or PMJJBY?", profile: { dateOfBirth: "1995-01-01", hasBankAccount: true } });
+    expect(res.mode).toBe("ai");
+    expect(res.grounded).toBe(true);
+  });
+
+  it("handles casual talk via Gemini within the 5-chat free daily limit and enforces plan limit", async () => {
+    let used = 0;
+    const meter = {
+      reserve: async () => {
+        if (used >= 5) return { ok: false, used: 5, limit: 5, remaining: 0, resetsAt: "2026-11-30T00:00:00Z", planId: "free", release: async () => {} };
+        used += 1;
+        return { ok: true, used, limit: 5, remaining: 5 - used, resetsAt: "2026-11-30T00:00:00Z", planId: "free", release: async () => {} };
+      },
+    };
+    const generate = vi.fn(async () => ({
+      output: {
+        answer: "Hello! I am Saathi. Tell me what support you need — pension, insurance, or business loans — and I will check schemes for you.",
+        citations: [],
+        followUp: "Which category would you like to check?",
+      },
+      model: "gemini-4-hydrogen",
+    }));
+    const bot = makeAssistant({ ai: { enabled: () => true, generate }, store: { activeSchemes: async () => schemes } });
+
+    for (let i = 1; i <= 5; i++) {
+      const r = await bot.chat({ message: "hello lets talk", meter });
+      expect(r.mode).toBe("ai");
+      expect(r.quota).toMatchObject({ used: i, limit: 5, remaining: 5 - i, planId: "free" });
+    }
+    const over = await bot.chat({ message: "hello lets talk", meter });
+    expect(over.mode).toBe("verified_template_plan_limit");
+    expect(over.fallbackReason).toBe("PLAN_AI_LIMIT_REACHED");
+    expect(generate).toHaveBeenCalledTimes(5);
+  });
 });

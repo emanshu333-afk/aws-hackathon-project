@@ -253,6 +253,30 @@ export function App() {
   const [popupEligibleFallbackAllowed, setPopupEligibleFallbackAllowed] = useState(false);
   const [seenPopupSchemeIds, setSeenPopupSchemeIds] = useState<Set<string>>(() => new Set());
 
+  const popupAccountKey = session.accountId || (mode === 'api' ? 'api-user' : 'demo');
+
+  useEffect(() => {
+    setSeenPopupSchemeIds(loadSeenPopupSchemes(popupAccountKey));
+  }, [popupAccountKey]);
+
+  const markPopupSchemeSeen = useCallback(
+    (schemeId: string, notificationId?: string) => {
+      setSeenPopupSchemeIds((prev) => {
+        if (prev.has(schemeId)) return prev;
+        const next = new Set(prev);
+        next.add(schemeId);
+        saveSeenPopupSchemes(popupAccountKey, next);
+        return next;
+      });
+      setNewlyEligiblePopupItems((prev) => prev.filter((item) => item.schemeId !== schemeId));
+      if (mode === 'api' && notificationId) {
+        void fairshareApi.me.notifications.markRead(notificationId).catch(() => {});
+        setUnreadNotifications((n) => Math.max(0, n - 1));
+      }
+    },
+    [popupAccountKey, mode],
+  );
+
   const [recommendations, setRecommendations] =
     useState<RecommendationsResponse | null>(null);
   const [isLoadingRecs, setIsLoadingRecs] = useState(false);
@@ -1020,30 +1044,6 @@ export function App() {
   const openScheme = loc.schemeId
     ? allSchemes.find((s) => s.schemeId === loc.schemeId) ?? null
     : null;
-
-  const popupAccountKey = session.accountId || (mode === 'api' ? 'api-user' : 'demo');
-
-  useEffect(() => {
-    setSeenPopupSchemeIds(loadSeenPopupSchemes(popupAccountKey));
-  }, [popupAccountKey]);
-
-  const markPopupSchemeSeen = useCallback(
-    (schemeId: string, notificationId?: string) => {
-      setSeenPopupSchemeIds((prev) => {
-        if (prev.has(schemeId)) return prev;
-        const next = new Set(prev);
-        next.add(schemeId);
-        saveSeenPopupSchemes(popupAccountKey, next);
-        return next;
-      });
-      setNewlyEligiblePopupItems((prev) => prev.filter((item) => item.schemeId !== schemeId));
-      if (mode === 'api' && notificationId) {
-        void fairshareApi.me.notifications.markRead(notificationId).catch(() => {});
-        setUnreadNotifications((n) => Math.max(0, n - 1));
-      }
-    },
-    [popupAccountKey, mode],
-  );
 
   const demoNewlyEligibleScheme =
     mode === 'demo' && birthdaySimActive && !newlyEligibleDismissed

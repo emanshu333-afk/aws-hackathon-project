@@ -341,9 +341,11 @@ export function FamilyView({
                     <div key={r.schemeId} className="compact-scheme-row" style={{ padding: '10px 12px' }}>
                       <div>
                         <div style={{ fontWeight: 600 }}>{r.name}</div>
-                        <div style={{ fontSize: '0.82rem', color: 'var(--ink-secondary)' }}>
-                          Window: {windowStatusLabel(r.application?.windowStatus)}
-                        </div>
+                        {windowStatusLabel(r.application?.windowStatus) && (
+                          <div style={{ fontSize: '0.82rem', color: 'var(--ink-secondary)' }}>
+                            Window: {windowStatusLabel(r.application?.windowStatus)}
+                          </div>
+                        )}
                       </div>
                       <span className={r.status === 'ELIGIBLE' ? 'badge badge-sage' : 'badge badge-marigold'}>
                         {r.category.replace(/_/g, ' ')}

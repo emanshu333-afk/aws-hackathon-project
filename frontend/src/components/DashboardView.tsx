@@ -605,10 +605,12 @@ export function DashboardView({
                             : `${t(lang, 'statusEligibilityMatch')} (${activeLiked.conditions.filter((c) => c.status === 'satisfied').length}/${activeLiked.conditions.length})`}
                         </dd>
                       </div>
-                      <div>
-                        <dt>{t(lang, 'statusWindow')}</dt>
-                        <dd>{getText(activeLiked.windowDetail, lang)}</dd>
-                      </div>
+                      {getText(activeLiked.windowDetail, lang) && (
+                        <div>
+                          <dt>{t(lang, 'statusWindow')}</dt>
+                          <dd>{getText(activeLiked.windowDetail, lang)}</dd>
+                        </div>
+                      )}
                       <div>
                         <dt>{t(lang, 'statusExistingBenefit')}</dt>
                         <dd>{getText(activeLiked.compatibilityDetail, lang)}</dd>

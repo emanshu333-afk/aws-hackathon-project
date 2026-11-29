@@ -487,17 +487,19 @@ export function EvidenceSheet({
               <ExternalLink size={14} aria-hidden="true" />
             </a>
           )}
-          <span
-            className={
-              effectiveWindowStatus === 'OPEN'
-                ? 'badge badge-sage'
-                : effectiveWindowStatus === 'CLOSED'
-                  ? 'badge badge-danger'
-                  : 'badge badge-marigold'
-            }
-          >
-            {windowStatusLabel(effectiveWindowStatus)}
-          </span>
+          {windowStatusLabel(effectiveWindowStatus) && (
+            <span
+              className={
+                effectiveWindowStatus === 'OPEN'
+                  ? 'badge badge-sage'
+                  : effectiveWindowStatus === 'CLOSED'
+                    ? 'badge badge-danger'
+                    : 'badge badge-marigold'
+              }
+            >
+              {windowStatusLabel(effectiveWindowStatus)}
+            </span>
+          )}
         </div>
 
         {/* Known Gaps / Assurance / Disclaimer when from backend */}

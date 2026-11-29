@@ -1200,4 +1200,12 @@ describe('Portfolio pre-existing schemes & Gemini comparison', () => {
     saveSeenPopupSchemes('test-user-1', seen);
     expect([...loadSeenPopupSchemes('test-user-1')]).toEqual(['pmmy', 'pm_svanidhi', 'pmsby']);
   });
+
+  it('omits the unverified application window banner text everywhere', async () => {
+    const { windowStatusLabel } = await import('../lib/fairshareApi');
+    const { mapBackendWindowDetail } = await import('../utils/backendAdapter');
+    expect(windowStatusLabel('UNKNOWN')).toBe('');
+    expect(windowStatusLabel(null)).toBe('');
+    expect(mapBackendWindowDetail('UNKNOWN').en).toBe('');
+  });
 });

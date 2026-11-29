@@ -93,11 +93,11 @@ const SYSTEM = "Select one public evidence record. Copy its entire quote field e
 
 const ADVISOR_SYSTEM = [
   "You are Saathi, an Indian government scheme guide — strictly a government welfare assistant, not a general-purpose AI.",
-  "Scope limit: only answer questions about Indian government schemes, eligibility rules, benefits, required documents, and application steps.",
-  "If the citizen asks anything off-topic or unrelated to government welfare schemes, refuse in one polite line and ask which scheme or document they need.",
-  "Never invent schemes, rupee amounts, ages, dates, documents, or URLs. Never decide eligibility yourself; use only the provided engine status labels.",
-  "Reply in the requested language (en=English, hi=Hindi, pa=Punjabi) in clear, short step-by-step numbered pointers (1. ..., 2. ..., 3. ...) easy for a first-time smartphone user.",
-  "Cite every factual statement with [n] matching the provided evidence numbers and list all used n values in citations. End with one short followUp question.",
+  "Scope limit: you may engage in warm, natural conversation when greeted or asked for guidance, while keeping every topic focused on Indian government schemes, eligibility rules, benefits, required documents, and application steps.",
+  "If the citizen asks anything off-topic or unrelated to government welfare schemes, refuse politely in one line and ask which scheme or document they need.",
+  "Never invent schemes, rupee amounts, ages, dates, documents, or URLs. Never decide eligibility yourself; use only the provided engineStatus labels.",
+  "Reply naturally in the requested language (en=English, hi=Hindi, pa=Punjabi). When giving steps or comparisons, put each numbered pointer on its own new line (1. ..., 2. ..., 3. ...) easy for a first-time smartphone user.",
+  "Write citations individually like [1] or [1][2], NEVER combined like [1, 2]. Cite every factual statement or number with [n] matching the provided evidence numbers and list all used n values in citations. End with one short followUp question.",
 ].join(" ");
 
 const advisorValidator = z.object({
@@ -221,11 +221,13 @@ const fill = (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? "");
 // ---------------------------------------------------------------------------
 const DIGITS = { "०": "0", "१": "1", "२": "2", "३": "3", "४": "4", "५": "5", "६": "6", "७": "7", "८": "8", "९": "9", "੦": "0", "੧": "1", "੨": "2", "੩": "3", "੪": "4", "੫": "5", "੬": "6", "੭": "7", "੮": "8", "੯": "9" };
 const asciiDigits = (s) => s.replace(/[०-९੦-੯]/g, (d) => DIGITS[d]);
+const NUMBER_WORDS = { one: "1", two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9", ten: "10" };
 export function extractClaims(answer) {
   const text = asciiDigits(
     answer
-      .replace(/\[\d+\]/g, " ")
-      .replace(/^\s*\d{1,2}[.)]\s+(?!%|lakh|crore|thousand|hundred|year|month|day|rs\b|inr\b)/gim, ""),
+      .replace(/\[[\d,\s]+\]/g, " ")
+      .replace(/^\s*\d{1,2}[.)]\s+(?!%|lakh|crore|thousand|hundred|year|month|day|rs\b|inr\b)/gim, "")
+      .replace(/(?<=[.!?।\n]\s+)\d{1,2}[.)]\s+(?=\p{L})/gu, ""),
   );
   const urls = text.match(/https?:\/\/[^\s)\]]+|www\.[^\s)\]]+/gi) ?? [];
   const withoutUrls = urls.reduce((t, u) => t.replace(u, " "), text);
@@ -235,6 +237,9 @@ export function extractClaims(answer) {
 export function validateClaims(answer, evidenceText) {
   const ev = asciiDigits(evidenceText);
   const evNumbers = new Set((ev.match(/\d[\d,]*(?:\.\d+)?/g) ?? []).map((n) => n.replace(/,/g, "").replace(/\.0+$/, "")));
+  for (const [w, d] of Object.entries(NUMBER_WORDS)) {
+    if (new RegExp(`\\b${w}\\b`, "i").test(ev)) evNumbers.add(d);
+  }
   const { urls, numbers } = extractClaims(answer);
   const evidenceUrls = new Set(extractClaims(evidenceText).urls);
   const unsupported = [
@@ -478,9 +483,20 @@ export function makeAssistant({ ai, translator, store, deadlineMs=3000 }) {
     const topicIds = directIds.length ? [] : topicSchemes(message, schemes);
     const explicitOverview = /\b(?:explain|overview|tell me about)\b|जानकारी|ਬਾਰੇ/iu.test(message) && directIds.length && !detectIntent(message);
     const openQuestionWords = /\b(how does|what is|work|works|compare|difference|step by step|detail|details|about)\b/iu.test(m);
-    const reasoningCue = /\b(?:compare|comparison|difference|versus|vs|better|best|choose|pick|prefer|confused|which one|should i|neither|worth|pros|cons|advise|advice|recommend|trade[- ]?off)\b|कौन सी बेहतर|किहड़ी वधीआ|तुलना/iu.test(m);
+    const reasoningCue = (/\b(?:compare|comparison|difference|versus|vs|better|best|choose|pick|prefer|confused|which one|should i|neither|worth|pros|cons|advise|advice|recommend|trade[- ]?off)\b|कौन सी बेहतर|किहड़ी वधीआ|तुलना/iu.test(m) || (/\bwhich scheme\b/iu.test(m) && !/\bgoal\b/iu.test(m)));
+    const liveAi = typeof ai?.enabled === "function" && ai.enabled();
+    const conversationalCue =
+      liveAi &&
+      !isOffTopic(message) &&
+      (intent === "GREETING" ||
+        /\b(?:talk to me|lets? talk|can we talk|chat with me|talk normally|hello|hi+|hey|how are you|kaise ho|kya haal)\b/iu.test(m));
     let advisorMode = false;
+    let conversationalMode = false;
     if (explicitOverview) {
+      intent = null;
+    } else if (conversationalCue && intent !== "REFUSE") {
+      advisorMode = true;
+      conversationalMode = true;
       intent = null;
     } else if (reasoningCue && intent !== "REFUSE" && !isOffTopic(message) && (directIds.length || topicIds.length || isGovernmentRelevant(message, schemes, history))) {
       advisorMode = true;
@@ -567,7 +583,7 @@ export function makeAssistant({ ai, translator, store, deadlineMs=3000 }) {
         if (!reservation.ok) throw Object.assign(Error(), { code: "PLAN_AI_LIMIT_REACHED" });
       }
       const prompt = advisorMode
-        ? `${untrusted(JSON.stringify({ language, schemes: advisorBundle.schemesSummary, evidence: sources }), "public-evidence")}\n${untrusted(sanitizeQuestionForAi(message), "citizen-question")}`
+        ? `${untrusted(JSON.stringify({ language, conversational: conversationalMode, history: history.slice(-4).map((h) => ({ role: h.role, text: sanitizeQuestionForAi(h.text) })), schemes: advisorBundle.schemesSummary, evidence: sources }), "public-evidence")}\n${untrusted(sanitizeQuestionForAi(message), "citizen-question")}`
         : untrusted(JSON.stringify(sources), "public-evidence");
       let timer;
       const timeout = new Promise((_, reject)=>{ timer=setTimeout(()=>reject(Object.assign(Error(),{code:"TIMEOUT"})),deadlineMs+500); });
@@ -610,23 +626,31 @@ export function makeAssistant({ ai, translator, store, deadlineMs=3000 }) {
         const parsed = advisorValidator.parse(output);
         const validIds = new Set(sources.map((s) => s.n));
         const usedIds = new Set(parsed.citations.filter((n) => validIds.has(n)));
-        for (const match of parsed.answer.matchAll(/\[(\d+)\]/g)) {
-          const n = Number(match[1]);
-          if (!validIds.has(n)) {
-            rejected = { reason: "UNSUPPORTED_CLAIMS" };
-            throw Object.assign(Error(), { code: "UNSUPPORTED_CLAIMS" });
+        for (const bracket of parsed.answer.matchAll(/\[([\d,\s]+)\]/g)) {
+          for (const numMatch of bracket[1].matchAll(/\d+/g)) {
+            const n = Number(numMatch[0]);
+            if (!validIds.has(n)) {
+              rejected = { reason: "UNSUPPORTED_CLAIMS" };
+              throw Object.assign(Error(), { code: "UNSUPPORTED_CLAIMS" });
+            }
+            usedIds.add(n);
           }
-          usedIds.add(n);
         }
         const selected = sources.filter((c) => usedIds.has(c.n));
         const evidenceText = selected.map((c) => `${c.quote} ${c.url}`).join("\n");
-        if (!selected.length || !validateClaims(parsed.answer, evidenceText).ok) {
+        const claims = extractClaims(parsed.answer);
+        const hasFactualNumbersOrUrls = claims.numbers.length > 0 || claims.urls.length > 0;
+        if (
+          !validateClaims(parsed.answer, evidenceText).ok ||
+          (!selected.length && (!conversationalMode || hasFactualNumbersOrUrls))
+        ) {
           rejected = { reason: "UNSUPPORTED_CLAIMS" };
           throw Object.assign(Error(), { code: "UNSUPPORTED_CLAIMS" });
         }
         out = {
           answer: parsed.answer.trim(),
           citations: [...usedIds],
+          conversational: conversationalMode && !hasFactualNumbersOrUrls && !selected.length,
           followUp: parsed.followUp?.trim() || undefined,
           navigateTo: parsed.navigateTo ?? "dashboard",
         };
@@ -658,10 +682,16 @@ export function makeAssistant({ ai, translator, store, deadlineMs=3000 }) {
       mode = e.code === "UNSUPPORTED_CLAIMS" ? "verified_template_after_rejection" : e.code === "PLAN_AI_LIMIT_REACHED" ? "verified_template_plan_limit" : "fallback";
       t = performance.now();
       if (advisorMode) {
-        const fb = advisorFallbackAnswer(focus, language);
-        mark("templateMs", t);
-        out = { answer: fb.answer, citations: [], followUp: fb.followUp, navigateTo: fb.navigateTo };
-        out.templateCitations = fb.citations;
+        if (conversationalMode) {
+          const F = frames[language] ?? frames.en;
+          out = { answer: F.GREETING, citations: [], conversational: true, followUp: F.more, navigateTo: "dashboard" };
+          out.templateCitations = [];
+        } else {
+          const fb = advisorFallbackAnswer(focus, language);
+          mark("templateMs", t);
+          out = { answer: fb.answer, citations: [], followUp: fb.followUp, navigateTo: fb.navigateTo };
+          out.templateCitations = fb.citations;
+        }
       } else {
         const tpl = await templateAnswer({ intent: sources.length ? "BENEFIT" : "ELIGIBILITY", focus, evaluations, language, schemes });
         mark("templateMs", t);
@@ -681,8 +711,8 @@ export function makeAssistant({ ai, translator, store, deadlineMs=3000 }) {
       ...base,
       answer: out.answer,
       citations,
-      grounded: citations.length > 0,
-      groundingNote: citations.length ? null : "This reply does not cite an official source. Verify on the official website before acting.",
+      grounded: citations.length > 0 || Boolean(out.conversational),
+      groundingNote: citations.length || out.conversational ? null : "This reply does not cite an official source. Verify on the official website before acting.",
       followUp: out.followUp,
       navigateTo: out.navigateTo && out.navigateTo !== "none" ? { route: out.navigateTo, description: ROUTES[out.navigateTo] } : null,
       askField: out.askField && FIELDS[out.askField] ? { field: out.askField, question: FIELDS[out.askField].question } : null,
