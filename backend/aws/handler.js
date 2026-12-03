@@ -13,7 +13,14 @@ export function api(event, context) {
 }
 
 export async function sync() {
-  const result = await app.locals.services.catalog.sync({ trigger: "aws-schedule" });
-  if (["FAILED", "PARTIAL"].includes(result.status)) throw Error("Catalogue refresh requires attention");
-  return { status: result.status };
+  // One source outage must not prevent the other refresh or document cleanup.
+  const results = await Promise.allSettled([
+    app.locals.services.documents.cleanupExpiredExtractions(),
+    app.locals.services.ukCatalog.sync({ trigger: "aws-schedule" }),
+    app.locals.services.catalog.sync({ trigger: "aws-schedule" }),
+  ]);
+  if (results.some((r) => r.status === "rejected" || r.value.failed || ["FAILED", "PARTIAL"].includes(r.value.status))) {
+    throw Error("Scheduled maintenance requires retry");
+  }
+  return { status: results[2].value.status };
 }

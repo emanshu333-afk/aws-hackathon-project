@@ -1,5 +1,10 @@
 # How FairShare makes and defends a decision
 
+## Current document/privacy behavior (2026-12-03)
+
+Document processing is local-only. The legacy `consentToAi` field cannot enable outbound document processing. Searchable PDFs work; unreadable scans/images require a searchable PDF until local OCR exists. Confirmation cannot change the checked type; rejected replacements preserve existing proofs. Retention is enforced on new preview/file access and database-aware cleanup. Local encryption is AES-256-GCM; S3 uses server-side AES256. Existing S3 signed URLs remain bearer links until their short TTL ends. This supersedes historical descriptions of Gemini document vision below. Current checks: backend 364, frontend 44, lint/build pass; 14 live citation sources and 98 quotes checked with none missing. AWS/S3 deployment and live provider availability remain unverified in this pass.
+
+
 A citizen supplies facts. A versioned rule evaluates each fact and keeps the official sentence behind the result. The planner then works out which proofs could make an application ready. The office makes the award decision. Start a judge demonstration with those three distinct steps.
 
 Paths below are relative to `backend/`. Package versions come from the installed lockfile. Algorithms and HTTP protocols have no npm package version unless listed. [Release measurements](FAIRSHARE_BACKEND_REPORT.md) · [API reference](FRONTEND_HANDOFF/API.md)

@@ -270,6 +270,40 @@ describe.skipIf(!configured)("documents private storage, validation, and UK GOV.
     expect(profileAfterDel.documents ?? []).not.toContain("aadhaar");
   });
 
+  it("preserves an existing proof on rejected replacement, prevents type switching, and enforces file retention", async () => {
+    const user = await register("retain");
+    const pdf = makePdf("Unique Identification Authority of India UIDAI Government of India Aadhaar Card");
+    const up = (await as(user.token).post("/me/documents/upload").field("docType", "aadhaar")
+      .field("storeFile", "true").attach("file", pdf, "aadhaar.pdf").expect(200)).body.data;
+    await as(user.token).post(`/me/documents/extractions/${up.extractionId}/confirm`)
+      .send({ docType: "income_certificate" }).expect(400);
+    await as(user.token).post(`/me/documents/extractions/${up.extractionId}/confirm`).send({}).expect(200);
+    const before = await db.userDocument.findUnique({ where: { userId_docType: { userId: user.id, docType: "aadhaar" } } });
+    const bad = (await as(user.token).post("/me/documents/upload").field("docType", "aadhaar")
+      .attach("file", makePdf("INCOME TAX DEPARTMENT Permanent Account Number ABCDE1234F"), "pan.pdf").expect(200)).body.data;
+    const rejected = (await as(user.token).post(`/me/documents/extractions/${bad.extractionId}/confirm`).send({}).expect(200)).body.data;
+    expect(rejected.addedToDocuments).toBe(false);
+    expect(await db.userDocument.findUnique({ where: { id: before.id } })).toEqual(before);
+    expect((await as(user.token).get("/me/profile").expect(200)).body.data.profile.documents).toContain("aadhaar");
+    const access = (await as(user.token).get("/me/documents/aadhaar/view").expect(200)).body.data;
+    await db.userDocument.update({ where: { id: before.id }, data: { retentionUntil: new Date(Date.now() - 1000) } });
+    expect((await as(user.token).get("/me/documents/aadhaar/view").expect(200)).body.data.available).toBe(false);
+    await as(user.token).get("/me/documents/aadhaar/file").expect(404);
+    await request(app).get(access.url.replace(/^.*\/api\/v1/, "/api/v1")).expect(404);
+    const storage = app.locals.services.documentStorage;
+    const deleteObject = storage.deleteObject;
+    storage.deleteObject = async () => { throw Error("Simulated storage outage"); };
+    try {
+      const failed = await app.locals.services.documents.cleanupExpiredExtractions();
+      expect(failed.failed).toBeGreaterThan(0);
+      expect((await db.userDocument.findUnique({ where: { id: before.id } })).storageKey).toBe(before.storageKey);
+    } finally { storage.deleteObject = deleteObject; }
+    const cleaned = await app.locals.services.documents.cleanupExpiredExtractions();
+    expect(cleaned.retainedFilesCleaned).toBeGreaterThan(0);
+    expect((await db.userDocument.findUnique({ where: { id: before.id } })).storageKey).toBeNull();
+    expect(await app.locals.services.documentStorage.getObject(before.storageKey)).toBeNull();
+  });
+
   it("serves UK GOV.UK pilot as browse-only without affecting India compatibility or eligibility", async () => {
     const syncRes = await app.locals.services.ukCatalog.sync({ trigger: "uk_test" });
     expect(syncRes.status).toBe("SUCCEEDED");

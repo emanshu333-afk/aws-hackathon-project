@@ -378,25 +378,28 @@ describe.skipIf(!configured)("Scheme platform with PostgreSQL", () => {
     await as(token).post(`/me/documents/extractions/${up.extractionId}/confirm`).send({}).expect(404);
   });
 
-  it("document uploads: AI accepts valid scan and rejects mismatched or AI-rejected uploads for re-upload", async () => {
+  it("document uploads: local-only privacy rejects scans, preserves slot checks and accepts searchable PDFs", async () => {
     const { token } = await register();
     const tinyPng = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
 
-    // 1. AI rejects unreadable/blurry image scan
-    aiMode.handler = () => ({
+    // Legacy AI consent must never send document bytes outside the service.
+    let documentAiCalls = 0;
+    // 1. Unreadable image remains rejected
+    aiMode.handler = () => { documentAiCalls++; return ({
       docType: "unknown",
       fields: {},
       suspiciousInstructions: false,
       accepted: false,
       rejectionReason: "Blurry photo, text is unreadable.",
-    });
+    }); };
     const rejScan = (await as(token).post("/me/documents/upload")
       .field("consentToAi", "true")
       .field("docType", "income_certificate")
       .attach("file", tinyPng, "blurry.png").expect(200)).body.data;
     expect(rejScan.verificationStatus).toBe("REJECTED");
     expect(rejScan.reuploadRequired).toBe(true);
-    expect(rejScan.verificationReason).toMatch(/Blurry photo/i);
+    expect(rejScan.verificationReason).toMatch(/match|readable/i);
+    expect(documentAiCalls).toBe(0);
     const confirmRej = (await as(token).post(`/me/documents/extractions/${rejScan.extractionId}/confirm`).send({}).expect(200)).body.data;
     expect(confirmRej.addedToDocuments).toBe(false);
     expect((await as(token).get("/me/profile").expect(200)).body.data.profile.documents ?? []).not.toContain("income_certificate");
@@ -409,17 +412,14 @@ describe.skipIf(!configured)("Scheme platform with PostgreSQL", () => {
     expect(mismatch.reuploadRequired).toBe(true);
     expect(mismatch.verificationReason).toMatch(/Caste certificate/i);
 
-    // 3. AI accepts valid image scan
-    aiMode.handler = () => ({
-      docType: "income_certificate",
-      fields: { annualIncome: 72000, validUntil: "2028-03-31" },
-      suspiciousInstructions: false,
-      accepted: true,
-    });
+    // 3. Searchable PDF is extracted locally even with legacy AI consent.
+    aiMode.handler = () => { documentAiCalls++; throw Error("Documents must stay local"); };
     const accepted = (await as(token).post("/me/documents/upload")
       .field("consentToAi", "true")
       .field("docType", "income_certificate")
-      .attach("file", tinyPng, "valid.png").expect(200)).body.data;
+      .attach("file", makePdf("Income Certificate Annual Income Rs. 72,000 Valid upto 31/03/2028"), "valid.pdf").expect(200)).body.data;
+    expect(documentAiCalls).toBe(0);
+    expect(accepted.method).toBe("local");
     expect(accepted.verificationStatus).toBe("VERIFIED");
     expect(accepted.reuploadRequired).toBe(false);
     const saved = (await as(token).post(`/me/documents/extractions/${accepted.extractionId}/confirm`).send({ applyFields: ["annualFamilyIncome"] }).expect(200)).body.data;

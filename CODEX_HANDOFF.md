@@ -1,5 +1,18 @@
 # Fairshare continuation
 
+## Finishing checkpoint - 2026-12-03
+
+**WHAT:** Document extraction is now local-only; legacy `consentToAi` is accepted but never enables provider calls. Searchable PDFs continue to work. Images/scanned PDFs without readable text fail closed until local OCR is implemented. Frontend guidance was updated. Confirmation rejects switching document type and preserves an existing proof when a rejected replacement is confirmed. File previews/downloads deny expired retention; cleanup removes expired originals and retains references on cleanup failures for retry.
+
+**WHY:** Prevent identity-document disclosure to external AI, prevent wrong-slot confirmations and avoid losing valid proofs. Removed S3's one-day pending-prefix lifecycle rule: confirmed files retain the same object key and would otherwise be deleted. AWS sync now runs database-aware cleanup and UK/India refresh. Demo defaults disable AI and automatic schedules, cap concurrency, and use seven-day file retention. Schedule must be enabled (or cleanup invoked manually) before keeping files hosted unattended.
+
+**HOW VERIFIED:** 364/364 backend tests across 19 files; 44/44 frontend tests across 4 files; backend lint and frontend build passed. Live `schemes:verify`: 14 schemes, 98 quoted passages, zero missing, zero unreachable. Three NSAP pages changed while cited rules remained intact; this is not human sign-off. No new migration. Existing local baseline before these edits was 363/44.
+
+**NOT VERIFIED / REMAINING:** AWS account sign-in, hosted PostgreSQL, SAM/Docker/CLI tooling, real deployment, S3 live operations, fresh live AI availability, full product browser acceptance, large-scale load, independent security review and broader orphan-file reconciliation. Current DB is laptop-local. AWS console opened to sign-in; no AWS resources created. Frontend build still warns about a ~1 MB minified main chunk. No new APIs are needed for the core demo. No secret values were read into output or changed.
+
+**DELIVERABLES:** `output/pdf/FairShare-Judge-and-Deployment-Guide.pdf` (12 pages), reproducible builder `scripts/build-judge-guide.py`, and `FRONTEND_HANDOFF/INTERACTION_PROMPT.txt`. The PDF and handoff distinguish implemented, tested and externally blocked work. Freeze feature expansion; complete cloud setup and end-to-end acceptance next.
+
+
 ## Document integrity, private storage & UK browse-only pilot · 2026-12-03
 
 - Verified commit `7ccb172` ("Add evidence-based discovery filters, match highlights and Lambda staging adapter") is already present at `HEAD` of `frontend/development`.

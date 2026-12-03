@@ -1,5 +1,10 @@
 # Security & privacy
 
+## Current document/privacy behavior (2026-12-03)
+
+Document processing is local-only. The legacy `consentToAi` field cannot enable outbound document processing. Searchable PDFs work; unreadable scans/images require a searchable PDF until local OCR exists. Confirmation cannot change the checked type; rejected replacements preserve existing proofs. Retention is enforced on new preview/file access and database-aware cleanup. Local encryption is AES-256-GCM; S3 uses server-side AES256. Existing S3 signed URLs remain bearer links until their short TTL ends. This supersedes historical descriptions of Gemini document vision below. Current checks: backend 364, frontend 44, lint/build pass; 14 live citation sources and 98 quotes checked with none missing. AWS/S3 deployment and live provider availability remain unverified in this pass.
+
+
 RC on 2026-11-29: optional Groq failover is restricted to the public-evidence assistant path. It receives its own Authorization header at the fixed Groq endpoint. Provider redirects are refused. Both adapters use the same assistant quote/citation gate. A failed or rejected answer refunds the user reservation. Separate provider budgets count dispatched attempts. Groq transport was tested with fixtures. Actual secondary generation is unverified. See [technology guide](FAIRSHARE_TECHNOLOGY_GUIDE.md) for active controls, including the key-rotation tool added after the original review.
 
 

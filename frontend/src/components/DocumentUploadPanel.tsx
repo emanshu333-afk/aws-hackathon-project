@@ -20,7 +20,6 @@ interface PreviewModalState {
 export function DocumentUploadPanel({ uploadMaxMb, preferredDocType, onRefreshBackend }: DocumentUploadPanelProps) {
   const [records, setRecords] = useState<DocumentsListResponse | null>(null);
   const [activeDocType, setActiveDocType] = useState('');
-  const [consent, setConsent] = useState(false);
   const [storeConsent, setStoreConsent] = useState(true);
   const [pending, setPending] = useState<DocumentExtractionResponse | null>(null);
   const [localPreview, setLocalPreview] = useState<{ url: string; mimeType: string; name: string } | null>(null);
@@ -93,7 +92,7 @@ export function DocumentUploadPanel({ uploadMaxMb, preferredDocType, onRefreshBa
     setBusy(true);
     try {
       const result = await fairshareApi.me.documents.upload(selectedFile, {
-        consentToAi: consent,
+        consentToAi: false,
         ...(storeConsent ? { storeFile: true } : {}),
         docType: docId,
       });
@@ -258,26 +257,10 @@ export function DocumentUploadPanel({ uploadMaxMb, preferredDocType, onRefreshBa
           <span>Save a private encrypted copy in storage so I can View it after reload (delete anytime; never public).</span>
         </label>
 
-        <label
-          style={{
-            display: 'flex',
-            gap: '8px',
-            alignItems: 'center',
-            fontSize: '0.85rem',
-            color: 'var(--ink-secondary)',
-            padding: '8px 12px',
-            borderRadius: 'var(--radius-sm)',
-            background: 'var(--sheet-sunk)',
-          }}
-        >
-          <input
-            type="checkbox"
-            checked={consent}
-            disabled={busy || Boolean(pending)}
-            onChange={(e) => setConsent(e.target.checked)}
-          />
-          <span>Allow optional AI reading if local text extraction cannot read a scanned image/PDF.</span>
-        </label>
+        <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--ink-secondary)' }}>
+          Documents are read locally. Upload a searchable PDF; scanned images cannot be confirmed yet.
+          No document text or image is sent to an AI provider.
+        </p>
       </div>
 
       {!records ? (

@@ -19,3 +19,6 @@ FRONTEND_HANDOFF.zip
 .playwright-mcp/
 frontend/.vite/
 .local-vault/
+
+# Local PDF rendering previews
+tmp/pdfs/

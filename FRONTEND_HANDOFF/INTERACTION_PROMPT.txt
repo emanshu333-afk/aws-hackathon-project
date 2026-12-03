@@ -1,0 +1,27 @@
+Continue the existing FairShare frontend. Read the latest handoff and inspect current components before editing. Preserve the design, routes, API contracts and teammates' changes. Implement small, useful interactions using existing React, CSS, Motion and Radix dependencies. Do not add paid APIs, new AI calls, tracking SDKs or a new design framework.
+
+Goal: make a government-support app feel welcoming and easy to understand. Friendly should mean reassuring and clear, not childish or distracting.
+
+1. Add a small optional Saathi companion near the help button. Use an existing icon or a simple CSS/SVG character. It can wave once on the first visit and show a short greeting: "Hi, I'm Saathi. What help are you looking for?" Provide Dismiss and disable-tips controls. Never cover content or open chat automatically on every page.
+
+2. Add contextual help bubbles based on actual UI state: "Choose your location to see relevant support", "One more answer can help us check this scheme", or "You can review the official source here". Show one hint at a time. Do not repeatedly prompt after dismissal or reveal sensitive facts in a floating bubble.
+
+3. Use a clear progress strip: Your details -> Matches -> Documents -> Official application. Show completed steps only after the backend confirms them. Let users return to previous steps without losing unsaved input; warn before discarding changes.
+
+4. Add subtle success feedback for a saved profile, saved scheme and confirmed document. Use a small checkmark transition or brief toast. Never celebrate a match as a government approval, guaranteed benefit or submitted application. Prefer "Saved" and "Content matched - not government verified".
+
+5. Document flow: choose a searchable PDF -> preview -> upload -> inspect backend result -> review selected fields -> confirm. The backend is now local-only for document reading. Remove any prompt offering external AI scan reading. Keep consentToAi=false for compatibility. Images and scanned PDFs cannot currently be confirmed without readable local text. Explain this plainly and offer a retry with a searchable PDF.
+
+6. Keep private View / Replace / Delete controls. Handle unavailable originals, expired links, expired retention and failed storage. Fetch a fresh authorized preview link when necessary. Delete requires a focused confirmation dialog; never promise Undo unless restoration actually exists. A rejected replacement must leave the existing document visible.
+
+7. Add honest loading and error states: skeletons for catalogue loading, "Checking your information" during evaluation, and an inline retry action on failure. Do not invent percentage progress. Keep typed inputs after errors. Prevent duplicate submissions. Use a restrained aria-live region for status updates.
+
+8. Empty states must help: "No results for these filters. Try clearing one filter." Unknown document requirements must never say "All documents ready". UK results must remain browse-only. Show verified highlight reasons from the backend; no fake urgency or invented popularity.
+
+9. Accessibility: keyboard navigation, focus trapping/restoration for dialogs, Escape to close, visible focus rings, large touch targets and screen-reader labels. Respect prefers-reduced-motion; no animation is required to understand a result. Avoid flashing, auto-playing sound and repeated confetti. Keep important information inline rather than only in temporary popups.
+
+10. Performance: use existing dependencies, lazy-load heavy screens where worthwhile, debounce searches, cancel/ignore outdated requests and reuse cached public data. Never add provider requests for greetings, animations or helper text. Clear private caches on logout.
+
+11. Test desktop and mobile flows, reduced motion, keyboard-only navigation, popup dismissal, network failure, duplicate clicks, upload rejection, preview expiry, account switching and logout. Run frontend tests and build. Verify API behavior against the real local backend; label any untested dependencies.
+
+Finish with WHAT changed, WHY it helps, HOW it works, test results and remaining dependencies. Commit focused changes to frontend/development without force-pushing. Do not change backend eligibility logic, create new subscriptions or put secrets in frontend code.
