@@ -52,6 +52,19 @@ export interface MetaResponse {
     currency: string;
   };
   uploadMaxMb: number;
+  countries?: Array<{
+    code: string;
+    name: string;
+    covered: boolean;
+    default?: boolean;
+    regionLabel?: string;
+    states: Record<string, string>;
+  }>;
+  institutions?: Array<{
+    id: string;
+    name: string;
+    kind: string;
+  }>;
   states: Record<string, string>;
   fields: Record<string, MetaFieldDef>;
 }
@@ -70,6 +83,11 @@ export interface AuthResponse {
   user: BackendUser;
   accessToken: string;
   expiresIn: number;
+}
+
+export interface GoogleAuthConfigResponse {
+  enabled: boolean;
+  clientId: string | null;
 }
 
 export interface RefreshResponse {
@@ -164,12 +182,23 @@ export interface SchemeListItem {
     text: string;
     citation?: BackendCitation | null;
   }>;
+  bankEnrolled?: boolean;
+  worthCheckingReason?: string | null;
+}
+
+export interface WorthCheckingItem {
+  id: string;
+  name: string;
+  reason: string;
+  closingDate: string | null;
+  sourceUrl: string;
 }
 
 export interface SchemesListResponse {
   items: SchemeListItem[];
   total: number;
   categories: string[];
+  worthCheckingNow?: WorthCheckingItem[];
 }
 
 export interface SchemeDetailResponse extends SchemeListItem {
@@ -1289,4 +1318,17 @@ export interface CatalogStatusResponse {
     servedFrom: string;
     counts: { listed: number; verifiedEligibilityRules: number };
   }>;
+}
+
+export interface SchemeCommentItem {
+  id: string;
+  schemeId: string;
+  authorName: string;
+  body: string;
+  createdAt: string;
+}
+
+export interface SchemeCommentsResponse {
+  items: SchemeCommentItem[];
+  total: number;
 }

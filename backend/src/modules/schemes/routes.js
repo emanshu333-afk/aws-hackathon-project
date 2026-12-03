@@ -8,6 +8,7 @@ import { NEEDS_INFO } from "../../engine/eligibility.js";
 import { DOCUMENTS } from "../../data/documents.js";
 import { limiter } from "../citizen/routes.js";
 import { applicationRoute, APPLICATION_LINKS } from "../../data/application-links.js";
+import { isBankEnrolledScheme, worthCheckingEntry } from "../../data/locations-and-institutions.js";
 
 const schemeId = z.string().regex(/^[a-z0-9_]{2,60}$/);
 
@@ -18,6 +19,8 @@ export function publicScheme(s) {
     categories: s.categories, sourceUrl: s.sourceUrl,
     // Only an audited, working official link is offered as the application URL.
     applicationUrl: APPLICATION_LINKS[s.id] ? application.url : s.applicationUrl, application, status: s.status, deadline: s.deadline,
+    bankEnrolled: isBankEnrolledScheme(s),
+    worthCheckingReason: worthCheckingEntry(s)?.reason ?? null,
     verification: {
       reviewStatus: "APPROVED", humanVerified: s.version.humanVerified, humanVerifiedAt: s.version.humanVerifiedAt, completeness:s.version.assurance?.completeness ?? "UNKNOWN", knownGaps:s.version.assurance?.knownGaps ?? [], verificationMethod:s.version.assurance?.verificationMethod ?? "UNSPECIFIED", ruleVersion: s.version.version, origin: s.version.origin, reviewedAt: s.version.reviewedAt,
       lastVerifiedAt: s.lastVerifiedAt, sourceStatus: s.sourceStatus ?? "UNCHECKED", sourceCheckedAt: s.sourceCheckedAt, sourceChangedAt: s.sourceChangedAt,
@@ -28,7 +31,12 @@ export function publicScheme(s) {
   };
 }
 
-export function schemeRoutes({ store, sources, dataGov, config }) {
+const commentBody = z.strictObject({
+  body: z.string().trim().min(2, "Comment must be at least 2 characters").max(800, "Comment must be 800 characters or fewer"),
+});
+const commentIdSchema = z.uuid();
+
+export function schemeRoutes({ store, sources, dataGov, config, db, auth }) {
   const r = Router();
   const get = async (id) => {
     if (!schemeId.safeParse(id).success) throw new ApiError(404, "NOT_FOUND", "Scheme not found");
@@ -47,7 +55,12 @@ export function schemeRoutes({ store, sources, dataGov, config }) {
       const t = q.data.search.toLowerCase();
       list = list.filter((s) => `${s.name} ${s.description} ${s.ministry}`.toLowerCase().includes(t));
     }
-    ok(res, { items: list.map(publicScheme), total: list.length, categories: [...new Set((await store.activeSchemes()).flatMap((s) => s.categories))].sort() });
+    ok(res, {
+      items: list.map(publicScheme),
+      total: list.length,
+      categories: [...new Set((await store.activeSchemes()).flatMap((s) => s.categories))].sort(),
+      worthCheckingNow: list.map(worthCheckingEntry).filter(Boolean),
+    });
   });
 
   r.get("/:id", async (req, res) => {
@@ -80,6 +93,47 @@ export function schemeRoutes({ store, sources, dataGov, config }) {
     } catch (e) {
       ok(res, { source: "data.gov.in", available: false, reason: e.code ?? "UNAVAILABLE", items: [] });
     }
+  });
+
+  r.get("/:id/comments", limiter(60_000, 60, false), async (req, res) => {
+    const s = await get(req.params.id);
+    const items = db?.schemeComment
+      ? await db.schemeComment.findMany({
+          where: { schemeId: s.id },
+          orderBy: { createdAt: "desc" },
+          take: 50,
+          select: { id: true, schemeId: true, authorName: true, body: true, createdAt: true },
+        })
+      : [];
+    ok(res, { items, total: items.length });
+  });
+
+  const requireAuth = auth ?? ((req, res, next) => next(new ApiError(401, "UNAUTHORIZED", "Authentication required")));
+
+  r.post("/:id/comments", requireAuth, limiter(60_000, 15, true), validate(commentBody), async (req, res) => {
+    const s = await get(req.params.id);
+    const comment = await db.schemeComment.create({
+      data: {
+        schemeId: s.id,
+        userId: req.user.id,
+        authorName: req.user.name,
+        body: req.body.body,
+      },
+      select: { id: true, schemeId: true, authorName: true, body: true, createdAt: true },
+    });
+    ok(res, { comment }, "Comment posted", 201);
+  });
+
+  r.delete("/:id/comments/:commentId", requireAuth, async (req, res) => {
+    if (!commentIdSchema.safeParse(req.params.commentId).success) {
+      throw new ApiError(404, "NOT_FOUND", "Comment not found");
+    }
+    const s = await get(req.params.id);
+    const deleted = await db.schemeComment.deleteMany({
+      where: { id: req.params.commentId, schemeId: s.id, userId: req.user.id },
+    });
+    if (!deleted.count) throw new ApiError(404, "NOT_FOUND", "Comment not found");
+    ok(res, { deleted: true });
   });
 
   return r;

@@ -238,7 +238,14 @@ export function SettingsView({
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <KeyRound size={18} aria-hidden="true" />
             <h2 style={{ fontSize: '1.1rem', fontWeight: 600, marginBottom: 0 }}>
-              Account Settings ({backendUser.email})
+              Account Settings (
+              <a
+                href={`mailto:${backendUser.email}`}
+                style={{ color: 'var(--neel)', textDecoration: 'underline' }}
+              >
+                {backendUser.email}
+              </a>
+              )
             </h2>
           </div>
 

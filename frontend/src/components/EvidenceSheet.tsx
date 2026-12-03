@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { motion, useReducedMotion } from 'motion/react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -41,7 +41,11 @@ import { ApplicationGuidePanel } from './ApplicationGuidePanel';
 import { FreshnessStrip } from './FreshnessStrip';
 import { EligibilityStamp } from './FairShareMotifs';
 
-export type EvidenceTab = 'why' | 'need' | 'apply';
+const SchemeCommentsPanel = lazy(() =>
+  import('./SchemeCommentsPanel').then((m) => ({ default: m.SchemeCommentsPanel }))
+);
+
+export type EvidenceTab = 'why' | 'need' | 'apply' | 'comments';
 
 interface EvidenceSheetProps {
   lang: Language;
@@ -274,6 +278,10 @@ export function EvidenceSheet({
     { id: 'why', label: t(lang, 'tabWhyIMatch') },
     { id: 'need', label: t(lang, 'tabWhatINeed') },
     { id: 'apply', label: t(lang, 'tabHowToApply') },
+    {
+      id: 'comments',
+      label: lang === 'hi' ? 'टिप्पणियाँ' : lang === 'pa' ? 'ਟਿੱਪਣੀਆਂ' : 'Comments',
+    },
   ];
 
   const receivingNames = profile.currentBenefitsReceived.map((id) => {
@@ -630,8 +638,8 @@ export function EvidenceSheet({
               Save status
             </button>
             {appSaveNotice && <span style={{ fontSize: '0.84rem', color: 'var(--eligible)' }}>{appSaveNotice}</span>}
-            <span style={{ fontSize: '0.8rem', color: 'var(--ink-muted)', flexBasis: '100%' }}>
-              Personal tracker only — saving a status does not submit an application; the implementing authority decides approval.
+            <span style={{ flexBasis: '100%', fontSize: '0.78rem', color: 'var(--ink-muted)' }}>
+              Personal tracking only — saving a status does not submit an application to the government. FairShare helps you prepare; the implementing authority makes the final approval decision.
             </span>
           </div>
         )}
@@ -686,6 +694,14 @@ export function EvidenceSheet({
         </button>
       </div>
 
+      {/* Tab content with smooth transition */}
+      <AnimatePresence initial={false}>
+        <motion.div
+          key={activeTab}
+          initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: shouldReduceMotion ? 0 : 0.2, ease: [0.2, 0, 0, 1] }}
+        >
       {/* Tab 1: Why you match (Progressive Disclosure Rows + Simulation + Receipt + Compatibility) */}
       {activeTab === 'why' && (
         <section aria-label={t(lang, 'tabWhyIMatch')} style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
@@ -755,9 +771,17 @@ export function EvidenceSheet({
                     </div>
                   </button>
 
-                  {isOpen && (
-                    <div className="disclosure-panel">
-                      <dl style={{ margin: '14px 0 0', display: 'grid', gap: '12px', fontSize: '0.94rem' }}>
+                  <AnimatePresence initial={false}>
+                    {isOpen && (
+                      <motion.div
+                        className="disclosure-panel"
+                        initial={shouldReduceMotion ? false : { opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: 'auto' }}
+                        exit={shouldReduceMotion ? undefined : { opacity: 0, height: 0 }}
+                        transition={{ duration: shouldReduceMotion ? 0 : 0.18, ease: [0.2, 0, 0, 1] }}
+                        style={{ overflow: 'hidden' }}
+                      >
+                        <dl style={{ margin: '14px 0 0', display: 'grid', gap: '12px', fontSize: '0.94rem' }}>
                         <div>
                           <dt style={{ fontWeight: 600, color: 'var(--ink-secondary)', fontSize: '0.85rem' }}>
                             {t(lang, 'citizenFactHeading')}
@@ -837,8 +861,9 @@ export function EvidenceSheet({
                           </dd>
                         </div>
                       </dl>
-                    </div>
+                    </motion.div>
                   )}
+                </AnimatePresence>
                 </div>
               );
             })}
@@ -982,6 +1007,22 @@ export function EvidenceSheet({
           />
         </section>
       )}
+
+      {activeTab === 'comments' && (
+        <Suspense fallback={<div style={{ minHeight: '180px' }} aria-busy="true" />}>
+          <SchemeCommentsPanel
+            schemeId={scheme.schemeId}
+            schemeName={getText(scheme.title, lang)}
+            lang={lang}
+            mode={mode}
+            authenticated={authenticated}
+            isDemoSession={isDemoSession}
+            currentUserName={profile.fullName}
+          />
+        </Suspense>
+      )}
+        </motion.div>
+      </AnimatePresence>
     </motion.article>
   );
 }

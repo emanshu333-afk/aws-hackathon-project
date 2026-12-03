@@ -2,16 +2,24 @@ import { Fragment, useEffect, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import {
   ArrowLeft,
+  BookOpen,
+  Briefcase,
   Check,
   ChevronRight,
+  Clock,
   FileCheck2,
+  HeartHandshake,
+  HeartPulse,
   ListChecks,
   MessageCircle,
   RefreshCw,
   RotateCcw,
   Search,
   ShieldAlert,
+  Sprout,
 } from 'lucide-react';
+import type { MetaResponse, WorthCheckingItem } from '../types/backend';
+import { HELP_NEEDS, type HelpNeedId } from '../utils/discovery';
 import type {
   CitizenProfile,
   DataMode,
@@ -31,14 +39,6 @@ interface DashboardViewProps {
   authenticated?: boolean;
   isDemoSession?: boolean;
   eligibleToConfirmIds?: Set<string>;
-  worthCheckingNow?: Array<{
-    schemeId: string;
-    reason: 'DEADLINE_APPROACHING' | 'NEWLY_MATCHED';
-    daysLeft?: number;
-    date: string;
-    citation?: { url: string; quote: string };
-    sourceUrl?: string;
-  }>;
   profile: CitizenProfile;
   isTemporaryProfile: boolean;
   recommendations: RecommendationsResponse | null;
@@ -63,8 +63,21 @@ interface DashboardViewProps {
   onOpenLookup: () => void;
   onOpenScamDetector: () => void;
   onOpenSaathi: (scheme?: SchemeRecommendation) => void;
+  onAskSaathiText?: (question: string, scheme?: SchemeRecommendation) => void;
   onEditProfile: () => void;
   onAnswerHostel: (answer: boolean | 'unsure') => void;
+  meta?: MetaResponse | null;
+  selectedCountry?: string;
+  onChangeCountry?: (code: string) => void;
+  unsupportedCountry?: string | null;
+  onCheckUnsupportedCountry?: (code: string | null) => void;
+  selectedState?: string;
+  onChangeState?: (state: string) => void;
+  selectedBank?: string;
+  onChangeBank?: (bankId: string) => void;
+  selectedNeed?: HelpNeedId;
+  onSelectNeed?: (need: HelpNeedId) => void;
+  worthCheckingNow?: WorthCheckingItem[];
 }
 
 function ServiceIcon({ step }: { step: ArchJourneyStep }) {
@@ -107,7 +120,6 @@ interface ProgressTrackerProps {
   play: boolean;
   matchCount: number;
   docsNeeded: number;
-  docsTotal: number;
   onEditProfile: () => void;
   onOpenDocuments: () => void;
   onOpenFirstScheme: () => void;
@@ -119,7 +131,6 @@ function ProgressTracker({
   play,
   matchCount,
   docsNeeded,
-  docsTotal,
   onEditProfile,
   onOpenDocuments,
   onOpenFirstScheme,
@@ -145,12 +156,10 @@ function ProgressTracker({
     {
       title: pick('Documents', 'दस्तावेज़', 'ਦਸਤਾਵੇਜ਼'),
       note:
-        matchCount === 0 || docsTotal === 0
-          ? pick('Document requirements unavailable', 'दस्तावेज़ आवश्यकताएँ उपलब्ध नहीं', 'ਦਸਤਾਵੇਜ਼ ਲੋੜਾਂ ਉਪਲਬਧ ਨਹੀਂ')
-          : docsNeeded === 0
-            ? pick('All ready', 'सब तैयार', 'ਸਭ ਤਿਆਰ')
-            : pick(`${docsNeeded} to get`, `${docsNeeded} बनवाने हैं`, `${docsNeeded} ਬਣਵਾਉਣੇ ਹਨ`),
-      done: matchCount > 0 && docsTotal > 0 && docsNeeded === 0,
+        docsNeeded === 0
+          ? pick('All ready', 'सब तैयार', 'ਸਭ ਤਿਆਰ')
+          : pick(`${docsNeeded} to get`, `${docsNeeded} बनवाने हैं`, `${docsNeeded} ਬਣਵਾਉਣੇ ਹਨ`),
+      done: matchCount > 0 && docsNeeded === 0,
       action: { label: pick('See my documents', 'मेरे दस्तावेज़ देखें', 'ਮੇਰੇ ਦਸਤਾਵੇਜ਼ ਦੇਖੋ'), run: onOpenDocuments },
     },
     {
@@ -225,7 +234,6 @@ export function DashboardView({
   authenticated = true,
   isDemoSession = mode === 'demo',
   eligibleToConfirmIds = new Set(),
-  worthCheckingNow = [],
   profile,
   isTemporaryProfile,
   recommendations,
@@ -243,8 +251,21 @@ export function DashboardView({
   onOpenLookup,
   onOpenScamDetector,
   onOpenSaathi,
+  onAskSaathiText,
   onEditProfile,
   onAnswerHostel,
+  meta = null,
+  selectedCountry = 'IN',
+  onChangeCountry,
+  unsupportedCountry = null,
+  onCheckUnsupportedCountry,
+  selectedState = '',
+  onChangeState,
+  selectedBank = '',
+  onChangeBank,
+  selectedNeed = 'all',
+  onSelectNeed,
+  worthCheckingNow = [],
 }: DashboardViewProps) {
   const shouldReduceMotion = useReducedMotion();
 
@@ -252,6 +273,9 @@ export function DashboardView({
   const [selectedLikedId, setSelectedLikedId] = useState<string | null>(null);
   const [selectedOneDocId, setSelectedOneDocId] = useState<string | null>(null);
   const [hostelSavedNote, setHostelSavedNote] = useState<string | null>(null);
+  const [saathiDraft, setSaathiDraft] = useState('');
+  const [showCountryCheck, setShowCountryCheck] = useState(false);
+  const [countryCheckInput, setCountryCheckInput] = useState('');
   // The entrance plays once a visit (read here, recorded after mount so StrictMode cannot skip it).
   const [firstVisit] = useState(() => {
     try {
@@ -446,9 +470,6 @@ export function DashboardView({
   const pick = (en: string, hi: string, pa: string) => (lang === 'hi' ? hi : lang === 'pa' ? pa : en);
 
   const matchCount = matches.length;
-  const docsTotalCount = new Set(
-    matches.flatMap((s) => s.documents.map((d) => d.id))
-  ).size;
   const docsNeededCount = new Set(
     matches.flatMap((s) => s.documents.filter((d) => d.status === 'needed').map((d) => d.id))
   ).size;
@@ -469,12 +490,6 @@ export function DashboardView({
             `${matchCount} योजनाएँ आपके विवरण से मेल खाती हैं।`,
             `${matchCount} ਯੋਜਨਾਵਾਂ ਤੁਹਾਡੇ ਵੇਰਵੇ ਨਾਲ ਮੇਲ ਖਾਂਦੀਆਂ ਹਨ।`
           );
-
-  const lede = pick(
-    'Find government support you may qualify for. Each result was checked against official rules and links to the government page it comes from.',
-    'पात्र सरकारी सहायता खोजें। हर परिणाम आधिकारिक नियमों से जाँचा गया है और उसके सरकारी पेज से जुड़ा है।',
-    'ਯੋਗ ਸਰਕਾਰੀ ਸਹਾਇਤਾ ਲੱਭੋ। ਹਰ ਨਤੀਜਾ ਅਧਿਕਾਰਤ ਨਿਯਮਾਂ ਨਾਲ ਜਾਂਚਿਆ ਗਿਆ ਹੈ ਅਤੇ ਉਸਦੇ ਸਰਕਾਰੀ ਪੰਨੇ ਨਾਲ ਜੁੜਿਆ ਹੈ।'
-  );
 
   const serviceDescriptions: Record<ArchJourneyStep, string> = {
     eligibility: pick(
@@ -533,107 +548,314 @@ export function DashboardView({
 
       <div className="dash-layout">
         <div className="dash-main">
-          {/* Plain-language summary */}
-          <section className="panel dash-intro" aria-label={t(lang, 'govSchemesHeading')}>
-            <div className="dash-intro-text">
-              {!isGuestPublic && (
+          {/* For returning users with matches, lead immediately with their results & next step */}
+          {!isGuestPublic && matches.length > 0 && (
+            <section className="panel dash-intro" aria-label={t(lang, 'govSchemesHeading')}>
+              <div className="dash-intro-text">
                 <p className="dash-household">
                   {pick('Results for', 'परिणाम:', 'ਨਤੀਜੇ:')} <strong>{profile.fullName}</strong>
                   <button type="button" className="btn-quiet-link" onClick={onEditProfile}>
                     {t(lang, 'editProfileLink')}
                   </button>
                 </p>
-              )}
-              <EnterHeadline text={headline} play={playEntrance} />
-              <motion.p
-                className="dash-lede"
-                initial={playEntrance ? { opacity: 0, y: 12 } : false}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.52, delay: 0.36, ease: [0.22, 1, 0.36, 1] }}
-              >
-                {lede}
-              </motion.p>
-            </div>
-            {!isGuestPublic && (
+                <EnterHeadline text={headline} play={playEntrance} />
+              </div>
               <ProgressTracker
                 lang={lang}
                 play={playEntrance}
                 matchCount={matchCount}
                 docsNeeded={docsNeededCount}
-                docsTotal={docsTotalCount}
                 onEditProfile={onEditProfile}
                 onOpenDocuments={onOpenDocuments}
                 onOpenFirstScheme={() =>
                   primaryExplorationScheme && onOpenScheme(primaryExplorationScheme.schemeId, 'apply')
                 }
               />
+            </section>
+          )}
+
+          {/* Mobile-first Starting Discovery Card */}
+          <section className="panel discovery-card" aria-labelledby="discovery-heading">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '8px' }}>
+              <div>
+                <h2 id="discovery-heading" className="discovery-heading">
+                  {pick('What do you need help with?', 'आपको किस चीज़ में मदद चाहिए?', 'ਤੁਹਾਨੂੰ ਕਿਸ ਚੀਜ਼ ਵਿੱਚ ਮਦਦ ਚਾਹੀਦੀ ਹੈ?')}
+                </h2>
+                <p style={{ margin: '4px 0 0', color: 'var(--ink-secondary)', fontSize: '0.95rem' }}>
+                  {pick('Find government support you may qualify for.', 'सरकारी सहायता खोजें जिसके लिए आप पात्र हो सकते हैं।', 'ਸਰਕਾਰੀ ਸਹਾਇਤਾ ਲੱਭੋ ਜਿਸ ਲਈ ਤੁਸੀਂ ਯੋਗ ਹੋ ਸਕਦੇ ਹੋ।')}
+                </p>
+              </div>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => (onSelectNeed ? onSelectNeed(selectedNeed) : onOpenLookup())}
+                >
+                  <Search size={16} aria-hidden="true" />
+                  <span>{pick('Find support', 'सहायता खोजें', 'ਸਹਾਇਤਾ ਲੱਭੋ')}</span>
+                </button>
+                {isGuestPublic && onRequireSignIn && (
+                  <button type="button" className="btn btn-secondary" onClick={onRequireSignIn}>
+                    {pick('Sign in to save', 'सहेजने के लिए साइन इन करें', 'ਸੁਰੱਖਿਅਤ ਕਰਨ ਲਈ ਸਾਈਨ ਇਨ ਕਰੋ')}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="need-chips" role="group" aria-label={pick('Help categories', 'मदद की श्रेणियाँ', 'ਮਦਦ ਦੀਆਂ ਸ਼੍ਰੇਣੀਆਂ')}>
+              {HELP_NEEDS.map((need) => {
+                const active = selectedNeed === need.id;
+                const Icon =
+                  need.id === 'education'
+                    ? BookOpen
+                    : need.id === 'health'
+                      ? HeartPulse
+                      : need.id === 'work'
+                        ? Briefcase
+                        : need.id === 'farming'
+                          ? Sprout
+                          : HeartHandshake;
+                return (
+                  <button
+                    key={need.id}
+                    type="button"
+                    className={active ? 'need-chip need-chip--active' : 'need-chip'}
+                    aria-pressed={active}
+                    onClick={() => (onSelectNeed ? onSelectNeed(need.id) : onOpenLookup())}
+                  >
+                    <Icon size={16} aria-hidden="true" />
+                    <span>{need.label[lang]}</span>
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                className={selectedNeed === 'all' ? 'need-chip need-chip--active' : 'need-chip'}
+                aria-pressed={selectedNeed === 'all'}
+                onClick={() => (onSelectNeed ? onSelectNeed('all') : onOpenLookup())}
+              >
+                <Search size={16} aria-hidden="true" />
+                <span>{pick('Explore all', 'सभी देखें', 'ਸਭ ਵੇਖੋ')}</span>
+              </button>
+            </div>
+
+            <div className="location-bank-grid">
+              <div>
+                <label htmlFor="start-country" className="field-label" style={{ display: 'block', marginBottom: '4px' }}>
+                  {pick('Country', 'देश', 'ਦੇਸ਼')}
+                </label>
+                <select
+                  id="start-country"
+                  className="field-input"
+                  style={{ width: '100%' }}
+                  value={selectedCountry}
+                  onChange={(e) => {
+                    onChangeCountry?.(e.target.value);
+                    onCheckUnsupportedCountry?.(null);
+                  }}
+                >
+                  {(meta?.countries?.filter((c) => c.covered) ?? [{ code: 'IN', name: 'India', covered: true, states: {} }]).map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  className="btn-quiet-link"
+                  style={{ fontSize: '0.8rem', padding: '2px 0' }}
+                  onClick={() => setShowCountryCheck((v) => !v)}
+                >
+                  {pick('Looking for another country?', 'किसी और देश के लिए देख रहे हैं?', 'ਕਿਸੇ ਹੋਰ ਦੇਸ਼ ਲਈ ਵੇਖ ਰਹੇ ਹੋ?')}
+                </button>
+              </div>
+
+              <div>
+                <label htmlFor="start-state" className="field-label" style={{ display: 'block', marginBottom: '4px' }}>
+                  {pick('State / Region', 'राज्य / क्षेत्र', 'ਰਾਜ / ਖੇਤਰ')}
+                </label>
+                <select
+                  id="start-state"
+                  className="field-input"
+                  style={{ width: '100%' }}
+                  value={selectedState}
+                  onChange={(e) => onChangeState?.(e.target.value)}
+                >
+                  <option value="">{pick('All India (National schemes)', 'पूरा भारत (राष्ट्रीय योजनाएँ)', 'ਪੂਰਾ ਭਾਰਤ (ਰਾਸ਼ਟਰੀ ਯੋਜਨਾਵਾਂ)')}</option>
+                  {Object.entries(
+                    meta?.countries?.find((c) => c.code === selectedCountry)?.states ?? meta?.states ?? {}
+                  )
+                    .sort(([, a], [, b]) => a.localeCompare(b))
+                    .map(([code, label]) => (
+                      <option key={code} value={code}>
+                        {label}
+                      </option>
+                    ))}
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="start-bank" className="field-label" style={{ display: 'block', marginBottom: '4px' }}>
+                  {pick('My bank (optional)', 'मेरा बैंक (वैकल्पिक)', 'ਮੇਰਾ ਬੈਂਕ (ਵਿਕਲਪਿਕ)')}
+                </label>
+                <select
+                  id="start-bank"
+                  className="field-input"
+                  style={{ width: '100%' }}
+                  value={selectedBank}
+                  onChange={(e) => onChangeBank?.(e.target.value)}
+                >
+                  <option value="">{pick('No bank selected', 'कोई बैंक नहीं चुना', 'ਕੋਈ ਬੈਂਕ ਨਹੀਂ ਚੁਣਿਆ')}</option>
+                  {(meta?.institutions ?? []).map((inst) => (
+                    <option key={inst.id} value={inst.id}>
+                      {inst.kind ? `${inst.name} (${inst.kind.replace(/_/g, ' ').toLowerCase()})` : inst.name}
+                    </option>
+                  ))}
+                </select>
+                {selectedBank && (
+                  <p style={{ margin: '4px 0 0', fontSize: '0.78rem', color: 'var(--ink-muted)' }}>
+                    {pick(
+                      'Bank filter shows which government schemes use a bank branch as an application channel. FairShare has no bank partnership or paid promotion.',
+                      'बैंक फ़िल्टर दिखाता है कि किन सरकारी योजनाओं में बैंक शाखा आवेदन माध्यम है। FairShare का किसी बैंक से भुगतान या साझेदारी नहीं है।',
+                      'ਬੈਂਕ ਫਿਲਟਰ ਦਿਖਾਉਂਦਾ ਹੈ ਕਿ ਕਿਹੜੀਆਂ ਸਰਕਾਰੀ ਸਕੀਮਾਂ ਵਿੱਚ ਬੈਂਕ ਸ਼ਾਖਾ ਅਰਜ਼ੀ ਦਾ ਸਾਧਨ ਹੈ। FairShare ਦੀ ਕਿਸੇ ਬੈਂਕ ਨਾਲ ਭੁਗਤਾਨ-ਅਧਾਰਤ ਸਾਂਝੇਦਾਰੀ ਨਹੀਂ ਹੈ।'
+                    )}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {showCountryCheck && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const val = countryCheckInput.trim();
+                  if (val) onCheckUnsupportedCountry?.(val);
+                }}
+                style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}
+              >
+                <label htmlFor="unsupported-country-input" className="visually-hidden">
+                  {pick('Country name or code', 'देश का नाम या कोड', 'ਦੇਸ਼ ਦਾ ਨਾਮ ਜਾਂ ਕੋਡ')}
+                </label>
+                <input
+                  id="unsupported-country-input"
+                  type="text"
+                  className="field-input"
+                  style={{ flex: '1 1 200px' }}
+                  placeholder={pick('Enter country (e.g. Nepal, US)', 'देश लिखें (जैसे Nepal, US)', 'ਦੇਸ਼ ਲਿਖੋ (ਜਿਵੇਂ Nepal, US)')}
+                  value={countryCheckInput}
+                  onChange={(e) => setCountryCheckInput(e.target.value)}
+                />
+                <button type="submit" className="btn btn-secondary">
+                  {pick('Check coverage', 'कवरेज जाँचें', 'ਕਵਰੇਜ ਜਾਂਚੋ')}
+                </button>
+              </form>
             )}
+
+            {unsupportedCountry && (
+              <div role="status" className="surface-panel" style={{ padding: '12px 14px', background: 'var(--bg-attention-tint)' }}>
+                <strong>
+                  {pick(
+                    `FairShare currently covers India only. No scheme coverage is available for "${unsupportedCountry}".`,
+                    `FairShare अभी केवल भारत को कवर करता है। "${unsupportedCountry}" के लिए कोई योजना उपलब्ध नहीं है।`,
+                    `FairShare ਹਾਲੇ ਸਿਰਫ਼ ਭਾਰਤ ਨੂੰ ਕਵਰ ਕਰਦਾ ਹੈ। "${unsupportedCountry}" ਲਈ ਕੋਈ ਸਕੀਮ ਉਪਲਬਧ ਨਹੀਂ ਹੈ।`
+                  )}
+                </strong>
+              </div>
+            )}
+
+            <form
+              className="saathi-ask-bar"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const q = saathiDraft.trim();
+                if (!q) {
+                  onOpenSaathi(primaryExplorationScheme);
+                  return;
+                }
+                setSaathiDraft('');
+                if (onAskSaathiText) {
+                  onAskSaathiText(q, primaryExplorationScheme);
+                } else {
+                  onOpenSaathi(primaryExplorationScheme);
+                }
+              }}
+            >
+              <label htmlFor="start-saathi-question" className="visually-hidden">
+                {pick('Ask Saathi a question', 'साथी से सवाल पूछें', 'ਸਾਥੀ ਨੂੰ ਸਵਾਲ ਪੁੱਛੋ')}
+              </label>
+              <input
+                id="start-saathi-question"
+                type="search"
+                className="field-input"
+                placeholder={pick('Ask Saathi a question (e.g. Which scheme helps farmers?)', 'साथी से पूछें (जैसे किसानों के लिए कौन सी योजना है?)', 'ਸਾਥੀ ਨੂੰ ਪੁੱਛੋ (ਜਿਵੇਂ ਕਿਸਾਨਾਂ ਲਈ ਕਿਹੜੀ ਸਕੀਮ ਹੈ?)')}
+                value={saathiDraft}
+                onChange={(e) => setSaathiDraft(e.target.value)}
+              />
+              <button type="submit" className="btn btn-primary">
+                <MessageCircle size={16} aria-hidden="true" />
+                <span>{pick('Ask Saathi', 'साथी से पूछें', 'ਸਾਥੀ ਨੂੰ ਪੁੱਛੋ')}</span>
+              </button>
+            </form>
           </section>
 
+          {/* Worth checking now — omitted completely when no qualifying item exists */}
           {worthCheckingNow.length > 0 && (
-            <section className="panel" aria-label={pick('Worth checking now', 'अभी देखने लायक', 'ਹੁਣ ਦੇਖਣ ਯੋਗ')} style={{ padding: '16px 20px', marginBottom: '18px' }}>
-              <h2 className="dash-section-title" style={{ marginBottom: '10px' }}>
-                {pick('Worth checking now', 'अभी देखने लायक', 'ਹੁਣ ਦੇਖਣ ਯੋਗ')}
-              </h2>
-              <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: '8px' }}>
-                {worthCheckingNow.slice(0, 4).map((item) => {
-                  const matched = [...matches, ...recommendations.nonRecommendableSchemes].find(
-                    (s) => s.schemeId === item.schemeId
-                  );
-                  const title = matched ? getText(matched.title, lang) : item.schemeId;
-                  return (
-                    <li
-                      key={`${item.schemeId}-${item.reason}`}
-                      style={{
-                        display: 'flex',
-                        flexWrap: 'wrap',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: '8px',
-                        padding: '10px 12px',
-                        borderRadius: '8px',
-                        border: '1px solid var(--border-subtle)',
-                        background: 'var(--bg-subtle)',
-                      }}
+            <section className="panel worth-checking-panel" aria-labelledby="worth-checking-heading">
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Clock size={18} aria-hidden="true" color="var(--accent-marigold)" />
+                <h2 id="worth-checking-heading" className="standard-scheme-title" style={{ margin: 0 }}>
+                  {pick('Worth checking now', 'अभी जाँचने योग्य', 'ਹੁਣ ਜਾਂਚਣਯੋਗ')}
+                </h2>
+              </div>
+              <ul className="worth-checking-list">
+                {worthCheckingNow.map((item) => (
+                  <li key={item.id} className="worth-checking-item">
+                    <div>
+                      <strong>{item.name}</strong>
+                      <p style={{ margin: '2px 0 0', fontSize: '0.9rem', color: 'var(--ink-secondary)' }}>
+                        {item.reason}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      onClick={() => onOpenScheme(item.id, 'apply')}
                     >
-                      <div style={{ minWidth: '200px', flex: 1 }}>
-                        <button
-                          type="button"
-                          className="btn-quiet-link"
-                          style={{ padding: 0, fontWeight: 700 }}
-                          onClick={() => onOpenScheme(item.schemeId, 'why')}
-                        >
-                          {title}
-                        </button>
-                        <p className="caption-copy" style={{ margin: '2px 0 0', color: 'var(--ink-secondary)' }}>
-                          {item.reason === 'DEADLINE_APPROACHING'
-                            ? pick(
-                                `Deadline approaching${typeof item.daysLeft === 'number' ? ` (${item.daysLeft} days left, ${item.date})` : ` (${item.date})`}`,
-                                `अंतिम तिथि नज़दीक है (${item.date})`,
-                                `ਆਖਰੀ ਮਿਤੀ ਨੇੜੇ ਹੈ (${item.date})`
-                              )
-                            : pick(
-                                `Newly matched (${item.date})`,
-                                `हाल ही में मेल खाई (${item.date})`,
-                                `ਹਾਲ ਹੀ ਵਿੱਚ ਮੇਲ ਖਾਂਦੀ (${item.date})`
-                              )}
-                        </p>
-                      </div>
-                      {(item.citation?.url || item.sourceUrl) && (
-                        <a
-                          href={item.citation?.url ?? item.sourceUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="btn btn-secondary"
-                          style={{ fontSize: '0.82rem', padding: '5px 10px' }}
-                        >
-                          {pick('Official notice', 'सरकारी सूचना', 'ਸਰਕਾਰੀ ਸੂਚਨਾ')}
-                        </a>
-                      )}
-                    </li>
-                  );
-                })}
+                      {pick('Open scheme', 'योजना खोलें', 'ਸਕੀਮ ਖੋਲ੍ਹੋ')}
+                    </button>
+                  </li>
+                ))}
               </ul>
+            </section>
+          )}
+
+          {/* Plain-language summary (shown below discovery when guest or 0 matches) */}
+          {(isGuestPublic || matches.length === 0) && (
+            <section className="panel dash-intro" aria-label={t(lang, 'govSchemesHeading')}>
+              <div className="dash-intro-text">
+                {!isGuestPublic && (
+                  <p className="dash-household">
+                    {pick('Results for', 'परिणाम:', 'ਨਤੀਜੇ:')} <strong>{profile.fullName}</strong>
+                    <button type="button" className="btn-quiet-link" onClick={onEditProfile}>
+                      {t(lang, 'editProfileLink')}
+                    </button>
+                  </p>
+                )}
+                <EnterHeadline text={headline} play={playEntrance} />
+              </div>
+              {!isGuestPublic && (
+                <ProgressTracker
+                  lang={lang}
+                  play={playEntrance}
+                  matchCount={matchCount}
+                  docsNeeded={docsNeededCount}
+                  onEditProfile={onEditProfile}
+                  onOpenDocuments={onOpenDocuments}
+                  onOpenFirstScheme={() =>
+                    primaryExplorationScheme && onOpenScheme(primaryExplorationScheme.schemeId, 'apply')
+                  }
+                />
+              )}
             </section>
           )}
 
@@ -823,19 +1045,15 @@ export function DashboardView({
                   </button>
                 )}
               </div>
-              <p className="dash-section-sub">
-                {docCount === 0
-                  ? pick(
-                      'All required proofs for your active schemes are marked ready.',
-                      'आपके सभी आवश्यक दस्तावेज़ तैयार चिह्नित हैं।',
-                      'ਤੁਹਾਡੇ ਸਾਰੇ ਲੋੜੀਂਦੇ ਦਸਤਾਵੇਜ਼ ਤਿਆਰ ਹਨ।'
-                    )
-                  : pick(
-                      'Get one of these and another scheme opens up for you.',
-                      'इनमें से एक बनवाइए और आपके लिए एक और योजना खुल जाएगी।',
-                      'ਇਨ੍ਹਾਂ ਵਿੱਚੋਂ ਇੱਕ ਬਣਵਾਓ ਅਤੇ ਤੁਹਾਡੇ ਲਈ ਇੱਕ ਹੋਰ ਯੋਜਨਾ ਖੁੱਲ੍ਹ ਜਾਵੇਗੀ।'
-                    )}
-              </p>
+              {docCount === 0 && (
+                <p className="dash-section-sub">
+                  {pick(
+                    'All required proofs for your active schemes are marked ready.',
+                    'आपके सभी आवश्यक दस्तावेज़ तैयार चिह्नित हैं।',
+                    'ਤੁਹਾਡੇ ਸਾਰੇ ਲੋੜੀਂਦੇ ਦਸਤਾਵੇਜ਼ ਤਿਆਰ ਹਨ।'
+                  )}
+                </p>
+              )}
 
               {activeOneDoc ? (
                 <motion.div key={`doc-${activeOneDoc.doc.id}`} className="theater-expanded-panel" {...enter}>
@@ -976,25 +1194,6 @@ export function DashboardView({
               ))}
             </ul>
           </section>
-
-          <div className="help-line">
-            <p>
-              <strong>{pick('Have a question?', 'कोई सवाल है?', 'ਕੋਈ ਸਵਾਲ ਹੈ?')}</strong>{' '}
-              {pick(
-                'Saathi answers in English, Hindi or Punjabi and shows the official source with each answer.',
-                'साथी हिन्दी, अंग्रेज़ी या पंजाबी में जवाब देता है और हर जवाब के साथ आधिकारिक स्रोत दिखाता है।',
-                'ਸਾਥੀ ਪੰਜਾਬੀ, ਹਿੰਦੀ ਜਾਂ ਅੰਗਰੇਜ਼ੀ ਵਿੱਚ ਜਵਾਬ ਦਿੰਦਾ ਹੈ ਅਤੇ ਹਰ ਜਵਾਬ ਨਾਲ ਅਧਿਕਾਰਤ ਸਰੋਤ ਦਿਖਾਉਂਦਾ ਹੈ।'
-              )}
-            </p>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => onOpenSaathi(primaryExplorationScheme)}
-            >
-              <MessageCircle size={18} aria-hidden="true" />
-              <span>{t(lang, 'archOpenChatbot')}</span>
-            </button>
-          </div>
         </aside>
       </div>
     </div>

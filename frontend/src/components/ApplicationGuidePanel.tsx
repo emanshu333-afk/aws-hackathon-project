@@ -352,7 +352,7 @@ export function ApplicationGuidePanel({
                   ? 'var(--bg-sage)'
                   : 'var(--sheet-sunk)',
                 border: customResponse.foundInSources
-                  ? '1px solid #c9e4d2'
+                  ? '1px solid color-mix(in srgb, var(--eligible) 28%, transparent)'
                   : '1px solid var(--border-strong)',
                 fontSize: '0.88rem',
               }}

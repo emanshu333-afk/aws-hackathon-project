@@ -63,8 +63,8 @@ Every endpoint below is verified against the running backend by `backend/tests/h
 
 - `GET /api/v1` — API entry: name, version, health/meta links, docs links (development), System Lab link (demo mode only). Example: `root.json`.
 - `GET /api/v1/health` — liveness `{status:"up"}`. Also `GET /health` and `GET /ready` (database check, 503 if down) at the server root.
-- `GET /api/v1/meta` — languages, profile **field catalog** (type, label, question, enum values, correctable), states, feature flags, integrations, `billing {provider, sandbox}`. Build profile forms from this. Example: `meta.json`.
-- `GET /api/v1/schemes?category=&search=` — published schemes with verification info, application window, benefits. Example: `schemes-list.json`.
+- `GET /api/v1/meta` — languages, profile **field catalog** (type, label, question, enum values, correctable), covered `countries` (only countries with actual coverage), participating `institutions` (banks for bank-enrolled schemes), `states`, feature flags, integrations, `billing {provider, sandbox}`. Build profile forms and location/bank selectors from this. Example: `meta.json`.
+- `GET /api/v1/schemes?category=&search=` — published schemes with verification info, application window, benefits, `bankEnrolled`, `worthCheckingReason`, and `worthCheckingNow[]` (omitted/empty when no scheme has a verified closing date or open window). Example: `schemes-list.json`.
 - `GET /api/v1/schemes/{id}` — detail: rules with official citations, documents (alternatives, how to get), procedure, compatibility, caveats. Example: `scheme-detail.json`.
 - `POST /api/v1/schemes/{id}/freshness` — live re-check of the official page (cached; never changes rules). Body: none.
 - `GET /api/v1/schemes/{id}/open-data` — related data.gov.in datasets (may be unavailable without a key).
@@ -182,3 +182,9 @@ Bodies: approve/reject/human-verify `{ "notes"? }`; ingestion `{ "urls"?: ["http
 - `GET /api/v1/auth/google/config`: public `{enabled, clientId}` within the normal response envelope.
 - `POST /api/v1/auth/google`: JSON `{credential}` from Google Identity Services JavaScript callback. Requires an explicitly allowed Origin and `X-Requested-With: tech4society`. Send cookies with credentials include. Returns the existing login `{user, accessToken, expiresIn}` shape and rotating refresh-cookie session. This is not Google's direct form-post redirect endpoint.
 - Missing GOOGLE_CLIENT_ID: 503 GOOGLE_NOT_CONFIGURED. Invalid Google token: 401. Existing email with another identity: 409 ACCOUNT_LINK_REQUIRED; use the original login method. No automatic account linking.
+
+Community comments
+
+- `GET /api/v1/schemes/{id}/comments` reads the latest 50 comments.
+- `POST /api/v1/schemes/{id}/comments` posts a signed-in user's comment (2 to 800 characters).
+- `DELETE /api/v1/schemes/{id}/comments/{commentId}` removes a comment owned by the signed-in user.

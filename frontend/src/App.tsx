@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { motion, useReducedMotion } from 'motion/react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   DEMO_PROFILES,
   REVIEW_QUEUE_FIXTURES,
@@ -11,6 +11,7 @@ import {
 } from './services/yojanaApi';
 import {
   describeApiError,
+  FairShareApiError,
   fairshareApi,
 } from './lib/fairshareApi';
 import {
@@ -27,6 +28,7 @@ import type {
   ApplicationRecord,
   BackendUser,
   BillingStatusResponse,
+  CatalogEntry,
   DashboardResponse,
   DocumentChecklistResponse,
   DocumentValidityItem,
@@ -36,6 +38,7 @@ import type {
   ProfileQuestionItem,
   SchemesListResponse,
 } from './types/backend';
+import type { HelpNeedId } from './utils/discovery';
 import type {
   AuthSession,
   CitizenProfile,
@@ -47,29 +50,58 @@ import type {
 } from './types/yojana';
 import { AppShell, type ActiveRoute } from './components/AppShell';
 import { SignInScreen } from './components/SignInScreen';
-import { OnboardingTour } from './components/OnboardingTour';
 import { DashboardView } from './components/DashboardView';
-import { EvidenceSheet, type EvidenceTab } from './components/EvidenceSheet';
 import { DocumentPathView } from './components/DocumentPathView';
-import { ProfileDrawer } from './components/ProfileDrawer';
-import { DirectLookupView } from './components/DirectLookupView';
-import { DesignLabView } from './components/DesignLabView';
+import { EvidenceSheet, type EvidenceTab } from './components/EvidenceSheet';
 import { SettingsView } from './components/SettingsView';
-import { RuleReviewView } from './components/RuleReviewView';
-import { ScamDetectorView } from './components/ScamDetectorView';
-import { PortfolioView } from './components/PortfolioView';
-import { FamilyView } from './components/FamilyView';
-import { NotificationsView } from './components/NotificationsView';
-import { PricingCheckoutView } from './components/PricingCheckoutView';
 import {
   ArchPortalOverlay,
   type PortalTransitionPayload,
 } from './components/ArchPortalOverlay';
 import type { ArchJourneyStep } from './utils/archGeometry';
-import { NewlyEligibleDialog } from './components/NewlyEligibleDialog';
-import { CommandPalette } from './components/CommandPalette';
-import { SaathiDrawer } from './components/SaathiDrawer';
-import { LiveCatalogPanel } from './components/LiveCatalogPanel';
+
+const OnboardingTour = lazy(() =>
+  import('./components/OnboardingTour').then((m) => ({ default: m.OnboardingTour }))
+);
+const ProfileDrawer = lazy(() =>
+  import('./components/ProfileDrawer').then((m) => ({ default: m.ProfileDrawer }))
+);
+const DirectLookupView = lazy(() =>
+  import('./components/DirectLookupView').then((m) => ({ default: m.DirectLookupView }))
+);
+const DesignLabView = lazy(() =>
+  import('./components/DesignLabView').then((m) => ({ default: m.DesignLabView }))
+);
+const RuleReviewView = lazy(() =>
+  import('./components/RuleReviewView').then((m) => ({ default: m.RuleReviewView }))
+);
+const ScamDetectorView = lazy(() =>
+  import('./components/ScamDetectorView').then((m) => ({ default: m.ScamDetectorView }))
+);
+const PortfolioView = lazy(() =>
+  import('./components/PortfolioView').then((m) => ({ default: m.PortfolioView }))
+);
+const FamilyView = lazy(() =>
+  import('./components/FamilyView').then((m) => ({ default: m.FamilyView }))
+);
+const NotificationsView = lazy(() =>
+  import('./components/NotificationsView').then((m) => ({ default: m.NotificationsView }))
+);
+const PricingCheckoutView = lazy(() =>
+  import('./components/PricingCheckoutView').then((m) => ({ default: m.PricingCheckoutView }))
+);
+const NewlyEligibleDialog = lazy(() =>
+  import('./components/NewlyEligibleDialog').then((m) => ({ default: m.NewlyEligibleDialog }))
+);
+const CommandPalette = lazy(() =>
+  import('./components/CommandPalette').then((m) => ({ default: m.CommandPalette }))
+);
+const SaathiDrawer = lazy(() =>
+  import('./components/SaathiDrawer').then((m) => ({ default: m.SaathiDrawer }))
+);
+const LiveCatalogPanel = lazy(() =>
+  import('./components/LiveCatalogPanel').then((m) => ({ default: m.LiveCatalogPanel }))
+);
 
 const LANG_STORAGE_KEY = 'fairshare_lang';
 const TEXT_SCALE_KEY = 'fairshare_text_scale';
@@ -111,10 +143,71 @@ interface HashLocationState {
 
 const PUBLIC_API_ROUTES = new Set<ActiveRoute>([
   'lookup',
+  'saathi',
   'scam-detector',
   'pricing',
   'design-lab',
+  'not-found',
 ]);
+
+const ROUTE_META: Record<ActiveRoute, { title: string; description: string }> = {
+  matches: {
+    title: 'FairShare — Dashboard & Scheme Matches',
+    description: 'View government schemes you qualify for, backed by official .gov.in and .nic.in rules.',
+  },
+  lookup: {
+    title: 'Find Schemes — FairShare',
+    description: 'Search and filter central and state government schemes with verified official citations.',
+  },
+  documents: {
+    title: 'My Documents — FairShare',
+    description: 'Track required documents, verify readiness, and upload supporting records privately.',
+  },
+  portfolio: {
+    title: 'My Benefits & Conflicts — FairShare',
+    description: 'Inspect compatible benefits, conflict rules, and household benefit totals.',
+  },
+  saathi: {
+    title: 'Saathi AI Assistant — FairShare',
+    description: 'Ask Saathi about scheme eligibility, documents, and official application steps.',
+  },
+  'scam-detector': {
+    title: 'Scam Scheme Detector — FairShare',
+    description: 'Verify forwarded scheme links and messages against official .gov.in and .nic.in portals.',
+  },
+  notifications: {
+    title: 'Alerts — FairShare',
+    description: 'Track scheme rule changes, deadlines, and eligibility updates.',
+  },
+  pricing: {
+    title: 'Plans & Pro — FairShare',
+    description: 'Compare FairShare Free and FairShare Plus plans for families and higher AI limits.',
+  },
+  profile: {
+    title: 'My Profile — FairShare',
+    description: 'Update your household, income, occupation, and state details for accurate scheme matching.',
+  },
+  family: {
+    title: 'Family Profiles — FairShare',
+    description: 'Manage household members and check scheme eligibility across your family.',
+  },
+  settings: {
+    title: 'Settings & Sources — FairShare',
+    description: 'Manage language, text size, data mode, and official government source details.',
+  },
+  'design-lab': {
+    title: 'Design Lab — FairShare',
+    description: 'Inspect FairShare typography, tokens, and accessibility contrast.',
+  },
+  review: {
+    title: 'Rule Review Queue — FairShare',
+    description: 'Audit and approve extracted scheme eligibility rules against official citations.',
+  },
+  'not-found': {
+    title: 'Page Not Found (404) — FairShare',
+    description: 'The requested FairShare page could not be found. Return to your dashboard or search schemes.',
+  },
+};
 
 function parseLocation(): HashLocationState {
   const path = window.location.pathname.replace(/\/+$/, '');
@@ -126,13 +219,14 @@ function parseLocation(): HashLocationState {
   const schemeId = params.get('scheme');
   const rawTab = params.get('tab');
   const tab: EvidenceTab =
-    rawTab === 'need' || rawTab === 'apply' ? rawTab : 'why';
+    rawTab === 'need' || rawTab === 'apply' || rawTab === 'comments' ? rawTab : 'why';
   const rawRoute = params.get('route');
 
   let route: ActiveRoute = 'matches';
   if (path === '/design-lab' || rawRoute === 'design-lab') route = 'design-lab';
   else if (path === '/review' || rawRoute === 'review') route = 'review';
   else if (path === '/settings' || rawRoute === 'settings') route = 'settings';
+  else if (path === '/saathi' || rawRoute === 'saathi') route = 'saathi';
   else if (rawRoute === 'scam-detector') route = 'scam-detector';
   else if (rawRoute === 'documents') route = 'documents';
   else if (rawRoute === 'lookup') route = 'lookup';
@@ -141,6 +235,8 @@ function parseLocation(): HashLocationState {
   else if (rawRoute === 'family') route = 'family';
   else if (rawRoute === 'notifications') route = 'notifications';
   else if (rawRoute === 'pricing') route = 'pricing';
+  else if (rawRoute === 'matches') route = 'matches';
+  else if ((path && path !== '' && path !== '/index.html') || rawRoute) route = 'not-found';
 
   const docId = params.get('doc');
   return { screen: 'app', route, schemeId, tab, docId };
@@ -171,7 +267,22 @@ export function App() {
   const [mode, setMode] = useState<DataMode>(readDefaultMode);
 
   const [loc, setLoc] = useState<HashLocationState>(() => parseLocation());
-  const [publicGuestBrowsing, setPublicGuestBrowsing] = useState(false);
+  const [publicGuestBrowsing, setPublicGuestBrowsing] = useState(true);
+  const [selectedCountry, setSelectedCountry] = useState<string>('IN');
+  const [unsupportedCountry, setUnsupportedCountry] = useState<string | null>(() => {
+    try {
+      const hash = window.location.hash.replace(/^#/, '');
+      const c = new URLSearchParams(hash).get('country');
+      return c && c.toUpperCase() !== 'IN' ? c : null;
+    } catch {
+      return null;
+    }
+  });
+  const [selectedState, setSelectedState] = useState<string>('');
+  const [selectedBank, setSelectedBank] = useState<string>('');
+  const [selectedNeed, setSelectedNeed] = useState<HelpNeedId>('all');
+  const [catalogItems, setCatalogItems] = useState<CatalogEntry[]>([]);
+  const [saathiPendingPrompt, setSaathiPendingPrompt] = useState<{ id: string; text: string } | null>(null);
 
   const [session, setSession] = useState<AuthSession>(() =>
     readDefaultMode() === 'demo'
@@ -288,6 +399,7 @@ export function App() {
 
   const [cmdOpen, setCmdOpen] = useState(false);
   const [saathiOpen, setSaathiOpen] = useState(false);
+  const [saathiReturnRoute, setSaathiReturnRoute] = useState<ActiveRoute>('matches');
   const [saathiFocusedScheme, setSaathiFocusedScheme] =
     useState<SchemeRecommendation | null>(null);
   const [saathiMemberId, setSaathiMemberId] = useState('');
@@ -303,6 +415,22 @@ export function App() {
   }, []);
 
   useEffect(() => clearPortalTimers, [clearPortalTimers]);
+
+  useEffect(() => {
+    const meta =
+      loc.screen === 'signin'
+        ? {
+            title: 'Sign in — FairShare',
+            description:
+              'Sign in to FairShare to discover government schemes you qualify for, inspect official citations, and manage your document checklist.',
+          }
+        : ROUTE_META[loc.route] ?? ROUTE_META.matches;
+    document.title = meta.title;
+    const descEl = document.querySelector('meta[name="description"]');
+    if (descEl) {
+      descEl.setAttribute('content', meta.description);
+    }
+  }, [loc.screen, loc.route]);
 
   const startTubeTransition = useCallback(
     (step: ArchJourneyStep, rect: DOMRect | null, executeNavigation: () => void) => {
@@ -441,6 +569,13 @@ export function App() {
         if (!cancelled) {
           setSchemesList(s);
           setBackendReachable(true);
+          // Load optional unverified catalog items after primary matches/schemes settle.
+          void fairshareApi.catalog
+            .list({ page: 1, pageSize: 20 })
+            .then((cat) => {
+              if (!cancelled) setCatalogItems(cat.items ?? []);
+            })
+            .catch(() => {});
         }
         return s;
       }),
@@ -908,6 +1043,44 @@ export function App() {
     }
   };
 
+  const handleAttemptGoogleSignIn = async (credential: string) => {
+    setIsAuthSubmitting(true);
+    setAuthError(null);
+    setAuthFieldErrors({});
+    try {
+      await fairshareApi.auth.googleLogin(credential);
+      setBackendReachable(true);
+      setMode('api');
+      setPublicGuestBrowsing(false);
+      await loadBackendSessionData();
+      navigate({
+        screen: 'app',
+        route: 'matches',
+        schemeId: null,
+        tab: 'why',
+        docId: null,
+      });
+    } catch (err) {
+      if (err instanceof FairShareApiError) {
+        if (err.code === 'ACCOUNT_LINK_REQUIRED') {
+          setAuthError('An account with this email already exists. Please sign in with your password.');
+          return;
+        }
+        if (err.status === 401) {
+          setAuthError('Google sign-in could not be verified. Please try signing in again.');
+          return;
+        }
+        if (err.status === 503) {
+          setAuthError('Google sign-in is temporarily unavailable. You can still sign in with your password.');
+          return;
+        }
+      }
+      setAuthError(describeApiError(err).text);
+    } finally {
+      setIsAuthSubmitting(false);
+    }
+  };
+
   const handleAttemptBackendRegister = async (
     name: string,
     email: string,
@@ -938,30 +1111,13 @@ export function App() {
     }
   };
 
-  const handleAttemptGoogleSignIn = async (credential: string) => {
-    setIsAuthSubmitting(true);
-    setAuthError(null);
-    setAuthFieldErrors({});
-    try {
-      await fairshareApi.auth.google(credential);
-      setBackendReachable(true);
-      setMode('api');
-      setPublicGuestBrowsing(false);
-      await loadBackendSessionData();
-      navigate({
-        screen: 'app',
-        route: 'matches',
-        schemeId: null,
-        tab: 'why',
-        docId: null,
-      });
-    } catch (err) {
-      const desc = describeApiError(err);
-      setAuthError(desc.text);
-    } finally {
-      setIsAuthSubmitting(false);
-    }
-  };
+  const displayHighlights = backendDashboard?.worthCheckingNow?.flatMap(item => {
+    const scheme = schemesList?.items.find(s => s.id === item.schemeId);
+    if (!scheme) return [];
+    return [{ id: scheme.id, name: scheme.name, sourceUrl: item.citation?.url ?? scheme.sourceUrl,
+      closingDate: item.reason === 'DEADLINE_APPROACHING' ? item.date : null,
+      reason: item.reason === 'DEADLINE_APPROACHING' ? 'Application deadline approaching' : 'Newly matched to your profile' }];
+  }) ?? schemesList?.worthCheckingNow ?? [];
 
   const handleSignOut = async () => {
     if (mode === 'api' && session.authenticated && !session.isDemoSession) {
@@ -970,8 +1126,25 @@ export function App() {
     setBackendUser(null);
     setBackendDashboard(null);
     setRecommendations(null);
+    setBackendProfileFacts({});
+    setBackendClarifications([]);
+    setBackendDocValidity([]);
+    setNextQuestions([]);
+    setBackendChecklist(null);
+    setBackendApplications([]);
+    setNewlyEligiblePopupItems([]);
+    setAnonRecommendations(null);
     setBillingStatus(null);
     setUnreadNotifications(0);
+    setSelectedBank('');
+    setSelectedNeed('all');
+    try {
+      window.sessionStorage.removeItem('fairshare_lookup_query');
+      window.sessionStorage.removeItem('fairshare_lookup_scroll');
+      window.sessionStorage.removeItem('fairshare_saathi_greeted');
+    } catch {
+      // ignore storage errors
+    }
     setPublicGuestBrowsing(false);
     try {
       window.sessionStorage.removeItem('fs-catalog-filters-v1');
@@ -1207,19 +1380,33 @@ export function App() {
         }}
         onOpenCommandPalette={() => setCmdOpen(true)}
         onOpenSaathi={() => {
+          if (loc.route !== 'saathi') setSaathiReturnRoute(loc.route);
           setSaathiMemberId('');
           setSaathiFocusedScheme(openScheme ?? recommendations?.matches[0] ?? null);
-          setSaathiOpen(true);
+          setSaathiOpen(false);
+          navigate({ screen: 'app', route: 'saathi', schemeId: null, tab: 'why', docId: null });
         }}
+        saathiOpen={saathiOpen}
+        hasActiveScheme={Boolean(openScheme)}
+        selectedState={selectedState}
+        hasUnconfirmedCondition={Boolean(
+          openScheme?.conditions.some((c) => c.status === 'unconfirmed') ||
+            recommendations?.nonRecommendableSchemes.some((s) =>
+              s.conditions.some((c) => c.status === 'unconfirmed')
+            )
+        )}
         onSignOut={() => void handleSignOut()}
       >
-        <motion.div
-          key={openScheme ? `scheme-${openScheme.schemeId}` : `route-${loc.route}`}
-          className={!openScheme && loc.route !== 'matches' ? 'page-surface' : undefined}
-          initial={shouldReduceMotion ? false : { opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: shouldReduceMotion ? 0 : 0.22, ease: [0.2, 0.8, 0.2, 1] }}
-        >
+        <AnimatePresence initial={false}>
+          <motion.div
+            key={openScheme ? `scheme-${openScheme.schemeId}` : `route-${loc.route}`}
+            className={!openScheme && loc.route !== 'matches' && loc.route !== 'saathi' ? 'page-surface' : undefined}
+            style={!openScheme && loc.route === 'saathi' ? { flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column' } : undefined}
+            initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: shouldReduceMotion ? 0 : 0.22, ease: [0.2, 0, 0, 1] }}
+          >
+          <Suspense fallback={<div style={{ minHeight: '220px' }} aria-busy="true" />}>
           {openScheme ? (
             <EvidenceSheet
               lang={lang}
@@ -1252,11 +1439,111 @@ export function App() {
               onConfirmExtractedValue={handleConfirmExtractedValue}
               onAcknowledgeEvent={handleAcknowledgeEvent}
               onAskAboutScheme={(target) => {
+                if (loc.route !== 'saathi') setSaathiReturnRoute(loc.route);
                 setSaathiMemberId('');
                 setSaathiFocusedScheme(target);
-                setSaathiOpen(true);
+                setSaathiOpen(false);
+                navigate({ screen: 'app', route: 'saathi', schemeId: null, tab: 'why', docId: null });
               }}
             />
+          ) : loc.route === 'saathi' ? (
+            <SaathiDrawer
+              key={['page', session.authenticated, activeProfile.id, saathiMemberId].join('|')}
+              open
+              variant="page"
+              lang={lang}
+              mode={mode}
+              authenticated={session.authenticated}
+              isDemoSession={session.isDemoSession}
+              profile={activeProfile}
+              recommendations={recommendations}
+              focusedScheme={saathiFocusedScheme}
+              initialMemberId={saathiMemberId}
+              pendingPrompt={saathiPendingPrompt}
+              onPendingPromptConsumed={() => setSaathiPendingPrompt(null)}
+              onOpenProfile={() =>
+                navigate({ screen: 'app', route: 'profile', schemeId: null, tab: 'why', docId: null })
+              }
+              onOpenPricing={() =>
+                navigate({
+                  screen: 'app',
+                  route: 'pricing',
+                  schemeId: null,
+                  tab: 'why',
+                  docId: null,
+                })
+              }
+              onBillingUpdated={setBillingStatus}
+              onClose={() =>
+                navigate({
+                  screen: 'app',
+                  route: saathiReturnRoute === 'saathi' ? 'matches' : saathiReturnRoute,
+                  schemeId: null,
+                  tab: 'why',
+                  docId: null,
+                })
+              }
+              onOpenScheme={(schemeId, tab = 'why', docId) =>
+                navigate({
+                  screen: 'app',
+                  route: 'saathi',
+                  schemeId,
+                  tab,
+                  docId: docId ?? null,
+                })
+              }
+              onStartTour={() => {
+                navigate({
+                  screen: 'app',
+                  route: 'matches',
+                  schemeId: null,
+                  tab: 'why',
+                  docId: null,
+                });
+                setTourOpen(true);
+              }}
+            />
+          ) : loc.route === 'not-found' ? (
+            <section className="not-found-card" aria-labelledby="not-found-heading">
+              <span className="not-found-code">404</span>
+              <h1 id="not-found-heading" className="editorial-heading" style={{ fontSize: '1.75rem', margin: 0 }}>
+                {lang === 'hi'
+                  ? 'यह पृष्ठ उपलब्ध नहीं है'
+                  : lang === 'pa'
+                    ? 'ਇਹ ਪੰਨਾ ਉਪਲਬਧ ਨਹੀਂ ਹੈ'
+                    : 'Page not found'}
+              </h1>
+              <p style={{ margin: 0, color: 'var(--ink-secondary)', maxWidth: '42ch' }}>
+                {lang === 'hi'
+                  ? 'आप जिस लिंक या मार्ग पर गए हैं वह मौजूद नहीं है। नीचे दिए गए विकल्पों से वापस जाएँ।'
+                  : lang === 'pa'
+                    ? 'ਜਿਸ ਲਿੰਕ ਜਾਂ ਰਸਤੇ ਤੇ ਤੁਸੀਂ ਗਏ ਹੋ ਉਹ ਮੌਜੂਦ ਨਹੀਂ ਹੈ। ਹੇਠਾਂ ਦਿੱਤੇ ਵਿਕਲਪਾਂ ਨਾਲ ਵਾਪਸ ਜਾਓ।'
+                    : 'The link or route you visited does not exist. Return to your dashboard, browse schemes, or ask Saathi.'}
+              </p>
+              <div className="not-found-actions">
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => navigate({ screen: 'app', route: 'matches', schemeId: null, tab: 'why', docId: null })}
+                >
+                  {lang === 'hi' ? 'डैशबोर्ड पर जाएँ' : lang === 'pa' ? 'ਡੈਸ਼ਬੋਰਡ ਤੇ ਜਾਓ' : 'Go to Dashboard'}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => navigate({ screen: 'app', route: 'lookup', schemeId: null, tab: 'why', docId: null })}
+                >
+                  {lang === 'hi' ? 'योजनाएँ खोजें' : lang === 'pa' ? 'ਸਕੀਮਾਂ ਖੋਜੋ' : 'Find schemes'}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={() => navigate({ screen: 'app', route: 'saathi', schemeId: null, tab: 'why', docId: null })}
+                >
+                  {lang === 'hi' ? 'साथी AI से पूछें' : lang === 'pa' ? 'ਸਾਥੀ AI ਨੂੰ ਪੁੱਛੋ' : 'Ask Saathi AI'}
+                </button>
+              </div>
+            </section>
           ) : loc.route === 'design-lab' ? (
             <DesignLabView
               lang={lang}
@@ -1388,9 +1675,11 @@ export function App() {
                 })
               }
               onOpenSaathiForMember={(memberId) => {
+                if (loc.route !== 'saathi') setSaathiReturnRoute(loc.route);
                 setSaathiMemberId(memberId);
                 setSaathiFocusedScheme(recommendations?.matches[0] ?? null);
-                setSaathiOpen(true);
+                setSaathiOpen(false);
+                navigate({ screen: 'app', route: 'saathi', schemeId: null, tab: 'why', docId: null });
               }}
               onRequireSignIn={() =>
                 navigate({
@@ -1534,11 +1823,28 @@ export function App() {
               apiError={apiError}
               recommendations={recommendations}
               backendSchemes={schemesList?.items ?? []}
+              catalogItems={catalogItems}
+              worthCheckingNow={displayHighlights}
+              meta={backendMeta}
+              selectedState={selectedState}
+              onChangeState={setSelectedState}
+              selectedBank={selectedBank}
+              onChangeBank={setSelectedBank}
+              selectedNeed={selectedNeed}
+              onChangeNeed={setSelectedNeed}
               needsInfoSchemeIds={needsInfoSchemeIds}
               eligibleToConfirmIds={eligibleToConfirmIds}
               likedSchemeIds={activeLikedIds}
               onToggleLikeScheme={(id) => void handleToggleLikeScheme(id)}
               onStartAnonymousCheck={handleStartSomeoneElse}
+              onAskSaathiText={(question, scheme) => {
+                if (loc.route !== 'saathi') setSaathiReturnRoute(loc.route);
+                setSaathiFocusedScheme(scheme ?? null);
+                setSaathiMemberId('');
+                setSaathiPendingPrompt({ id: `ask-${Date.now()}`, text: question });
+                setSaathiOpen(false);
+                navigate({ screen: 'app', route: 'saathi', schemeId: null, tab: 'why', docId: null });
+              }}
               onRetryApi={() => void fairshareApi.schemes.list().then((s) => { setSchemesList(s); setBackendReachable(true); setApiError(null); }).catch((e) => setApiError(describeApiError(e).text))}
               onSwitchToDemo={() => {
                 setMode('demo');
@@ -1626,7 +1932,6 @@ export function App() {
               authenticated={session.authenticated}
               isDemoSession={session.isDemoSession}
               eligibleToConfirmIds={eligibleToConfirmIds}
-              worthCheckingNow={mode === 'api' ? backendDashboard?.worthCheckingNow : undefined}
               profile={activeProfile}
               isTemporaryProfile={isTemporaryProfile}
               recommendations={recommendations}
@@ -1637,6 +1942,35 @@ export function App() {
               hostelPromptDismissed={activeHostelDismissed}
               activePortalStep={portalTransition?.step ?? null}
               onStartTubeTransition={startTubeTransition}
+              meta={backendMeta}
+              selectedCountry={selectedCountry}
+              onChangeCountry={setSelectedCountry}
+              unsupportedCountry={unsupportedCountry}
+              onCheckUnsupportedCountry={setUnsupportedCountry}
+              selectedState={selectedState}
+              onChangeState={setSelectedState}
+              selectedBank={selectedBank}
+              onChangeBank={setSelectedBank}
+              selectedNeed={selectedNeed}
+              onSelectNeed={(need) => {
+                setSelectedNeed(need);
+                navigate({
+                  screen: 'app',
+                  route: 'lookup',
+                  schemeId: null,
+                  tab: 'why',
+                  docId: null,
+                });
+              }}
+              worthCheckingNow={displayHighlights}
+              onAskSaathiText={(question, scheme) => {
+                if (loc.route !== 'saathi') setSaathiReturnRoute(loc.route);
+                setSaathiFocusedScheme(scheme ?? null);
+                setSaathiMemberId('');
+                setSaathiPendingPrompt({ id: `ask-${Date.now()}`, text: question });
+                setSaathiOpen(false);
+                navigate({ screen: 'app', route: 'saathi', schemeId: null, tab: 'why', docId: null });
+              }}
               onRetryApi={() =>
                 mode === 'api' && session.authenticated && !session.isDemoSession
                   ? void loadBackendSessionData()
@@ -1705,9 +2039,11 @@ export function App() {
                 })
               }
               onOpenSaathi={(target) => {
+                if (loc.route !== 'saathi') setSaathiReturnRoute(loc.route);
                 setSaathiMemberId('');
                 setSaathiFocusedScheme(target ?? recommendations?.matches[0] ?? null);
-                setSaathiOpen(true);
+                setSaathiOpen(false);
+                navigate({ screen: 'app', route: 'saathi', schemeId: null, tab: 'why', docId: null });
               }}
               onEditProfile={() =>
                 navigate({
@@ -1722,112 +2058,126 @@ export function App() {
             />
             </div>
           )}
-        </motion.div>
+          </Suspense>
+          </motion.div>
+        </AnimatePresence>
       </AppShell>
 
       <ArchPortalOverlay lang={lang} transition={portalTransition} />
 
-      <OnboardingTour
-        open={tourOpen}
-        lang={lang}
-        onClose={handleTourClose}
-        returnFocusTo={tourReturnFocus}
-      />
+      <Suspense fallback={null}>
+        {tourOpen && (
+          <OnboardingTour
+            open={tourOpen}
+            lang={lang}
+            onClose={handleTourClose}
+            returnFocusTo={tourReturnFocus}
+          />
+        )}
 
-      <CommandPalette
-        open={cmdOpen}
-        lang={lang}
-        schemes={allSchemes}
-        onClose={() => setCmdOpen(false)}
-        onSelectRoute={(route) =>
-          navigate({
-            screen: 'app',
-            route,
-            schemeId: null,
-            tab: 'why',
-            docId: null,
-          })
-        }
-        onSelectScheme={(schemeId) =>
-          navigate({
-            screen: 'app',
-            route: loc.route,
-            schemeId,
-            tab: 'why',
-            docId: null,
-          })
-        }
-      />
+        {cmdOpen && (
+          <CommandPalette
+            open={cmdOpen}
+            lang={lang}
+            schemes={allSchemes}
+            onClose={() => setCmdOpen(false)}
+            onSelectRoute={(route) =>
+              navigate({
+                screen: 'app',
+                route,
+                schemeId: null,
+                tab: 'why',
+                docId: null,
+              })
+            }
+            onSelectScheme={(schemeId) =>
+              navigate({
+                screen: 'app',
+                route: loc.route,
+                schemeId,
+                tab: 'why',
+                docId: null,
+              })
+            }
+          />
+        )}
 
-      <SaathiDrawer
-        key={[session.authenticated, activeProfile.id, saathiMemberId].join("|")}
-        open={saathiOpen}
-        lang={lang}
-        mode={mode}
-        authenticated={session.authenticated}
-        isDemoSession={session.isDemoSession}
-        profile={activeProfile}
-        recommendations={recommendations}
-        focusedScheme={saathiFocusedScheme}
-        initialMemberId={saathiMemberId}
-        onOpenProfile={() => {
-          setSaathiOpen(false);
-          navigate({ screen: 'app', route: 'profile', schemeId: null, tab: 'why', docId: null });
-        }}
-        onOpenPricing={() =>
-          navigate({
-            screen: 'app',
-            route: 'pricing',
-            schemeId: null,
-            tab: 'why',
-            docId: null,
-          })
-        }
-        onBillingUpdated={setBillingStatus}
-        onClose={() => setSaathiOpen(false)}
-        onOpenScheme={(schemeId, tab = 'why', docId) =>
-          navigate({
-            screen: 'app',
-            route: loc.route,
-            schemeId,
-            tab,
-            docId: docId ?? null,
-          })
-        }
-        onStartTour={() => {
-          navigate({
-            screen: 'app',
-            route: 'matches',
-            schemeId: null,
-            tab: 'why',
-            docId: null,
-          });
-          setTourOpen(true);
-        }}
-      />
+        {saathiOpen && (
+          <SaathiDrawer
+            key={[session.authenticated, activeProfile.id, saathiMemberId].join("|")}
+            open={saathiOpen}
+            lang={lang}
+            mode={mode}
+            authenticated={session.authenticated}
+            isDemoSession={session.isDemoSession}
+            profile={activeProfile}
+            recommendations={recommendations}
+            focusedScheme={saathiFocusedScheme}
+            initialMemberId={saathiMemberId}
+            pendingPrompt={saathiPendingPrompt}
+            onPendingPromptConsumed={() => setSaathiPendingPrompt(null)}
+            onOpenProfile={() => {
+              setSaathiOpen(false);
+              navigate({ screen: 'app', route: 'profile', schemeId: null, tab: 'why', docId: null });
+            }}
+            onOpenPricing={() =>
+              navigate({
+                screen: 'app',
+                route: 'pricing',
+                schemeId: null,
+                tab: 'why',
+                docId: null,
+              })
+            }
+            onBillingUpdated={setBillingStatus}
+            onClose={() => setSaathiOpen(false)}
+            onOpenScheme={(schemeId, tab = 'why', docId) =>
+              navigate({
+                screen: 'app',
+                route: loc.route,
+                schemeId,
+                tab,
+                docId: docId ?? null,
+              })
+            }
+            onStartTour={() => {
+              navigate({
+                screen: 'app',
+                route: 'matches',
+                schemeId: null,
+                tab: 'why',
+                docId: null,
+              });
+              setTourOpen(true);
+            }}
+          />
+        )}
 
-      <NewlyEligibleDialog
-        open={Boolean(newlyEligibleScheme)}
-        lang={lang}
-        scheme={newlyEligibleScheme}
-        onSeeHowToApply={(schemeId) => {
-          markPopupSchemeSeen(schemeId, backendPopupFirst?.id);
-          setNewlyEligibleDismissed(true);
-          navigate({
-            screen: 'app',
-            route: 'matches',
-            schemeId,
-            tab: 'apply',
-            docId: null,
-          });
-        }}
-        onRemindLater={() => {
-          if (newlyEligibleScheme) {
-            markPopupSchemeSeen(newlyEligibleScheme.schemeId, backendPopupFirst?.id);
-          }
-          setNewlyEligibleDismissed(true);
-        }}
-      />
+        {Boolean(newlyEligibleScheme) && (
+          <NewlyEligibleDialog
+            open={Boolean(newlyEligibleScheme)}
+            lang={lang}
+            scheme={newlyEligibleScheme}
+            onSeeHowToApply={(schemeId) => {
+              markPopupSchemeSeen(schemeId, backendPopupFirst?.id);
+              setNewlyEligibleDismissed(true);
+              navigate({
+                screen: 'app',
+                route: 'matches',
+                schemeId,
+                tab: 'apply',
+                docId: null,
+              });
+            }}
+            onRemindLater={() => {
+              if (newlyEligibleScheme) {
+                markPopupSchemeSeen(newlyEligibleScheme.schemeId, backendPopupFirst?.id);
+              }
+              setNewlyEligibleDismissed(true);
+            }}
+          />
+        )}
+      </Suspense>
     </>
   );
 }

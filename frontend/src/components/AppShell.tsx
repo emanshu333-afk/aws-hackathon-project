@@ -28,11 +28,13 @@ import { useState, type ReactNode } from 'react';
 import type { CitizenProfile, DataMode, Language } from '../types/yojana';
 import { t } from '../i18n/translations';
 import { BrandMark } from './BrandMark';
+import { SaathiCompanion } from './SaathiCompanion';
 
 export type ActiveRoute =
   | 'matches'
   | 'documents'
   | 'lookup'
+  | 'saathi'
   | 'scam-detector'
   | 'portfolio'
   | 'family'
@@ -41,7 +43,8 @@ export type ActiveRoute =
   | 'profile'
   | 'settings'
   | 'design-lab'
-  | 'review';
+  | 'review'
+  | 'not-found';
 
 interface AppShellProps {
   lang: Language;
@@ -63,6 +66,10 @@ interface AppShellProps {
   onReplayTour: (triggerEl: HTMLElement | null) => void;
   onOpenCommandPalette: () => void;
   onOpenSaathi: () => void;
+  saathiOpen?: boolean;
+  hasActiveScheme?: boolean;
+  selectedState?: string;
+  hasUnconfirmedCondition?: boolean;
   onSignOut: () => void;
   children: ReactNode;
 }
@@ -103,7 +110,7 @@ const NAV: NavItem[] = [
   {
     id: 'documents',
     label: { en: 'My documents', hi: 'मेरे दस्तावेज़', pa: 'ਮੇਰੇ ਦਸਤਾਵੇਜ਼' },
-    short: { en: 'Papers', hi: 'काग़ज़', pa: 'ਕਾਗ਼ਜ਼' },
+    short: { en: 'Documents', hi: 'दस्तावेज़', pa: 'ਦਸਤਾਵੇਜ਼' },
     icon: <FileCheck2 size={20} aria-hidden="true" />,
     group: 'main',
     tourAnchor: 'documents',
@@ -114,6 +121,13 @@ const NAV: NavItem[] = [
     short: { en: 'Benefits', hi: 'लाभ', pa: 'ਲਾਭ' },
     icon: <Wallet size={20} aria-hidden="true" />,
     group: 'main',
+  },
+  {
+    id: 'saathi',
+    label: { en: 'Saathi AI', hi: 'साथी AI', pa: 'ਸਾਥੀ AI' },
+    short: { en: 'Saathi', hi: 'साथी', pa: 'ਸਾਥੀ' },
+    icon: <MessageCircle size={20} aria-hidden="true" />,
+    group: 'tools',
   },
   {
     id: 'scam-detector',
@@ -161,6 +175,10 @@ export function AppShell({
   onReplayTour,
   onOpenCommandPalette,
   onOpenSaathi,
+  saathiOpen = false,
+  hasActiveScheme = false,
+  selectedState = '',
+  hasUnconfirmedCondition = false,
   onSignOut,
   children,
 }: AppShellProps) {
@@ -222,7 +240,15 @@ export function AppShell({
   const moreIsCurrent = !BOTTOM.includes(activeRoute) && NAV.some((n) => n.id === activeRoute);
 
   return (
-    <div className="app-shell">
+    <div
+      className={[
+        'app-shell',
+        saathiOpen ? 'app-shell--saathi-open' : '',
+        activeRoute === 'saathi' ? 'app-shell--saathi' : '',
+      ]
+        .filter(Boolean)
+        .join(' ')}
+    >
       <a href="#main-content" className="skip-link">
         {t(lang, 'skipToContent')}
       </a>
@@ -393,36 +419,70 @@ export function AppShell({
           </div>
         </header>
 
-        <main id="main-content" className="content-stage" tabIndex={-1}>
-          {children}
-        </main>
+        <div className={activeRoute === 'saathi' ? 'app-scroll-region app-scroll-region--locked' : 'app-scroll-region'}>
+          <main
+            id="main-content"
+            className={activeRoute === 'saathi' ? 'content-stage content-stage--saathi' : 'content-stage'}
+            tabIndex={-1}
+          >
+            {activeRoute !== 'saathi' && (
+              <SaathiCompanion
+                lang={lang}
+                activeRoute={activeRoute}
+                hasActiveScheme={hasActiveScheme}
+                selectedState={selectedState}
+                hasUnconfirmedCondition={hasUnconfirmedCondition}
+                onOpenSaathi={onOpenSaathi}
+              />
+            )}
+            {children}
+          </main>
 
-        <footer className="app-footer">
-          <span>
-            {mode === 'demo' ? `${t(lang, 'demoProfileTag')}, ${t(lang, 'modeDemo')}` : `${planName || t(lang, 'modeApi')}`}
-          </span>
-          <small className="app-footer-credit">
-            {lang === 'hi' ? 'पृष्ठभूमि फ़ोटो: नया संसद भवन, संसदीय कार्य मंत्रालय' : lang === 'pa' ? 'ਪਿਛੋਕੜ ਫੋਟੋ: ਨਵਾਂ ਸੰਸਦ ਭਵਨ, ਸੰਸਦੀ ਮਾਮਲੇ ਮੰਤਰਾਲਾ' : 'Background photo: New Parliament Building, Ministry of Parliamentary Affairs'} ·{' '}
-            <a href="https://commons.wikimedia.org/wiki/File:Glimpses_of_the_new_Parliament_Building,_in_New_Delhi_(2).jpg" target="_blank" rel="noopener noreferrer">GODL-India</a>
-          </small>
-          <button type="button" className="btn-quiet-link" onClick={() => go('settings')}>
-            {lang === 'hi' ? 'डेटा व स्रोत विवरण' : lang === 'pa' ? 'ਡਾਟਾ ਅਤੇ ਸਰੋਤ ਵੇਰਵਾ' : 'About data & sources'}
-          </button>
-        </footer>
+          {activeRoute !== 'saathi' && (
+            <footer className="app-footer">
+              <div className="app-footer-meta">
+                <span>© {new Date().getFullYear()} FairShare</span>
+                <span aria-hidden="true">·</span>
+                <span>
+                  {mode === 'demo' ? `${t(lang, 'demoProfileTag')}, ${t(lang, 'modeDemo')}` : `${planName || t(lang, 'modeApi')}`}
+                </span>
+              </div>
+              <nav className="app-footer-links" aria-label="Footer navigation">
+                <button type="button" className="btn-quiet-link" onClick={() => go('lookup')}>
+                  {lang === 'hi' ? 'योजनाएँ' : lang === 'pa' ? 'ਸਕੀਮਾਂ' : 'Schemes'}
+                </button>
+                <button type="button" className="btn-quiet-link" onClick={() => go('saathi')}>
+                  {lang === 'hi' ? 'साथी AI' : lang === 'pa' ? 'ਸਾਥੀ AI' : 'Saathi AI'}
+                </button>
+                <button type="button" className="btn-quiet-link" onClick={() => go('scam-detector')}>
+                  {lang === 'hi' ? 'धोखाधड़ी जाँच' : lang === 'pa' ? 'ਧੋਖਾਧੜੀ ਜਾਂਚ' : 'Scam check'}
+                </button>
+                <button type="button" className="btn-quiet-link" onClick={() => go('pricing')}>
+                  {lang === 'hi' ? 'प्लान' : lang === 'pa' ? 'ਪਲਾਨ' : 'Plans'}
+                </button>
+                <button type="button" className="btn-quiet-link" onClick={() => go('settings')}>
+                  {lang === 'hi' ? 'डेटा व स्रोत विवरण' : lang === 'pa' ? 'ਡਾਟਾ ਅਤੇ ਸਰੋਤ ਵੇਰਵਾ' : 'About data & sources'}
+                </button>
+              </nav>
+            </footer>
+          )}
+        </div>
       </div>
 
-      {/* Saathi shortcut: the same place on every page */}
-      <motion.button
-        type="button"
-        className="saathi-fab"
-        onClick={onOpenSaathi}
-        initial={reduce ? false : { opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.22, delay: 0.4, ease: [0.22, 1, 0.36, 1] }}
-      >
-        <MessageCircle size={20} aria-hidden="true" />
-        <span>{t(lang, 'archOpenChatbot')}</span>
-      </motion.button>
+      {/* Saathi shortcut: the same place on every page except the dedicated Saathi page */}
+      {activeRoute !== 'saathi' && (
+        <motion.button
+          type="button"
+          className="saathi-fab"
+          onClick={onOpenSaathi}
+          initial={reduce ? false : { opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.22, delay: 0.4, ease: [0.22, 1, 0.36, 1] }}
+        >
+          <MessageCircle size={20} aria-hidden="true" />
+          <span>{t(lang, 'archOpenChatbot')}</span>
+        </motion.button>
+      )}
 
       {/* Phone bottom bar */}
       <nav

@@ -36,6 +36,7 @@ import type {
   FamilyEligibilityResponse,
   FamilyListResponse,
   FamilyMemberSummary,
+  GoogleAuthConfigResponse,
   HouseholdPlanResponse,
   MetaResponse,
   NewlyEligibleItem,
@@ -44,6 +45,8 @@ import type {
   OnboardingResponse,
   PathfinderResponse,
   PortfolioCompareResponse,
+  SchemeCommentItem,
+  SchemeCommentsResponse,
   PortfolioResponse,
   ProfileQuestionItem,
   ProfileUpdateResponse,
@@ -348,6 +351,14 @@ export function createFairShareClient({
         }>(`/schemes/${enc(id)}/freshness`, undefined, { auth: false }),
       openData: (id: string) =>
         get<unknown>(`/schemes/${enc(id)}/open-data`, { auth: false }),
+      comments: {
+        list: (id: string) =>
+          get<SchemeCommentsResponse>(`/schemes/${enc(id)}/comments`, { auth: false, retry: false }),
+        create: (id: string, body: string) =>
+          post<{ comment: SchemeCommentItem }>(`/schemes/${enc(id)}/comments`, { body }),
+        remove: (id: string, commentId: string) =>
+          del<{ deleted: boolean }>(`/schemes/${enc(id)}/comments/${enc(commentId)}`),
+      },
     },
 
     /** Live government catalogue (synchronised from official registers; served from the database). */
@@ -408,8 +419,8 @@ export function createFairShareClient({
         return d;
       },
       googleConfig: () =>
-        get<{ enabled: boolean; clientId: string | null }>('/auth/google/config', { auth: false }),
-      google: async (credential: string) => {
+        get<GoogleAuthConfigResponse>('/auth/google/config', { auth: false, retry: false }),
+      googleLogin: async (credential: string) => {
         const d = await post<AuthResponse>(
           '/auth/google',
           { credential },

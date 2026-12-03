@@ -13,20 +13,33 @@ interface BrandMarkProps {
  */
 export function FairShareEmblem({ size = 34 }: { size?: number }) {
   return (
-    <img
-      src="/fairshare-logo.jpg"
-      alt="FairShare"
+    <span
       aria-hidden="true"
       style={{
+        display: 'inline-flex',
         width: size,
         height: size,
-        objectFit: 'contain',
-        objectPosition: 'center top',
+        overflow: 'hidden',
         flexShrink: 0,
-        borderRadius: '6px',
+        borderRadius: '8px',
         background: '#fff',
       }}
-    />
+    >
+      <img
+        src="/fairshare-logo.jpg"
+        alt="FairShare"
+        aria-hidden="true"
+        style={{
+          width: '100%',
+          height: '134%',
+          objectFit: 'cover',
+          objectPosition: 'center top',
+          transform: 'scale(1.12)',
+          transformOrigin: 'center 16%',
+          display: 'block',
+        }}
+      />
+    </span>
   );
 }
 

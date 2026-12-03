@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { ArrowRight, Eye, EyeOff } from 'lucide-react';
 import type { DataMode, Language } from '../types/yojana';
-import { fairshareApi } from '../lib/fairshareApi';
+import type { GoogleAuthConfigResponse } from '../types/backend';
 import { t } from '../i18n/translations';
 import { BrandMark, FairShareEmblem } from './BrandMark';
+import { GoogleSignInButton } from './GoogleSignInButton';
 
 interface SignInScreenProps {
   lang: Language;
@@ -15,28 +16,12 @@ interface SignInScreenProps {
   onAttemptBackendSignIn: (identifier: string, passcode: string) => Promise<void>;
   onAttemptBackendRegister?: (name: string, email: string, password: string) => Promise<void>;
   onAttemptGoogleSignIn?: (credential: string) => Promise<void>;
+  googleConfigOverride?: GoogleAuthConfigResponse | null;
   onBrowsePublicTools?: () => void;
   backendReachable?: boolean | null;
   authError: string | null;
   authFieldErrors?: Record<string, string>;
   isSubmitting: boolean;
-}
-
-declare global {
-  interface Window {
-    google?: {
-      accounts?: {
-        id?: {
-          initialize: (opts: {
-            client_id: string;
-            callback: (res: { credential?: string }) => void;
-            auto_select?: boolean;
-          }) => void;
-          renderButton: (el: HTMLElement, opts: Record<string, unknown>) => void;
-        };
-      };
-    };
-  }
 }
 
 const PEEPS = [
@@ -92,6 +77,7 @@ export function SignInScreen({
   onAttemptBackendSignIn,
   onAttemptBackendRegister,
   onAttemptGoogleSignIn,
+  googleConfigOverride,
   onBrowsePublicTools: _onBrowsePublicTools,
   backendReachable = null,
   authError,
@@ -103,79 +89,11 @@ export function SignInScreen({
   const [identifier, setIdentifier] = useState('');
   const [passcode, setPasscode] = useState('');
   const [showPasscode, setShowPasscode] = useState(false);
+  const [googleNotice, setGoogleNotice] = useState<string | null>(null);
   const [wordIndex, setWordIndex] = useState(0);
-  const [googleClientId, setGoogleClientId] = useState<string | null>(null);
-  const [googleError, setGoogleError] = useState<string | null>(null);
 
-  const googleBtnRef = useRef<HTMLDivElement | null>(null);
   const crowdRef = useRef<HTMLDivElement | null>(null);
   const shouldReduceMotion = useReducedMotion();
-
-  useEffect(() => {
-    if (!onAttemptGoogleSignIn || backendReachable === false || typeof fairshareApi.auth?.googleConfig !== 'function') return;
-    let active = true;
-    Promise.resolve(fairshareApi.auth.googleConfig())
-      .then((cfg) => {
-        if (active && cfg?.enabled && cfg.clientId) setGoogleClientId(cfg.clientId);
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [onAttemptGoogleSignIn, backendReachable]);
-
-  useEffect(() => {
-    if (!googleClientId || !onAttemptGoogleSignIn || !googleBtnRef.current) return;
-    let cancelled = false;
-    const renderGsi = () => {
-      const api = window.google?.accounts?.id;
-      if (cancelled || !api || !googleBtnRef.current) return;
-      api.initialize({
-        client_id: googleClientId,
-        auto_select: false,
-        callback: (res) => {
-          if (res.credential) {
-            setGoogleError(null);
-            void onAttemptGoogleSignIn(res.credential);
-          } else {
-            setGoogleError('Google sign-in was cancelled.');
-          }
-        },
-      });
-      googleBtnRef.current.innerHTML = '';
-      api.renderButton(googleBtnRef.current, {
-        theme: 'outline',
-        size: 'large',
-        width: 320,
-        text: 'signin_with',
-      });
-    };
-
-    if (window.google?.accounts?.id) {
-      renderGsi();
-      return () => {
-        cancelled = true;
-      };
-    }
-
-    const existing = document.querySelector<HTMLScriptElement>('script[src="https://accounts.google.com/gsi/client"]');
-    const script = existing ?? document.createElement('script');
-    if (!existing) {
-      script.src = 'https://accounts.google.com/gsi/client';
-      script.async = true;
-      script.defer = true;
-      document.head.appendChild(script);
-    }
-    const onLoad = () => renderGsi();
-    const onErr = () => !cancelled && setGoogleError('Could not load Google Sign-In script; use password login above.');
-    script.addEventListener('load', onLoad);
-    script.addEventListener('error', onErr);
-    return () => {
-      cancelled = true;
-      script.removeEventListener('load', onLoad);
-      script.removeEventListener('error', onErr);
-    };
-  }, [googleClientId, onAttemptGoogleSignIn]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -189,11 +107,11 @@ export function SignInScreen({
   const pick = (en: string, hi: string, pa: string) => (lang === 'hi' ? hi : lang === 'pa' ? pa : en);
 
   const things = [
-    pick('housing support', 'आवास सहायता', 'ਰਿਹਾਇਸ਼ ਸਹਾਇਤਾ'),
-    pick('farmer grant', 'किसान सहायता', 'ਕਿਸਾਨ ਸਹਾਇਤਾ'),
-    pick('scholarship', 'छात्रवृत्ति', 'ਵਜ਼ੀਫ਼ਾ'),
-    pick('health cover', 'स्वास्थ्य बीमा', 'ਸਿਹਤ ਬੀਮਾ'),
+    pick('scheme eligibility', 'योजना पात्रता', 'ਸਕੀਮ ਯੋਗਤਾ'),
     pick('document checklist', 'दस्तावेज़ सूची', 'ਦਸਤਾਵੇਜ਼ ਸੂਚੀ'),
+    pick('official citations', 'आधिकारिक प्रमाण', 'ਅਧਿਕਾਰਤ ਹਵਾਲੇ'),
+    pick('benefit conflicts', 'लाभ टकराव', 'ਲਾਭ ਟਕਰਾਅ'),
+    pick('scam scheme safety', 'फ़र्ज़ी योजना जाँच', 'ਨਕਲੀ ਸਕੀਮ ਜਾਂਚ'),
   ];
 
   useEffect(() => {
@@ -376,10 +294,19 @@ export function SignInScreen({
       >
         {/* Top: Centered Hero Headline + Brand Pill + Smooth Rolling Prompt */}
         <div className="signin-hero-copy signin-hero-copy--centered">
-          <div className="signin-brand-pill">
+          <button
+            type="button"
+            className="signin-brand-pill"
+            onClick={() => {
+              setAuthTab('login');
+              setGoogleNotice(null);
+              window.scrollTo({ top: 0, behavior: shouldReduceMotion ? 'auto' : 'smooth' });
+            }}
+            aria-label="FairShare home"
+          >
             <FairShareEmblem size={22} />
             <span>FairShare</span>
-          </div>
+          </button>
 
           <h1 className="signin-hero-title">
             {pick('Find support that', 'सरकारी सहायता जो', 'ਸਰਕਾਰੀ ਸਹਾਇਤਾ ਜੋ')}{' '}
@@ -623,20 +550,61 @@ export function SignInScreen({
                 </span>
                 {!isSubmitting && <ArrowRight size={17} className="btn-arrow-glide" aria-hidden="true" />}
               </button>
+              {onAttemptGoogleSignIn && (
+                <GoogleSignInButton
+                  lang={lang}
+                  disabled={isSubmitting}
+                  configOverride={googleConfigOverride}
+
+                  onUnavailableClick={() =>
+                    setGoogleNotice(
+                      backendReachable === false
+                        ? pick(
+                            'Start the backend server (port 5000) with GOOGLE_CLIENT_ID configured to sign in with Google.',
+                            'Google से साइन इन करने के लिए बैकएंड सर्वर (पोर्ट 5000) और GOOGLE_CLIENT_ID चालू करें।',
+                            'Google ਨਾਲ ਸਾਈਨ ਇਨ ਕਰਨ ਲਈ ਬੈਕਐਂਡ ਸਰਵਰ (ਪੋਰਟ 5000) ਅਤੇ GOOGLE_CLIENT_ID ਚਾਲੂ ਕਰੋ।'
+                          )
+                        : pick(
+                            'Google Sign-In needs GOOGLE_CLIENT_ID configured in backend/.env.',
+                            'Google साइन-इन के लिए backend/.env में GOOGLE_CLIENT_ID सेट होना ज़रूरी है।',
+                            'Google ਸਾਈਨ-ਇਨ ਲਈ backend/.env ਵਿੱਚ GOOGLE_CLIENT_ID ਸੈੱਟ ਹੋਣਾ ਜ਼ਰੂਰੀ ਹੈ।'
+                          )
+                    )
+                  }
+                  onCredential={async (credential) => {
+                    setGoogleNotice(null);
+                    try {
+                      await onAttemptGoogleSignIn(credential);
+                    } catch {
+                      // Error state is handled by the caller via authError
+                    } finally {
+                      // Ensure password login tab is visible if ACCOUNT_LINK_REQUIRED or error occurs
+                      setAuthTab('login');
+                    }
+                  }}
+                />
+              )}
+              {googleNotice && (
+                <div
+                  role="status"
+                  className="badge"
+                  style={{
+                    display: 'block',
+                    marginTop: '0.75rem',
+                    padding: '0.6rem 0.75rem',
+                    fontSize: '0.82rem',
+                    lineHeight: 1.4,
+                    color: 'var(--ink-secondary)',
+                    background: 'var(--sheet-sunk)',
+                    border: '1px solid var(--border-card)',
+                    borderRadius: '10px',
+                    textAlign: 'center',
+                  }}
+                >
+                  {googleNotice}
+                </div>
+              )}
             </form>
-            {googleClientId && onAttemptGoogleSignIn && (
-              <div style={{ marginTop: '14px', paddingTop: '14px', borderTop: '1px solid var(--border-rule)', display: 'grid', gap: '8px', justifyItems: 'center' }}>
-                <span style={{ fontSize: '0.8rem', color: 'var(--ink-muted)' }}>
-                  {pick('Or continue with Google', 'या Google से साइन इन करें', 'ਜਾਂ Google ਨਾਲ ਸਾਈਨ ਇਨ ਕਰੋ')}
-                </span>
-                <div ref={googleBtnRef} aria-label="Sign in with Google" />
-                {googleError && (
-                  <p role="status" style={{ margin: 0, fontSize: '0.8rem', color: 'var(--ink-secondary)' }}>
-                    {googleError}
-                  </p>
-                )}
-              </div>
-            )}
           </section>
         </div>
       </motion.main>
