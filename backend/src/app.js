@@ -181,7 +181,7 @@ export function createApp(db, config, overrides = {}) {
   api.use("/auth", authRoutes(db, config, { originAllowed, fetchGoogleJwks: overrides.fetchGoogleJwks }));
   const auth = authenticated(db, config);
   api.use("/users", userRoutes(db, auth));
-  api.use("/schemes", schemeRoutes(services));
+  api.use("/schemes", schemeRoutes({ ...services, db, auth }));
   api.use("/catalog", catalogRoutes(services));
   api.use("/eligibility", checkRoutes(services));
   api.use("/billing", publicBillingRoutes(services));

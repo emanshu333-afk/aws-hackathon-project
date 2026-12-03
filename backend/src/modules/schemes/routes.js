@@ -31,7 +31,12 @@ export function publicScheme(s) {
   };
 }
 
-export function schemeRoutes({ store, sources, dataGov, config }) {
+const commentBody = z.strictObject({
+  body: z.string().trim().min(2, "Comment must be at least 2 characters").max(800, "Comment must be 800 characters or fewer"),
+});
+const commentIdSchema = z.uuid();
+
+export function schemeRoutes({ store, sources, dataGov, config, db, auth }) {
   const r = Router();
   const get = async (id) => {
     if (!schemeId.safeParse(id).success) throw new ApiError(404, "NOT_FOUND", "Scheme not found");
@@ -88,6 +93,47 @@ export function schemeRoutes({ store, sources, dataGov, config }) {
     } catch (e) {
       ok(res, { source: "data.gov.in", available: false, reason: e.code ?? "UNAVAILABLE", items: [] });
     }
+  });
+
+  r.get("/:id/comments", limiter(60_000, 60, false), async (req, res) => {
+    const s = await get(req.params.id);
+    const items = db?.schemeComment
+      ? await db.schemeComment.findMany({
+          where: { schemeId: s.id },
+          orderBy: { createdAt: "desc" },
+          take: 50,
+          select: { id: true, schemeId: true, authorName: true, body: true, createdAt: true },
+        })
+      : [];
+    ok(res, { items, total: items.length });
+  });
+
+  const requireAuth = auth ?? ((req, res, next) => next(new ApiError(401, "UNAUTHORIZED", "Authentication required")));
+
+  r.post("/:id/comments", requireAuth, limiter(60_000, 15, true), validate(commentBody), async (req, res) => {
+    const s = await get(req.params.id);
+    const comment = await db.schemeComment.create({
+      data: {
+        schemeId: s.id,
+        userId: req.user.id,
+        authorName: req.user.name,
+        body: req.body.body,
+      },
+      select: { id: true, schemeId: true, authorName: true, body: true, createdAt: true },
+    });
+    ok(res, { comment }, "Comment posted", 201);
+  });
+
+  r.delete("/:id/comments/:commentId", requireAuth, async (req, res) => {
+    if (!commentIdSchema.safeParse(req.params.commentId).success) {
+      throw new ApiError(404, "NOT_FOUND", "Comment not found");
+    }
+    const s = await get(req.params.id);
+    const deleted = await db.schemeComment.deleteMany({
+      where: { id: req.params.commentId, schemeId: s.id, userId: req.user.id },
+    });
+    if (!deleted.count) throw new ApiError(404, "NOT_FOUND", "Comment not found");
+    ok(res, { deleted: true });
   });
 
   return r;

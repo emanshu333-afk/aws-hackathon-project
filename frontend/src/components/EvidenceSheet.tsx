@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   AlertTriangle,
@@ -41,7 +41,11 @@ import { ApplicationGuidePanel } from './ApplicationGuidePanel';
 import { FreshnessStrip } from './FreshnessStrip';
 import { EligibilityStamp } from './FairShareMotifs';
 
-export type EvidenceTab = 'why' | 'need' | 'apply';
+const SchemeCommentsPanel = lazy(() =>
+  import('./SchemeCommentsPanel').then((m) => ({ default: m.SchemeCommentsPanel }))
+);
+
+export type EvidenceTab = 'why' | 'need' | 'apply' | 'comments';
 
 interface EvidenceSheetProps {
   lang: Language;
@@ -274,6 +278,10 @@ export function EvidenceSheet({
     { id: 'why', label: t(lang, 'tabWhyIMatch') },
     { id: 'need', label: t(lang, 'tabWhatINeed') },
     { id: 'apply', label: t(lang, 'tabHowToApply') },
+    {
+      id: 'comments',
+      label: lang === 'hi' ? 'टिप्पणियाँ' : lang === 'pa' ? 'ਟਿੱਪਣੀਆਂ' : 'Comments',
+    },
   ];
 
   const receivingNames = profile.currentBenefitsReceived.map((id) => {
@@ -998,6 +1006,20 @@ export function EvidenceSheet({
             scheme={scheme}
           />
         </section>
+      )}
+
+      {activeTab === 'comments' && (
+        <Suspense fallback={<div style={{ minHeight: '180px' }} aria-busy="true" />}>
+          <SchemeCommentsPanel
+            schemeId={scheme.schemeId}
+            schemeName={getText(scheme.title, lang)}
+            lang={lang}
+            mode={mode}
+            authenticated={authenticated}
+            isDemoSession={isDemoSession}
+            currentUserName={profile.fullName}
+          />
+        </Suspense>
       )}
         </motion.div>
       </AnimatePresence>

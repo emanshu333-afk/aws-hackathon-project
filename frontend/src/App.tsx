@@ -219,7 +219,7 @@ function parseLocation(): HashLocationState {
   const schemeId = params.get('scheme');
   const rawTab = params.get('tab');
   const tab: EvidenceTab =
-    rawTab === 'need' || rawTab === 'apply' ? rawTab : 'why';
+    rawTab === 'need' || rawTab === 'apply' || rawTab === 'comments' ? rawTab : 'why';
   const rawRoute = params.get('route');
 
   let route: ActiveRoute = 'matches';

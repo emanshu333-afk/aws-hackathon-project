@@ -2910,30 +2910,70 @@ html[lang='pa'] .official-quote-block {
   z-index: 60;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  min-height: 46px;
-  padding: 0 18px 0 14px;
-  border: none;
+  gap: 9px;
+  min-height: 48px;
+  padding: 0 20px 0 15px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
   border-radius: 999px;
-  background: var(--neel);
-  color: #fff;
-  font-size: 0.94rem;
-  font-weight: 500;
-  box-shadow: 0 10px 24px -10px rgba(31, 45, 230, 0.52), 0 2px 6px rgba(11, 12, 14, 0.12);
-  transition: background-color var(--m-out) var(--ease-out), translate var(--m-out) var(--ease-out);
+  background: linear-gradient(135deg, #c2410c 0%, #ea580c 55%, #f59e0b 100%);
+  color: #ffffff;
+  font-size: 0.95rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    0 12px 28px -8px rgba(234, 88, 12, 0.56),
+    0 4px 10px rgba(15, 23, 42, 0.14);
+  transition:
+    filter var(--m-out) var(--ease-out),
+    box-shadow var(--m-out) var(--ease-out),
+    translate var(--m-out) var(--ease-out);
+}
+
+.saathi-fab::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: inherit;
+  border: 2px solid rgba(234, 88, 12, 0.42);
+  animation: saathiFabPulse 2.4s var(--ease-out) 2;
+  pointer-events: none;
+}
+
+@keyframes saathiFabPulse {
+  0% {
+    opacity: 0.85;
+    transform: scale(0.94);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.22);
+  }
 }
 
 @media (hover: hover) and (pointer: fine) {
   .saathi-fab:hover {
-    background: var(--neel-hover);
-    translate: 0 -1px;
+    filter: brightness(1.06);
+    translate: 0 -2px;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.42),
+      0 16px 34px -8px rgba(234, 88, 12, 0.66),
+      0 6px 14px rgba(15, 23, 42, 0.16);
     transition-duration: var(--m-in);
   }
 }
 
 .saathi-fab:active {
   translate: 0 1px;
+  filter: brightness(0.98);
   transition-duration: var(--m-press);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .saathi-fab::after {
+    animation: none;
+    opacity: 0;
+  }
 }
 
 .saathi-cooldown {

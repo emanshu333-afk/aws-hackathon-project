@@ -1251,3 +1251,16 @@ export interface CatalogStatusResponse {
   registers: Array<{ datasetId: string; label: string; title: string | null; publisher: string | null; publisherUpdatedAt: string | null; records: number | null; schemes: number | null; status: string; url: string | null }>;
   notConnected: Array<{ source: string; reason: string }>;
 }
+
+export interface SchemeCommentItem {
+  id: string;
+  schemeId: string;
+  authorName: string;
+  body: string;
+  createdAt: string;
+}
+
+export interface SchemeCommentsResponse {
+  items: SchemeCommentItem[];
+  total: number;
+}

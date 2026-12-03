@@ -35,6 +35,7 @@ model User {
   paymentOrders PaymentOrder[]
   usageCounters UsageCounter[]
   aiUsageEvents AiUsageEvent[]
+  schemeComments SchemeComment[]
 }
 model Session {
   id String @id @default(uuid()) @db.Uuid
@@ -98,8 +99,23 @@ model Scheme {
   updatedAt       DateTime            @updatedAt @db.Timestamptz(3)
   versions        SchemeRuleVersion[] @relation("SchemeVersions")
   snapshots       SourceSnapshot[]
+  comments        SchemeComment[]
 
   @@index([status])
+}
+
+model SchemeComment {
+  id         String   @id @default(uuid()) @db.Uuid
+  schemeId   String   @db.VarChar(60)
+  scheme     Scheme   @relation(fields: [schemeId], references: [id], onDelete: Cascade)
+  userId     String   @db.Uuid
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  authorName String   @db.VarChar(100)
+  body       String   @db.VarChar(800)
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([schemeId, createdAt])
+  @@index([userId])
 }
 
 model SchemeRuleVersion {

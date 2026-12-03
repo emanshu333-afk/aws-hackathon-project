@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Clock, Heart, MessageCircle, Search, Users } from 'lucide-react';
+import { Clock, Heart, MessageCircle, MessageSquare, Search, Users } from 'lucide-react';
 import type { CatalogEntry, MetaResponse, SchemeListItem, WorthCheckingItem } from '../types/backend';
 import type {
   DataMode,
@@ -422,9 +422,19 @@ export function DirectLookupView({
                     {item.reason}
                   </p>
                 </div>
-                <button type="button" className="btn btn-secondary" onClick={() => openSchemeWithScroll(item.id, 'apply')}>
-                  {pick('Open scheme', 'योजना खोलें', 'ਸਕੀਮ ਖੋਲ੍ਹੋ')}
-                </button>
+                <div className="lookup-row-actions">
+                  <button type="button" className="btn btn-secondary" onClick={() => openSchemeWithScroll(item.id, 'apply')}>
+                    {pick('Open scheme', 'योजना खोलें', 'ਸਕੀਮ ਖੋਲ੍ਹੋ')}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    onClick={() => openSchemeWithScroll(item.id, 'comments')}
+                  >
+                    <MessageSquare size={15} aria-hidden="true" />
+                    <span>{pick('Comments', 'टिप्पणियाँ', 'ਟਿੱਪਣੀਆਂ')}</span>
+                  </button>
+                </div>
               </li>
             ))}
           </ul>
@@ -676,6 +686,14 @@ export function DirectLookupView({
                       ? pick('Visit a bank branch', 'बैंक शाखा जाएँ', 'ਬੈਂਕ ਸ਼ਾਖਾ ਜਾਓ')
                       : pick('View scheme details', 'योजना का विवरण देखें', 'ਸਕੀਮ ਦਾ ਵੇਰਵਾ ਵੇਖੋ')
                     : nextAction.label[lang]}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={() => openSchemeWithScroll(scheme.schemeId, 'comments')}
+                >
+                  <MessageSquare size={15} aria-hidden="true" />
+                  <span>{pick('Comments', 'टिप्पणियाँ', 'ਟਿੱਪਣੀਆਂ')}</span>
                 </button>
                 {(scheme.eligible || isSignedInCitizen) && onToggleLikeScheme && (
                   <button
