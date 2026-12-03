@@ -8,7 +8,7 @@ import { citationsOf } from "../../services/sources.js";
 import { humanReviewItems } from "../../services/review-queue.js";
 import { unitEconomics } from "../../services/economics.js";
 
-export function adminRoutes({ db, config, store, ingestion, citizen, ai, dataGov, translator, economics, billing, notifications, catalog = null, linkAudit = null }) {
+export function adminRoutes({ db, config, store, ingestion, citizen, ai, dataGov, translator, economics, billing, notifications, catalog = null, ukCatalog = null, linkAudit = null, documents = null }) {
   const r = Router();
   const uuid = z.uuid();
 
@@ -126,15 +126,29 @@ export function adminRoutes({ db, config, store, ingestion, citizen, ai, dataGov
     ok(res, { reminders: await notifications.runReminders({ now }), subscriptions: await billing.expireDue(now) });
   });
   // ---------------- Live catalogue (authorised manual refresh) ----------------
-  const syncBody = z.strictObject({ force: z.boolean().default(false), wait: z.boolean().default(false) });
+  const syncBody = z.strictObject({ force: z.boolean().default(false), wait: z.boolean().default(false), country: z.enum(["IN", "GB", "ALL"]).default("IN") });
   r.post("/catalog/sync", validate(syncBody), async (req, res) => {
     if (!catalog) throw new ApiError(503, "UNAVAILABLE", "Catalogue service unavailable");
+    await db.auditLog.create({ data: { actorId: req.user.id, action: "CATALOG_SYNC_REQUESTED", target: "catalog", meta: { force: req.body.force, country: req.body.country } } });
+    if (req.body.country === "GB") {
+      if (!ukCatalog?.enabled()) throw new ApiError(503, "SOURCE_NOT_CONFIGURED", "UK pilot sync is disabled");
+      const ukJob = ukCatalog.sync({ trigger: "uk_manual" });
+      if (req.body.wait) return ok(res, await ukJob);
+      ukJob.catch(() => {});
+      return ok(res, { status: "STARTED", country: "GB", note: "UK browse pilot sync started." }, "UK catalogue sync started");
+    }
     if (!catalog.enabled()) throw new ApiError(503, "SOURCE_NOT_CONFIGURED", "data.gov.in access is not configured");
-    await db.auditLog.create({ data: { actorId: req.user.id, action: "CATALOG_SYNC_REQUESTED", target: "catalog", meta: { force: req.body.force } } });
-    const job = catalog.sync({ trigger: "manual", force: req.body.force });
+    const job = catalog.sync({ trigger: "manual", force: req.body.force }).then(async (r) => {
+      if (req.body.country === "ALL" && ukCatalog?.enabled()) await ukCatalog.sync({ trigger: "uk_manual" }).catch(() => {});
+      return r;
+    });
     if (req.body.wait) return ok(res, await job);
     job.catch(() => {});
     ok(res, { status: "STARTED", note: "Synchronisation runs in the background. Poll GET /api/v1/catalog/status." }, "Catalogue sync started");
+  });
+  r.post("/documents/cleanup-expired", async (req, res) => {
+    if (!documents?.cleanupExpiredExtractions) throw new ApiError(503, "UNAVAILABLE", "Document cleanup unavailable");
+    ok(res, await documents.cleanupExpiredExtractions(), "Expired pending uploads cleaned");
   });
   r.post("/links/audit", async (req, res) => {
     if (!linkAudit) throw new ApiError(503, "UNAVAILABLE", "Link audit unavailable");

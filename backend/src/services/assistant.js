@@ -334,11 +334,17 @@ export function makeAssistant({ ai, translator, store, deadlineMs=3000, catalog:
       if (enrichedHits.length && !hits.length) { /* enriched answer stands alone */ }
       else if (!hits.length) lines.push(F.CATALOG_NONE);
       else {
+        const ukOnly = hits.every((h) => h.country === "GB");
         lines.push(F.CATALOG_FOUND);
-        hits.slice(0, 5).forEach((h, i) => lines.push(`${i + 1}. ${h.name}${h.state ? ` (${STATES[h.state] ?? h.state})` : h.level === "CENTRAL" ? " (Central)" : ""}${h.ministry ? ` — ${h.ministry}` : ""}`));
+        hits.slice(0, 5).forEach((h, i) => {
+          const regionTag = h.country === "GB" ? " (UK GOV.UK browse-only pilot)" : h.state ? ` (${STATES[h.state] ?? h.state})` : h.level === "CENTRAL" ? " (Central)" : "";
+          lines.push(`${i + 1}. ${h.name}${regionTag}${h.ministry ? ` — ${h.ministry}` : ""}`);
+        });
         lines.push(`${F.OVERVIEW_SOURCE}: ${hits[0].sourceUrl}`);
-        lines.push(F.CATALOG_NOTE);
-        if (!profile?.state && hits.some((h) => h.level === "STATE")) lines.push(F.CATALOG_ASK_STATE);
+        lines.push(ukOnly
+          ? ({ en: "These UK GOV.UK pilot pages are browse-only references. FairShare does not compute UK eligibility rules — check GOV.UK directly.", hi: "ये UK GOV.UK पायलट पेज केवल देखने के लिए हैं। FairShare UK पात्रता नियम नहीं जांचता — सीधे GOV.UK देखें।", pa: "ਇਹ UK GOV.UK ਪਾਇਲਟ ਪੰਨੇ ਸਿਰਫ਼ ਦੇਖਣ ਲਈ ਹਨ। FairShare UK ਯੋਗਤਾ ਨਿਯਮ ਨਹੀਂ ਜਾਂਚਦਾ — ਸਿੱਧਾ GOV.UK ਵੇਖੋ।" }[language] ?? "These UK GOV.UK pilot pages are browse-only references. FairShare does not compute UK eligibility rules — check GOV.UK directly.")
+          : F.CATALOG_NOTE);
+        if (!ukOnly && !profile?.state && hits.some((h) => h.level === "STATE")) lines.push(F.CATALOG_ASK_STATE);
       }
     } else if (["GREETING","THANKS","BYE","REFUSE","FAMILY","UNAVAILABLE"].includes(intent)) {
       lines.push(F[intent]);
@@ -631,6 +637,8 @@ export function makeAssistant({ ai, translator, store, deadlineMs=3000, catalog:
     } else if ((!intent || (["HOW_TO_APPLY", "ELIGIBILITY"].includes(intent) && !directIds.length && topicIds.length > 0)) && !isOffTopic(message) && isGovernmentRelevant(message, schemes, history)) {
       advisorMode = true;
       intent = null;
+    } else if (catalog && !intent && !isOffTopic(message) && /\b(?:universal credit|child benefit|pension credit|attendance allowance|gov\.uk|carer|housing benefit|personal independence payment)\b/i.test(m)) {
+      intent = "OVERVIEW";
     } else {
       intent ??= "HELP";
     }
@@ -701,7 +709,7 @@ export function makeAssistant({ ai, translator, store, deadlineMs=3000, catalog:
         t = performance.now();
         let hits = await catalog.searchByName(explicitEnrichment?.catalogName ?? explicitEnrichment?.name ?? (marriage ? "marriage" : catalogQuery), 8).catch(() => []);
         if (catalogProfile?.state) {
-          const local = hits.filter((h) => h.level === "CENTRAL" || h.state === catalogProfile.state);
+          const local = hits.filter((h) => h.country === "GB" || h.level === "CENTRAL" || h.state === catalogProfile.state);
           hits = stateReply ? local : local.length ? local : hits;
         }
         catalogHits = hits;
@@ -717,7 +725,7 @@ export function makeAssistant({ ai, translator, store, deadlineMs=3000, catalog:
         }
       }
     }
-    const base = { schemesDiscussed: focus.map((e) => ({ id: e.scheme.id, status: e.result.status })), ...(catalogHits?.length ? { catalogMatches: catalogHits.slice(0, 5).map((h) => ({ id: h.id, name: h.name, level: h.level, state: h.state, sourceUrl: h.sourceUrl, eligibility: h.eligibility })) } : {}), intent, language, translationReview: language === "en" ? "ORIGINAL" : "DRAFT_FRAME_ORIGINAL_EVIDENCE" };
+    const base = { schemesDiscussed: focus.map((e) => ({ id: e.scheme.id, status: e.result.status })), ...(catalogHits?.length ? { catalogMatches: catalogHits.slice(0, 5).map((h) => ({ id: h.id, country: h.country ?? "IN", name: h.name, level: h.level, state: h.state, sourceUrl: h.sourceUrl, eligibility: h.eligibility })) } : {}), intent, language, translationReview: language === "en" ? "ORIGINAL" : "DRAFT_FRAME_ORIGINAL_EVIDENCE" };
 
     // 1. Deterministic, cited answer for recognised intents (no generative AI involved).
     if (intent) {

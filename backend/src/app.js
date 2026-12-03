@@ -39,6 +39,8 @@ import { makeNotificationService } from "./services/notifications.js";
 import { makeFamilyService } from "./services/family.js";
 import { makeBillingService } from "./services/billing.js";
 import { makeCatalogService } from "./services/catalog.js";
+import { makeUkCatalogService } from "./services/uk-catalog.js";
+import { makeDocumentStorage } from "./lib/document-storage.js";
 import { makeLinkAudit } from "./services/link-audit.js";
 import { makeEnrichment } from "./services/enrichment.js";
 import { catalogRoutes } from "./modules/catalog/routes.js";
@@ -51,6 +53,7 @@ import { fileURLToPath } from "node:url";
 /** Build the service container. Every dependency can be overridden (tests inject fakes). */
 export function buildServices(db, config, overrides = {}) {
   const vault = overrides.vault ?? makeVault(config);
+  const documentStorage = overrides.documentStorage ?? makeDocumentStorage(config, vault);
   const ai = overrides.ai ?? makeAi(config, { db });
   const translator = overrides.translator ?? makeTranslator(config, ai);
   const dataGov = overrides.dataGov ?? makeDataGov(config);
@@ -68,20 +71,21 @@ export function buildServices(db, config, overrides = {}) {
   ai.setBudgetStore?.({ take: economics.takeProviderBudget });
   const notifications = overrides.notifications ?? makeNotificationService(db, config, { store });
   const family = overrides.family ?? makeFamilyService(db, vault);
-  const citizen = overrides.citizen ?? makeCitizenService(db, vault, store, { family, notifications });
+  const citizen = overrides.citizen ?? makeCitizenService(db, vault, store, { family, notifications, storage: documentStorage });
   citizenRef = citizen;
   const billing = overrides.billing ?? makeBillingService(db, config, { notifications });
-  const documents = overrides.documents ?? makeDocumentService(db, vault, { ai, citizen });
+  const documents = overrides.documents ?? makeDocumentService(db, vault, { ai, citizen, storage: documentStorage, config });
   const assistant = overrides.assistant ?? makeAssistant({ ai, translator, store, deadlineMs:config.CHAT_DEADLINE_MS });
   const portfolioCompare = overrides.portfolioCompare ?? buildPortfolioCompareService({ ai, citizen, billing, deadlineMs: config.CHAT_DEADLINE_MS });
   const ingestion = overrides.ingestion ?? makeIngestion(db, config, { ai, sources, store, log });
   const receipts = overrides.receipts ?? makeReceiptService(db, { store, citizen, config });
   const catalog = overrides.catalog ?? makeCatalogService(db, config, { fetchImpl: overrides.catalogFetch, notifications, store, log });
+  const ukCatalog = overrides.ukCatalog ?? makeUkCatalogService(db, config, { fetchImpl: overrides.ukFetch, log });
   assistant.attachCatalog?.(catalog);
   const enrichment = overrides.enrichment ?? makeEnrichment(db, config, { ingestion, store, log });
   assistant.attachEnrichment?.(enrichment);
   const linkAudit = overrides.linkAudit ?? makeLinkAudit(db, config, { fetchImpl: overrides.linkFetch });
-  return { enrichment, linkAudit, db, config, vault, ai, translator, dataGov, store, sources, citizen, documents, assistant, portfolioCompare, ingestion, receipts, economics, notifications, family, billing, catalog };
+  return { enrichment, linkAudit, db, config, vault, documentStorage, ai, translator, dataGov, store, sources, citizen, documents, assistant, portfolioCompare, ingestion, receipts, economics, notifications, family, billing, catalog, ukCatalog };
 }
 
 export function createApp(db, config, overrides = {}) {
@@ -175,6 +179,22 @@ export function createApp(db, config, overrides = {}) {
     message:z.string().trim().min(1).max(4000), language:z.enum(["en","hi","pa"]).default("en"),
     schemeId:z.string().regex(/^[a-z0-9_]{2,60}$/).optional(),
   })), async(req,res)=>ok(res,analyzeMessage(req.body,await services.store.activeSchemes())));
+  // Short-lived signed URL preview endpoint for private stored documents (strictly token + ownership verified).
+  api.get("/documents/content/:docType", limiter(60_000, 60, false), async (req, res) => {
+    const token = String(req.query.token || "");
+    if (!token) throw new ApiError(401, "UNAUTHORIZED", "Missing document preview token");
+    const out = await services.documents.getContentByToken(token, String(req.params.docType));
+    if (out.error === "EXPIRED_TOKEN") throw new ApiError(403, "TOKEN_EXPIRED", "Preview link expired. Request a fresh link.");
+    if (out.error === "INVALID_TOKEN") throw new ApiError(403, "FORBIDDEN", "Invalid preview link.");
+    if (out.error || !out.buffer) throw new ApiError(404, "NOT_FOUND", "Stored document file unavailable");
+    res.set("Content-Type", out.mimeType)
+      .set("Content-Disposition", "inline")
+      .set("X-Content-Type-Options", "nosniff")
+      .set("Cache-Control", "no-store")
+      .set("Cross-Origin-Resource-Policy", "cross-origin")
+      .set("Content-Security-Policy", `sandbox; frame-ancestors 'self' ${config.CORS_ORIGINS.join(" ")}`)
+      .send(out.buffer);
+  });
   api.use("/auth", authRoutes(db, config, { originAllowed }));
   const auth = authenticated(db, config);
   api.use("/users", userRoutes(db, auth));

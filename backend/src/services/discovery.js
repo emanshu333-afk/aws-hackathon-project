@@ -6,12 +6,19 @@ export const banks = [
   { id: "pscb", name: "The Punjab State Cooperative Bank Ltd.", type: "COOPERATIVE", sourceUrl: "https://punjab.gov.in/government/departments/department-of-cooperation/" },
 ];
 
-export const countries = [{ code: "IN", name: "India", regions: Object.entries(STATES).map(([code, name]) => ({ code, name })) }];
+export const countries = [
+  { code: "IN", name: "India", mode: "ELIGIBILITY_AND_BROWSE", regions: Object.entries(STATES).map(([code, name]) => ({ code, name })) },
+  { code: "GB", name: "United Kingdom (Browse-only pilot)", mode: "BROWSE_ONLY", regions: [] },
+];
 
 export const needs = {
-  education: ["education", "scholarships"], health: ["health", "healthcare", "insurance"],
-  work: ["employment", "skills", "entrepreneurship"], farming: ["farmers", "agriculture"],
-  family: ["household", "family-support", "maternity", "children"], banking: ["banking", "financial-inclusion", "credit"],
+  education: ["education", "scholarships"],
+  health: ["health", "healthcare", "insurance"],
+  work: ["employment", "skills", "entrepreneurship"],
+  farming: ["farmers", "agriculture"],
+  family: ["household", "family-support", "maternity", "children"],
+  banking: ["banking", "financial-inclusion", "credit"],
+  housing: ["housing"],
 };
 
 // The approved PMJDY procedure explicitly permits any bank branch. A lender

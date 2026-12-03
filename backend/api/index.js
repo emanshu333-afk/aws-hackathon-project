@@ -112,14 +112,18 @@ export default async function handler(req, res) {
         sendJson(res, 401, { success: false, code: "UNAUTHORIZED", message: "Invalid cron authorization" });
         return;
       }
-      const { store, citizen, notifications, billing, catalog } = app.locals.services;
+      const { store, citizen, notifications, billing, catalog, ukCatalog, documents } = app.locals.services;
       await ensureSeeded(store, log);
       const out = {
         reevaluated: await citizen.reevaluateAll().catch((e) => ({ error: e?.name ?? "ERROR" })),
         reminders: await notifications.runReminders().catch((e) => ({ error: e?.name ?? "ERROR" })),
         subscriptions: await billing.expireDue().catch((e) => ({ error: e?.name ?? "ERROR" })),
+        expiredUploads: await documents.cleanupExpiredExtractions().catch((e) => ({ error: e?.name ?? "ERROR" })),
         catalog: config.CATALOG_SYNC_ENABLED && catalog.enabled()
           ? await catalog.sync({ trigger: "scheduled" }).catch((e) => ({ error: e?.name ?? "ERROR" }))
+          : { status: "SKIPPED" },
+        ukCatalog: config.CATALOG_SYNC_ENABLED && ukCatalog?.enabled()
+          ? await ukCatalog.sync({ trigger: "uk_scheduled" }).catch((e) => ({ error: e?.name ?? "ERROR" }))
           : { status: "SKIPPED" },
       };
       sendJson(res, 200, { success: true, message: "OK", data: out });

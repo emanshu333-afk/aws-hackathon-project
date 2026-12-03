@@ -254,7 +254,7 @@ export function makeCatalogService(db, config, { fetchImpl = fetch, notification
   }
 
   async function lastSuccessful() {
-    return db.catalogSyncRun.findFirst({ where: { status: { in: ["SUCCEEDED", "PARTIAL"] } }, orderBy: { startedAt: "desc" } });
+    return db.catalogSyncRun.findFirst({ where: { trigger: { not: { startsWith: "uk_" } }, status: { in: ["SUCCEEDED", "PARTIAL"] } }, orderBy: { startedAt: "desc" } });
   }
 
   /**
@@ -271,7 +271,7 @@ export function makeCatalogService(db, config, { fetchImpl = fetch, notification
       const run = await db.catalogSyncRun.create({ data: { trigger, status: "RUNNING", startedAt } });
       const prev = await lastSuccessful();
       const prevRegisters = prev?.stats?.registers ?? {};
-      const bootstrap = (await db.catalogScheme.count()) === 0;
+      const bootstrap = (await db.catalogScheme.count({ where: { country: "IN" } })) === 0;
       const stats = { registers: {}, fetchedRows: 0, created: 0, updated: 0, unchanged: 0, delisted: 0, linkedToVerified: 0 };
       const seen = new Map(); // dedupeKey -> candidate
       const fullyFetched = [];
@@ -400,12 +400,12 @@ export function makeCatalogService(db, config, { fetchImpl = fetch, notification
   async function status() {
     const [last, lastAttempt, listed, delisted, linked, curatedCount, administrative] = await Promise.all([
       lastSuccessful(),
-      db.catalogSyncRun.findFirst({ orderBy: { startedAt: "desc" } }),
-      db.catalogScheme.count({ where: { status: "LISTED" } }),
-      db.catalogScheme.count({ where: { status: "NOT_IN_LATEST_SOURCE" } }),
-      db.catalogScheme.count({ where: { status: "LISTED", linkedSchemeId: { not: null } } }),
+      db.catalogSyncRun.findFirst({ where: { trigger: { not: { startsWith: "uk_" } } }, orderBy: { startedAt: "desc" } }),
+      db.catalogScheme.count({ where: { country: "IN", status: "LISTED" } }),
+      db.catalogScheme.count({ where: { country: "IN", status: "NOT_IN_LATEST_SOURCE" } }),
+      db.catalogScheme.count({ where: { country: "IN", status: "LISTED", linkedSchemeId: { not: null } } }),
       store ? store.activeSchemes().then((s) => s.length).catch(() => 0) : 0,
-      db.catalogScheme.count({ where: { status: "LISTED", categories: { has: "administrative" } } }),
+      db.catalogScheme.count({ where: { country: "IN", status: "LISTED", categories: { has: "administrative" } } }),
     ]);
     const registers = last?.stats?.registers ?? {};
     return {
@@ -428,20 +428,25 @@ export function makeCatalogService(db, config, { fetchImpl = fetch, notification
   }
 
   const routesByName = new Map(ENRICHMENT_TARGETS.filter((t) => t.route && t.catalogName).map((t) => [normalizeSchemeName(t.catalogName), { ...t.route, url: t.route.url ?? t.sources[0], evidenceUrl: t.sources[0] }]));
-  const applicationFor = (r) => (r.level === "CENTRAL" && routesByName.get(normalizeSchemeName(r.name))) || { mode: r.applicationMode ?? "UNKNOWN", url: r.applicationUrl ?? null, note: r.applicationUrl ? null : "No application link has been published in the official register. Check the implementing ministry or department." };
+  const applicationFor = (r) =>
+    r.country === "GB"
+      ? { mode: r.applicationMode ?? "OFFICIAL_INSTRUCTIONS", url: r.applicationUrl ?? r.sourceUrl, note: "Official GOV.UK service page (external government site)." }
+      : (r.level === "CENTRAL" && routesByName.get(normalizeSchemeName(r.name))) || { mode: r.applicationMode ?? "UNKNOWN", url: r.applicationUrl ?? null, note: r.applicationUrl ? null : "No application link has been published in the official register. Check the implementing ministry or department." };
   const publicEntry = (r) => ({
-    id: r.id, name: r.name, ministry: r.ministry, level: r.level, state: r.state, categories: r.categories, categoriesInferred: true,
+    id: r.id, country: r.country ?? "IN", name: r.name, ministry: r.ministry, level: r.level, state: r.state, categories: r.categories, categoriesInferred: r.country !== "GB",
     description: r.description, source: r.source, sourceTitle: r.sourceTitle, sourceOrg: r.sourceOrg, sourceUrl: r.sourceUrl,
     sourcePublishedAt: r.sourcePublishedAt, discoveredAt: r.firstSeenAt, lastSeenAt: r.lastSeenAt, status: r.status,
     applicationUrl: applicationFor(r).url, application: applicationFor(r),
-    linkedSchemeId: r.linkedSchemeId,
-    eligibility: r.linkedSchemeId ? "VERIFIED_RULES_AVAILABLE" : "VERIFICATION_PENDING",
-    eligibilityNote: r.linkedSchemeId ? "Verified eligibility rules exist for this scheme." : "Eligibility verification pending: FairShare has not modelled this scheme's official rules, so it cannot say whether you qualify.",
+    linkedSchemeId: r.country === "GB" ? null : r.linkedSchemeId,
+    eligibility: r.country === "GB" ? "BROWSE_ONLY" : r.linkedSchemeId ? "VERIFIED_RULES_AVAILABLE" : "VERIFICATION_PENDING",
+    eligibilityNote: r.country === "GB"
+      ? "Browse-only UK official guide from GOV.UK. FairShare does not calculate UK eligibility rules."
+      : r.linkedSchemeId ? "Verified eligibility rules exist for this scheme." : "Eligibility verification pending: FairShare has not modelled this scheme's official rules, so it cannot say whether you qualify.",
     registers: r.registers,
   });
 
-  async function list({ search, level, state, category, needCategories, page: pageNo = 1, pageSize = 24, onlyNew = false, includeAdministrative = false } = {}) {
-    const where = { status: "LISTED" };
+  async function list({ country = "IN", search, level, state, category, needCategories, page: pageNo = 1, pageSize = 24, onlyNew = false, includeAdministrative = false } = {}) {
+    const where = { status: "LISTED", country };
     if (level) where.level = level;
     if (state) where.OR = [{ state }, { level: "CENTRAL" }];
     if (category) where.categories = { has: category };
@@ -460,17 +465,17 @@ export function makeCatalogService(db, config, { fetchImpl = fetch, notification
     return { items: rows.map(publicEntry), total, page: Math.max(pageNo, 1), pageSize: size, pages: Math.ceil(total / size) };
   }
 
-  async function facets() {
+  async function facets({ country = "IN" } = {}) {
     const [levels, states, cats] = await Promise.all([
-      db.catalogScheme.groupBy({ by: ["level"], where: { status: "LISTED" }, _count: true }),
-      db.catalogScheme.groupBy({ by: ["state"], where: { status: "LISTED", state: { not: null } }, _count: true }),
-      db.$queryRaw`SELECT c AS category, COUNT(*)::int AS n FROM "CatalogScheme", unnest("categories") AS c WHERE "status" = 'LISTED' GROUP BY c ORDER BY n DESC`,
+      db.catalogScheme.groupBy({ by: ["level"], where: { status: "LISTED", country }, _count: true }),
+      db.catalogScheme.groupBy({ by: ["state"], where: { status: "LISTED", country, state: { not: null } }, _count: true }),
+      db.$queryRaw`SELECT c AS category, COUNT(*)::int AS n FROM "CatalogScheme", unnest("categories") AS c WHERE "status" = 'LISTED' AND "country" = ${country} GROUP BY c ORDER BY n DESC`,
     ]);
-    return { levels: levels.map((l) => ({ level: l.level, count: l._count })), states: states.map((s) => ({ state: s.state, count: s._count })), categories: cats.map((c) => ({ category: c.category, count: Number(c.n) })) };
+    return { country, levels: levels.map((l) => ({ level: l.level, count: l._count })), states: states.map((s) => ({ state: s.state, count: s._count })), categories: cats.map((c) => ({ category: c.category, count: Number(c.n) })) };
   }
 
   async function get(id) {
-    if (!/^dg_[0-9a-f]{24}$/.test(id)) return null;
+    if (!/^(?:dg|uk)_[0-9a-f]{24}$/.test(id)) return null;
     const r = await db.catalogScheme.findUnique({ where: { id } });
     return r ? publicEntry(r) : null;
   }
