@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   DEMO_PROFILES,
@@ -50,29 +50,58 @@ import type {
 } from './types/yojana';
 import { AppShell, type ActiveRoute } from './components/AppShell';
 import { SignInScreen } from './components/SignInScreen';
-import { OnboardingTour } from './components/OnboardingTour';
 import { DashboardView } from './components/DashboardView';
-import { EvidenceSheet, type EvidenceTab } from './components/EvidenceSheet';
 import { DocumentPathView } from './components/DocumentPathView';
-import { ProfileDrawer } from './components/ProfileDrawer';
-import { DirectLookupView } from './components/DirectLookupView';
-import { DesignLabView } from './components/DesignLabView';
+import { EvidenceSheet, type EvidenceTab } from './components/EvidenceSheet';
 import { SettingsView } from './components/SettingsView';
-import { RuleReviewView } from './components/RuleReviewView';
-import { ScamDetectorView } from './components/ScamDetectorView';
-import { PortfolioView } from './components/PortfolioView';
-import { FamilyView } from './components/FamilyView';
-import { NotificationsView } from './components/NotificationsView';
-import { PricingCheckoutView } from './components/PricingCheckoutView';
 import {
   ArchPortalOverlay,
   type PortalTransitionPayload,
 } from './components/ArchPortalOverlay';
 import type { ArchJourneyStep } from './utils/archGeometry';
-import { NewlyEligibleDialog } from './components/NewlyEligibleDialog';
-import { CommandPalette } from './components/CommandPalette';
-import { SaathiDrawer } from './components/SaathiDrawer';
-import { LiveCatalogPanel } from './components/LiveCatalogPanel';
+
+const OnboardingTour = lazy(() =>
+  import('./components/OnboardingTour').then((m) => ({ default: m.OnboardingTour }))
+);
+const ProfileDrawer = lazy(() =>
+  import('./components/ProfileDrawer').then((m) => ({ default: m.ProfileDrawer }))
+);
+const DirectLookupView = lazy(() =>
+  import('./components/DirectLookupView').then((m) => ({ default: m.DirectLookupView }))
+);
+const DesignLabView = lazy(() =>
+  import('./components/DesignLabView').then((m) => ({ default: m.DesignLabView }))
+);
+const RuleReviewView = lazy(() =>
+  import('./components/RuleReviewView').then((m) => ({ default: m.RuleReviewView }))
+);
+const ScamDetectorView = lazy(() =>
+  import('./components/ScamDetectorView').then((m) => ({ default: m.ScamDetectorView }))
+);
+const PortfolioView = lazy(() =>
+  import('./components/PortfolioView').then((m) => ({ default: m.PortfolioView }))
+);
+const FamilyView = lazy(() =>
+  import('./components/FamilyView').then((m) => ({ default: m.FamilyView }))
+);
+const NotificationsView = lazy(() =>
+  import('./components/NotificationsView').then((m) => ({ default: m.NotificationsView }))
+);
+const PricingCheckoutView = lazy(() =>
+  import('./components/PricingCheckoutView').then((m) => ({ default: m.PricingCheckoutView }))
+);
+const NewlyEligibleDialog = lazy(() =>
+  import('./components/NewlyEligibleDialog').then((m) => ({ default: m.NewlyEligibleDialog }))
+);
+const CommandPalette = lazy(() =>
+  import('./components/CommandPalette').then((m) => ({ default: m.CommandPalette }))
+);
+const SaathiDrawer = lazy(() =>
+  import('./components/SaathiDrawer').then((m) => ({ default: m.SaathiDrawer }))
+);
+const LiveCatalogPanel = lazy(() =>
+  import('./components/LiveCatalogPanel').then((m) => ({ default: m.LiveCatalogPanel }))
+);
 
 const LANG_STORAGE_KEY = 'fairshare_lang';
 const TEXT_SCALE_KEY = 'fairshare_text_scale';
@@ -1363,6 +1392,7 @@ export function App() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: shouldReduceMotion ? 0 : 0.22, ease: [0.2, 0, 0, 1] }}
           >
+          <Suspense fallback={<div style={{ minHeight: '220px' }} aria-busy="true" />}>
           {openScheme ? (
             <EvidenceSheet
               lang={lang}
@@ -2014,115 +2044,126 @@ export function App() {
             />
             </div>
           )}
+          </Suspense>
           </motion.div>
         </AnimatePresence>
       </AppShell>
 
       <ArchPortalOverlay lang={lang} transition={portalTransition} />
 
-      <OnboardingTour
-        open={tourOpen}
-        lang={lang}
-        onClose={handleTourClose}
-        returnFocusTo={tourReturnFocus}
-      />
+      <Suspense fallback={null}>
+        {tourOpen && (
+          <OnboardingTour
+            open={tourOpen}
+            lang={lang}
+            onClose={handleTourClose}
+            returnFocusTo={tourReturnFocus}
+          />
+        )}
 
-      <CommandPalette
-        open={cmdOpen}
-        lang={lang}
-        schemes={allSchemes}
-        onClose={() => setCmdOpen(false)}
-        onSelectRoute={(route) =>
-          navigate({
-            screen: 'app',
-            route,
-            schemeId: null,
-            tab: 'why',
-            docId: null,
-          })
-        }
-        onSelectScheme={(schemeId) =>
-          navigate({
-            screen: 'app',
-            route: loc.route,
-            schemeId,
-            tab: 'why',
-            docId: null,
-          })
-        }
-      />
+        {cmdOpen && (
+          <CommandPalette
+            open={cmdOpen}
+            lang={lang}
+            schemes={allSchemes}
+            onClose={() => setCmdOpen(false)}
+            onSelectRoute={(route) =>
+              navigate({
+                screen: 'app',
+                route,
+                schemeId: null,
+                tab: 'why',
+                docId: null,
+              })
+            }
+            onSelectScheme={(schemeId) =>
+              navigate({
+                screen: 'app',
+                route: loc.route,
+                schemeId,
+                tab: 'why',
+                docId: null,
+              })
+            }
+          />
+        )}
 
-      <SaathiDrawer
-        key={[session.authenticated, activeProfile.id, saathiMemberId].join("|")}
-        open={saathiOpen}
-        lang={lang}
-        mode={mode}
-        authenticated={session.authenticated}
-        isDemoSession={session.isDemoSession}
-        profile={activeProfile}
-        recommendations={recommendations}
-        focusedScheme={saathiFocusedScheme}
-        initialMemberId={saathiMemberId}
-        pendingPrompt={saathiPendingPrompt}
-        onPendingPromptConsumed={() => setSaathiPendingPrompt(null)}
-        onOpenProfile={() => {
-          setSaathiOpen(false);
-          navigate({ screen: 'app', route: 'profile', schemeId: null, tab: 'why', docId: null });
-        }}
-        onOpenPricing={() =>
-          navigate({
-            screen: 'app',
-            route: 'pricing',
-            schemeId: null,
-            tab: 'why',
-            docId: null,
-          })
-        }
-        onBillingUpdated={setBillingStatus}
-        onClose={() => setSaathiOpen(false)}
-        onOpenScheme={(schemeId, tab = 'why', docId) =>
-          navigate({
-            screen: 'app',
-            route: loc.route,
-            schemeId,
-            tab,
-            docId: docId ?? null,
-          })
-        }
-        onStartTour={() => {
-          navigate({
-            screen: 'app',
-            route: 'matches',
-            schemeId: null,
-            tab: 'why',
-            docId: null,
-          });
-          setTourOpen(true);
-        }}
-      />
+        {saathiOpen && (
+          <SaathiDrawer
+            key={[session.authenticated, activeProfile.id, saathiMemberId].join("|")}
+            open={saathiOpen}
+            lang={lang}
+            mode={mode}
+            authenticated={session.authenticated}
+            isDemoSession={session.isDemoSession}
+            profile={activeProfile}
+            recommendations={recommendations}
+            focusedScheme={saathiFocusedScheme}
+            initialMemberId={saathiMemberId}
+            pendingPrompt={saathiPendingPrompt}
+            onPendingPromptConsumed={() => setSaathiPendingPrompt(null)}
+            onOpenProfile={() => {
+              setSaathiOpen(false);
+              navigate({ screen: 'app', route: 'profile', schemeId: null, tab: 'why', docId: null });
+            }}
+            onOpenPricing={() =>
+              navigate({
+                screen: 'app',
+                route: 'pricing',
+                schemeId: null,
+                tab: 'why',
+                docId: null,
+              })
+            }
+            onBillingUpdated={setBillingStatus}
+            onClose={() => setSaathiOpen(false)}
+            onOpenScheme={(schemeId, tab = 'why', docId) =>
+              navigate({
+                screen: 'app',
+                route: loc.route,
+                schemeId,
+                tab,
+                docId: docId ?? null,
+              })
+            }
+            onStartTour={() => {
+              navigate({
+                screen: 'app',
+                route: 'matches',
+                schemeId: null,
+                tab: 'why',
+                docId: null,
+              });
+              setTourOpen(true);
+            }}
+          />
+        )}
 
-      <NewlyEligibleDialog
-        open={Boolean(newlyEligibleScheme)}
-        lang={lang}
-        scheme={newlyEligibleScheme}
-        onSeeHowToApply={(schemeId) => {
-          markPopupSchemeSeen(schemeId, backendPopupFirst?.id);
-          setNewlyEligibleDismissed(true);
-          navigate({
-            screen: 'app',
-            route: 'matches',
-            schemeId,
-            tab: 'apply',
-            docId: null,
-          });
-        }}
-        onRemindLater={() => {
-          if (newlyEligibleScheme) {
-            markPopupSchemeSeen(newlyEligibleScheme.schemeId, backendPopupFirst?.id);
-          }
-          setNewlyEligibleDismissed(true);
-        }}
-      />
+        {Boolean(newlyEligibleScheme) && (
+          <NewlyEligibleDialog
+            open={Boolean(newlyEligibleScheme)}
+            lang={lang}
+            scheme={newlyEligibleScheme}
+            onSeeHowToApply={(schemeId) => {
+              markPopupSchemeSeen(schemeId, backendPopupFirst?.id);
+              setNewlyEligibleDismissed(true);
+              navigate({
+                screen: 'app',
+                route: 'matches',
+                schemeId,
+                tab: 'apply',
+                docId: null,
+              });
+            }}
+            onRemindLater={() => {
+              if (newlyEligibleScheme) {
+                markPopupSchemeSeen(newlyEligibleScheme.schemeId, backendPopupFirst?.id);
+              }
+              setNewlyEligibleDismissed(true);
+            }}
+          />
+        )}
+      </Suspense>
     </>
   );
 }
