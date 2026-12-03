@@ -1,5 +1,9 @@
 # Fairshare continuation
 
+## Final browser verification - 2026-12-03
+
+See FINAL_RELEASE_STATUS.md. Full citizen flow now passes including private preview and document deletion; System Lab 77/77 and local concurrency check pass. Latest full backend regression is 374/374; final lint passed. Freeze feature expansion. Google client configuration and Sparsh's live button test remain pending. AWS remains optional/deferred.
+
 ## Google sign-in checkpoint - 2026-12-03
 
 Optional Google Identity Services callback login added using google-auth-library 11.3.4. Google ID-token signature/audience/issuer/expiry and verified email are checked; accounts use unique googleSubject, never automatic email linking. Existing sessions, refresh cookies and password login preserved. New routes: GET /api/v1/auth/google/config and POST /api/v1/auth/google. Migration 0009 applied to both local databases. Full backend suite 374/374 (20 files), lint passed; dependency audit zero known vulnerabilities after cross-spawn update. GOOGLE_CLIENT_ID is not configured; live Google consent and frontend button remain pending. See FRONTEND_HANDOFF/GOOGLE_LOGIN.md and PROJECT_PREPARATION.md. AWS remains deferred.

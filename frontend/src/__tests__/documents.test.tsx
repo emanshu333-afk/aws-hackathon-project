@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { DocumentPathView } from '../components/DocumentPathView';
 import { DocumentUploadPanel } from '../components/DocumentUploadPanel';
 import { LiveCatalogPanel } from '../components/LiveCatalogPanel';
+import { SignInScreen } from '../components/SignInScreen';
 import { DEMO_PROFILES } from '../data/fixtures';
 import { fairshareApi } from '../lib/fairshareApi';
 
@@ -11,6 +12,9 @@ vi.mock('../lib/fairshareApi', () => ({
   resolveBackendOrigin: () => 'http://localhost:5187',
   inrFormat: (n: number) => String(n),
   fairshareApi: {
+    auth: {
+      googleConfig: vi.fn().mockResolvedValue({ enabled: false, clientId: null }),
+    },
     me: {
       documents: {
         list: vi.fn(),
@@ -308,5 +312,65 @@ describe('Honest document readiness and upload workflow', () => {
       expect((screen.getByLabelText('Country') as HTMLSelectElement).value).toBe('IN');
       expect(fairshareApi.catalog.list).toHaveBeenCalledTimes(3);
     });
+  });
+
+  it('hides Google sign-in when disabled and wires GIS callback + password sign-in when enabled', async () => {
+    const mockGoogle = vi.mocked(fairshareApi.auth.googleConfig);
+    mockGoogle.mockResolvedValueOnce({ enabled: false, clientId: null });
+    const onGoogle = vi.fn().mockResolvedValue(undefined);
+    const { unmount } = render(
+      <SignInScreen
+        lang="en"
+        onChangeLang={vi.fn()}
+        mode="api"
+        onChangeMode={vi.fn()}
+        onStartDemoSession={vi.fn()}
+        onAttemptBackendSignIn={vi.fn()}
+        onAttemptBackendRegister={vi.fn()}
+        onAttemptGoogleSignIn={onGoogle}
+        backendReachable={true}
+        authError={null}
+        isSubmitting={false}
+      />
+    );
+    await waitFor(() => expect(mockGoogle).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText(/Or continue with Google/i)).not.toBeInTheDocument();
+    unmount();
+
+    mockGoogle.mockResolvedValueOnce({ enabled: true, clientId: 'test-client.apps.googleusercontent.com' });
+    let capturedCb: ((r: { credential?: string }) => void) | null = null;
+    window.google = {
+      accounts: {
+        id: {
+          initialize: (opts) => {
+            capturedCb = opts.callback;
+          },
+          renderButton: (el) => {
+            el.innerHTML = '<button type="button">Google GIS Button</button>';
+          },
+        },
+      },
+    };
+    render(
+      <SignInScreen
+        lang="en"
+        onChangeLang={vi.fn()}
+        mode="api"
+        onChangeMode={vi.fn()}
+        onStartDemoSession={vi.fn()}
+        onAttemptBackendSignIn={vi.fn()}
+        onAttemptBackendRegister={vi.fn()}
+        onAttemptGoogleSignIn={onGoogle}
+        backendReachable={true}
+        authError={null}
+        isSubmitting={false}
+      />
+    );
+    expect(await screen.findByText(/Or continue with Google/i)).toBeInTheDocument();
+    expect(await screen.findByText('Google GIS Button')).toBeInTheDocument();
+    expect(screen.getByLabelText(/Email/i)).toBeInTheDocument();
+    capturedCb!({ credential: 'fake-id-token' });
+    expect(onGoogle).toHaveBeenCalledWith('fake-id-token');
+    delete window.google;
   });
 });

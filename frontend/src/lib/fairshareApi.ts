@@ -407,6 +407,17 @@ export function createFairShareClient({
         setToken(d.accessToken);
         return d;
       },
+      googleConfig: () =>
+        get<{ enabled: boolean; clientId: string | null }>('/auth/google/config', { auth: false }),
+      google: async (credential: string) => {
+        const d = await post<AuthResponse>(
+          '/auth/google',
+          { credential },
+          { auth: false, retry: false }
+        );
+        setToken(d.accessToken);
+        return d;
+      },
       refresh,
       logout: async () => {
         try {
@@ -764,6 +775,12 @@ export function describeApiError(e: unknown): {
     return {
       text: 'Could not reach the FairShare backend server. Please check that it is running and retry.',
       unavailable: true,
+    };
+  }
+  if (e.code === 'ACCOUNT_LINK_REQUIRED') {
+    return {
+      text: 'An account with this email already exists. Sign in with your email and password above (automatic account linking is disabled).',
+      requestId: e.requestId,
     };
   }
   if (e.status === 402) {

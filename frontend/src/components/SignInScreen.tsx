@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { ArrowRight, Eye, EyeOff } from 'lucide-react';
 import type { DataMode, Language } from '../types/yojana';
+import { fairshareApi } from '../lib/fairshareApi';
 import { t } from '../i18n/translations';
 import { BrandMark, FairShareEmblem } from './BrandMark';
 
@@ -13,11 +14,29 @@ interface SignInScreenProps {
   onStartDemoSession: () => void;
   onAttemptBackendSignIn: (identifier: string, passcode: string) => Promise<void>;
   onAttemptBackendRegister?: (name: string, email: string, password: string) => Promise<void>;
+  onAttemptGoogleSignIn?: (credential: string) => Promise<void>;
   onBrowsePublicTools?: () => void;
   backendReachable?: boolean | null;
   authError: string | null;
   authFieldErrors?: Record<string, string>;
   isSubmitting: boolean;
+}
+
+declare global {
+  interface Window {
+    google?: {
+      accounts?: {
+        id?: {
+          initialize: (opts: {
+            client_id: string;
+            callback: (res: { credential?: string }) => void;
+            auto_select?: boolean;
+          }) => void;
+          renderButton: (el: HTMLElement, opts: Record<string, unknown>) => void;
+        };
+      };
+    };
+  }
 }
 
 const PEEPS = [
@@ -72,6 +91,7 @@ export function SignInScreen({
   onStartDemoSession: _onStartDemoSession,
   onAttemptBackendSignIn,
   onAttemptBackendRegister,
+  onAttemptGoogleSignIn,
   onBrowsePublicTools: _onBrowsePublicTools,
   backendReachable = null,
   authError,
@@ -84,9 +104,78 @@ export function SignInScreen({
   const [passcode, setPasscode] = useState('');
   const [showPasscode, setShowPasscode] = useState(false);
   const [wordIndex, setWordIndex] = useState(0);
+  const [googleClientId, setGoogleClientId] = useState<string | null>(null);
+  const [googleError, setGoogleError] = useState<string | null>(null);
 
+  const googleBtnRef = useRef<HTMLDivElement | null>(null);
   const crowdRef = useRef<HTMLDivElement | null>(null);
   const shouldReduceMotion = useReducedMotion();
+
+  useEffect(() => {
+    if (!onAttemptGoogleSignIn || backendReachable === false || typeof fairshareApi.auth?.googleConfig !== 'function') return;
+    let active = true;
+    Promise.resolve(fairshareApi.auth.googleConfig())
+      .then((cfg) => {
+        if (active && cfg?.enabled && cfg.clientId) setGoogleClientId(cfg.clientId);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [onAttemptGoogleSignIn, backendReachable]);
+
+  useEffect(() => {
+    if (!googleClientId || !onAttemptGoogleSignIn || !googleBtnRef.current) return;
+    let cancelled = false;
+    const renderGsi = () => {
+      const api = window.google?.accounts?.id;
+      if (cancelled || !api || !googleBtnRef.current) return;
+      api.initialize({
+        client_id: googleClientId,
+        auto_select: false,
+        callback: (res) => {
+          if (res.credential) {
+            setGoogleError(null);
+            void onAttemptGoogleSignIn(res.credential);
+          } else {
+            setGoogleError('Google sign-in was cancelled.');
+          }
+        },
+      });
+      googleBtnRef.current.innerHTML = '';
+      api.renderButton(googleBtnRef.current, {
+        theme: 'outline',
+        size: 'large',
+        width: 320,
+        text: 'signin_with',
+      });
+    };
+
+    if (window.google?.accounts?.id) {
+      renderGsi();
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    const existing = document.querySelector<HTMLScriptElement>('script[src="https://accounts.google.com/gsi/client"]');
+    const script = existing ?? document.createElement('script');
+    if (!existing) {
+      script.src = 'https://accounts.google.com/gsi/client';
+      script.async = true;
+      script.defer = true;
+      document.head.appendChild(script);
+    }
+    const onLoad = () => renderGsi();
+    const onErr = () => !cancelled && setGoogleError('Could not load Google Sign-In script; use password login above.');
+    script.addEventListener('load', onLoad);
+    script.addEventListener('error', onErr);
+    return () => {
+      cancelled = true;
+      script.removeEventListener('load', onLoad);
+      script.removeEventListener('error', onErr);
+    };
+  }, [googleClientId, onAttemptGoogleSignIn]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -535,6 +624,19 @@ export function SignInScreen({
                 {!isSubmitting && <ArrowRight size={17} className="btn-arrow-glide" aria-hidden="true" />}
               </button>
             </form>
+            {googleClientId && onAttemptGoogleSignIn && (
+              <div style={{ marginTop: '14px', paddingTop: '14px', borderTop: '1px solid var(--border-rule)', display: 'grid', gap: '8px', justifyItems: 'center' }}>
+                <span style={{ fontSize: '0.8rem', color: 'var(--ink-muted)' }}>
+                  {pick('Or continue with Google', 'या Google से साइन इन करें', 'ਜਾਂ Google ਨਾਲ ਸਾਈਨ ਇਨ ਕਰੋ')}
+                </span>
+                <div ref={googleBtnRef} aria-label="Sign in with Google" />
+                {googleError && (
+                  <p role="status" style={{ margin: 0, fontSize: '0.8rem', color: 'var(--ink-secondary)' }}>
+                    {googleError}
+                  </p>
+                )}
+              </div>
+            )}
           </section>
         </div>
       </motion.main>

@@ -60,7 +60,7 @@ try {
   page.on("response", response => { if (response.status() >= 400 && response.url().includes("/notifications")) console.log("Alert request", response.request().method(),response.status()); });
   page.on("pageerror", e => errors.push(e.name));
   const auth = async (tab) => {
-    await page.goto(ui + "/#screen=signin");
+    await page.goto(ui + "/#screen=signin", { waitUntil: "domcontentloaded" });
     if(tab==="register") {
       await page.getByRole("tab",{name:/create account/i}).click();
       await page.locator("#auth-name").fill("Release Test");
@@ -76,11 +76,11 @@ try {
   const user = await db.user.findUniqueOrThrow({where:{email},select:{id:true}});
   await app.locals.services.citizen.saveProfile(user.id,{hasBankAccount:true,state:"TN",gender:"male"},{onboardingCompleted:true});
   await page.context().clearCookies();
-  await page.goto(ui); await page.evaluate(()=>{localStorage.clear();sessionStorage.clear()});
+  await page.goto(ui, { waitUntil: "domcontentloaded" }); await page.evaluate(()=>{localStorage.clear();sessionStorage.clear()});
   await page.reload();
   await auth("login");
   console.log("PASS browser login");
-  const visit = async (hash) => { await page.goto(ui+"/#"+hash); };
+  const visit = async (hash) => { await page.goto(ui+"/#"+hash, { waitUntil: "domcontentloaded" }); };
   await visit("route=lookup");
   const search = page.locator(".fs-catalog-panel input[type=search], input[placeholder*='earch' i]").last();
   await search.fill("National Means");
@@ -101,12 +101,16 @@ try {
   assert.ok([...groups.eligible,...groups.eligibleToConfirm].some(s=>s.id==="pmsby"),"PMSBY eligibility recalculated after confirmation");
   assert.equal(await db.userDocument.count({where:{userId:user.id}}),1);
   console.log("PASS unknown checklist, upload, explicit confirmation and eligibility update");
+  await page.getByRole("row").filter({ hasText: "Age proof" }).getByRole("button", { name: "View", exact: true }).click();
+  await page.getByRole("dialog", { name: /^View Age proof/ }).waitFor();
+  await page.getByRole("button", { name: "Close document preview" }).click();
+  console.log("PASS private document preview");
   await visit("route=lookup");
   await page.locator("#lookup-group-matched").waitFor();
   const titles=await page.locator(".lookup-group-title").allTextContents();
   assert.match(titles[0],/Matched to your profile/);
   assert.ok(titles.some(text=>/Not eligible right now/.test(text)));
-  await page.getByText("Eligibility verification pending",{exact:true}).first().waitFor();
+  await page.getByText("Explore this scheme — eligibility assessment unavailable.",{exact:true}).first().waitFor();
   await visit("scheme=pmuy&tab=apply");
   await page.locator('a[href*="pmuy.gov.in/ujjwala2.html"]').first().waitFor();
   console.log("PASS ordered eligibility sections and scheme-specific application link");
@@ -128,10 +132,21 @@ try {
   await page.getByText(/0\.5 credit charged/i).first().waitFor();
   assert.deepEqual(errors,[]);
   console.log("PASS Saathi response, fractional credit display and no browser exceptions");
+  await page.getByRole("button", { name: "Close Saathi", exact: true }).click();
+  await visit("route=documents");
+  await page.getByRole("button", { name: /^Delete Age proof/ }).click();
+  await page.getByText(/^Removed .* and updated document readiness/).waitFor();
+  assert.equal(await db.userDocument.count({where:{userId:user.id}}),0);
+  console.log("PASS document deletion and readiness refresh");
 } finally {
   await browser?.close();
   await vite?.close();
   await new Promise(resolve=>api.close(resolve));
+  const cleanupUser = await db.user.findUnique({where:{email},select:{id:true}});
+  if (cleanupUser) {
+    const docs = await db.userDocument.findMany({where:{userId:cleanupUser.id},select:{docType:true}});
+    for (const doc of docs) await app.locals.services.documents.removeDocument(cleanupUser.id,doc.docType);
+  }
   await db.user.deleteMany({where:{email}});
   await db.$disconnect();
 }

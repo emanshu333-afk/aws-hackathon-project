@@ -938,6 +938,31 @@ export function App() {
     }
   };
 
+  const handleAttemptGoogleSignIn = async (credential: string) => {
+    setIsAuthSubmitting(true);
+    setAuthError(null);
+    setAuthFieldErrors({});
+    try {
+      await fairshareApi.auth.google(credential);
+      setBackendReachable(true);
+      setMode('api');
+      setPublicGuestBrowsing(false);
+      await loadBackendSessionData();
+      navigate({
+        screen: 'app',
+        route: 'matches',
+        schemeId: null,
+        tab: 'why',
+        docId: null,
+      });
+    } catch (err) {
+      const desc = describeApiError(err);
+      setAuthError(desc.text);
+    } finally {
+      setIsAuthSubmitting(false);
+    }
+  };
+
   const handleSignOut = async () => {
     if (mode === 'api' && session.authenticated && !session.isDemoSession) {
       await fairshareApi.auth.logout();
@@ -1001,6 +1026,7 @@ export function App() {
         backendReachable={backendReachable}
         onAttemptBackendSignIn={handleAttemptBackendSignIn}
         onAttemptBackendRegister={handleAttemptBackendRegister}
+        onAttemptGoogleSignIn={handleAttemptGoogleSignIn}
         onBrowsePublicTools={() => {
           setMode('api');
           setPublicGuestBrowsing(true);
