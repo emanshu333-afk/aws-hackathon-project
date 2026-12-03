@@ -4,6 +4,7 @@
 
 import type {
   CatalogEntry,
+  CatalogFacetsResponse,
   CatalogListResponse,
   CatalogStatusResponse,
   AnonymousEligibilityResponse,
@@ -28,6 +29,7 @@ import type {
   DocumentChecklistResponse,
   DocumentDiscrepanciesResponse,
   DocumentExtractionResponse,
+  DocumentViewResponse,
   DocumentsListResponse,
   EligibilityDetailResponse,
   EligibilitySimulateResponse,
@@ -350,10 +352,10 @@ export function createFairShareClient({
 
     /** Live government catalogue (synchronised from official registers; served from the database). */
     catalog: {
-      list: (q: { search?: string; level?: string; state?: string; category?: string; page?: number; pageSize?: number; new?: boolean; all?: boolean } = {}) =>
-        get<CatalogListResponse>("/catalog", { auth: false, query: { search: q.search || undefined, level: q.level || undefined, state: q.state || undefined, category: q.category || undefined, page: q.page, pageSize: q.pageSize, new: q.new ? "true" : undefined, all: q.all ? "true" : undefined } }),
+      list: (q: { country?: string; need?: string; bank?: string; search?: string; level?: string; state?: string; category?: string; page?: number; pageSize?: number; new?: boolean; all?: boolean } = {}) =>
+        get<CatalogListResponse>("/catalog", { auth: false, query: { country: q.country || undefined, need: q.need || undefined, bank: q.bank || undefined, search: q.search || undefined, level: q.level || undefined, state: q.state || undefined, category: q.category || undefined, page: q.page, pageSize: q.pageSize, new: q.new ? "true" : undefined, all: q.all ? "true" : undefined } }),
       status: () => get<CatalogStatusResponse>("/catalog/status", { auth: false }),
-      facets: () => get<{ levels: Array<{ level: string; count: number }>; states: Array<{ state: string; count: number }>; categories: Array<{ category: string; count: number }> }>("/catalog/facets", { auth: false }),
+      facets: (country?: string) => get<CatalogFacetsResponse>("/catalog/facets", { auth: false, query: { country: country || undefined } }),
       get: (id: string) => get<CatalogEntry>(`/catalog/${enc(id)}`, { auth: false }),
     },
 
@@ -535,14 +537,17 @@ export function createFairShareClient({
           ),
         upload: (
           file: File | Blob,
-          { consentToAi = false, docType }: { consentToAi?: boolean; docType?: string } = {}
+          { consentToAi = false, storeFile = false, docType }: { consentToAi?: boolean; storeFile?: boolean; docType?: string } = {}
         ) => {
           const form = new FormData();
           form.append('file', file);
           form.append('consentToAi', String(consentToAi));
+          if (storeFile) form.append('storeFile', 'true');
           if (docType) form.append('docType', docType);
           return request<DocumentExtractionResponse>('POST', '/me/documents/upload', { form });
         },
+        view: (docType: string) => get<DocumentViewResponse>(`/me/documents/${enc(docType)}/view`),
+        remove: (docType: string) => del<{ deleted: boolean; docType: string }>(`/me/documents/${enc(docType)}`),
         confirmExtraction: (
           id: string,
           { docType, applyFields = [] }: { docType?: string; applyFields?: string[] } = {}

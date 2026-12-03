@@ -1,25 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { sanitizeGovUrl } from '../utils/urlPolicy';
-import { ExternalLink, RefreshCw, Search, ShieldCheck, Database, AlertTriangle } from 'lucide-react';
+import { sanitizeOfficialUrl } from '../utils/urlPolicy';
+import { ExternalLink, RefreshCw, Search, ShieldCheck, Database, AlertTriangle, Globe } from 'lucide-react';
 import { fairshareApi, describeApiError } from '../lib/fairshareApi';
-import type { CatalogEntry, CatalogListResponse, CatalogStatusResponse } from '../types/backend';
+import type { CatalogEntry, CatalogFacetsResponse, CatalogListResponse, CatalogStatusResponse } from '../types/backend';
 import type { Language } from '../types/yojana';
 
 /**
- * Live government catalogue: schemes synchronised from official registers (data.gov.in OGD API).
- * Everything shown comes from GET /catalog and GET /catalog/status — never fixtures. Discovered
- * entries carry an explicit "eligibility verification pending" label; they are browsable only.
+ * Live government catalogue: India registers (data.gov.in) + UK GOV.UK Content API browse-only pilot.
+ * Everything shown comes from stored database records via GET /catalog and GET /catalog/status.
  */
 interface LiveCatalogPanelProps {
   lang: Language;
-  /** Citizen's State code (from the profile), used as the default State filter. */
+  /** Citizen's State code (from the profile), used as the default State filter for India. */
   defaultState?: string | null;
   /** Open a curated scheme that has verified rules. */
   onOpenVerifiedScheme?: (schemeId: string) => void;
   compact?: boolean;
 }
 
-// Inferred catalogue categories (backend inferCategories); '' = all.
 const CATEGORY_OPTIONS: Array<[string, string, string, string]> = [
   ['', 'All categories', 'सभी श्रेणियाँ', 'ਸਾਰੀਆਂ ਸ਼੍ਰੇਣੀਆਂ'],
   ['agriculture', 'Agriculture', 'कृषि', 'ਖੇਤੀਬਾੜੀ'],
@@ -36,12 +34,22 @@ const CATEGORY_OPTIONS: Array<[string, string, string, string]> = [
   ['infrastructure', 'Infrastructure', 'बुनियादी ढाँचा', 'ਬੁਨਿਆਦੀ ਢਾਂਚਾ'],
 ];
 
+const NEED_LABELS: Record<string, string> = {
+  education: 'Need: Education',
+  health: 'Need: Health & Insurance',
+  work: 'Need: Work & Skills',
+  farming: 'Need: Farming',
+  family: 'Need: Family Support',
+  banking: 'Need: Banking',
+  housing: 'Need: Housing',
+};
+
 const STATE_LABELS: Record<string, string> = { TN: 'Tamil Nadu' };
 
 const L = {
   en: {
     title: 'Live government catalogue',
-    sub: 'Schemes found in official government registers. Browse everything; eligibility is checked only for schemes whose rules FairShare has verified.',
+    sub: 'Schemes found in official government registers and pilots. Browse everything; eligibility is computed only for verified Indian scheme rules.',
     lastSync: 'Last successful sync',
     never: 'Not synchronised yet',
     source: 'Source',
@@ -55,6 +63,7 @@ const L = {
     central: 'Central',
     state: 'State',
     pending: 'Eligibility verification pending',
+    browseOnly: 'Browse-only (GOV.UK guide)',
     verifiedRules: 'Verified rules available',
     officialSource: 'Official source',
     listedIn: 'Listed in',
@@ -74,7 +83,7 @@ const L = {
   },
   hi: {
     title: 'लाइव सरकारी योजना सूची',
-    sub: 'सरकारी रजिस्टरों में मिली योजनाएँ। सब देख सकते हैं; पात्रता केवल उन योजनाओं की जाँची जाती है जिनके नियम FairShare ने सत्यापित किए हैं।',
+    sub: 'सरकारी रजिस्टरों व पायलट स्रोतों से प्राप्त योजनाएँ। सब देख सकते हैं; पात्रता केवल सत्यापित भारतीय नियमों पर आधारित है।',
     lastSync: 'अंतिम सफल सिंक',
     never: 'अभी सिंक नहीं हुआ',
     source: 'स्रोत',
@@ -88,6 +97,7 @@ const L = {
     central: 'केंद्र',
     state: 'राज्य',
     pending: 'पात्रता सत्यापन लंबित',
+    browseOnly: 'केवल देखने के लिए (GOV.UK)',
     verifiedRules: 'सत्यापित नियम उपलब्ध',
     officialSource: 'सरकारी स्रोत',
     listedIn: 'सूची',
@@ -107,7 +117,7 @@ const L = {
   },
   pa: {
     title: 'ਲਾਈਵ ਸਰਕਾਰੀ ਸਕੀਮ ਸੂਚੀ',
-    sub: 'ਸਰਕਾਰੀ ਰਜਿਸਟਰਾਂ ਵਿੱਚ ਮਿਲੀਆਂ ਸਕੀਮਾਂ। ਸਭ ਵੇਖ ਸਕਦੇ ਹੋ; ਯੋਗਤਾ ਸਿਰਫ਼ ਉਹਨਾਂ ਸਕੀਮਾਂ ਦੀ ਜਾਂਚੀ ਜਾਂਦੀ ਹੈ ਜਿਨ੍ਹਾਂ ਦੇ ਨਿਯਮ FairShare ਨੇ ਪ੍ਰਮਾਣਿਤ ਕੀਤੇ ਹਨ।',
+    sub: 'ਸਰਕਾਰੀ ਰਜਿਸਟਰਾਂ ਅਤੇ ਪਾਇਲਟ ਸਰੋਤਾਂ ਤੋਂ ਸਕੀਮਾਂ। ਸਭ ਵੇਖ ਸਕਦੇ ਹੋ; ਯੋਗਤਾ ਸਿਰਫ਼ ਪ੍ਰਮਾਣਿਤ ਭਾਰਤੀ ਨਿਯਮਾਂ ਲਈ ਹੈ।',
     lastSync: 'ਆਖਰੀ ਸਫਲ ਸਿੰਕ',
     never: 'ਹਾਲੇ ਸਿੰਕ ਨਹੀਂ ਹੋਇਆ',
     source: 'ਸਰੋਤ',
@@ -121,6 +131,7 @@ const L = {
     central: 'ਕੇਂਦਰ',
     state: 'ਰਾਜ',
     pending: 'ਯੋਗਤਾ ਪ੍ਰਮਾਣਿਕਤਾ ਬਾਕੀ',
+    browseOnly: 'ਸਿਰਫ਼ ਵੇਖਣ ਲਈ (GOV.UK)',
     verifiedRules: 'ਪ੍ਰਮਾਣਿਤ ਨਿਯਮ ਉਪਲਬਧ',
     officialSource: 'ਸਰਕਾਰੀ ਸਰੋਤ',
     listedIn: 'ਸੂਚੀ',
@@ -148,8 +159,7 @@ function fmtDate(iso: string | null | undefined, lang: Language, withTime = fals
   return d.toLocaleString(locale, withTime ? { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' } : { dateStyle: 'medium', timeZone: 'Asia/Kolkata' });
 }
 
-/** Status strip: last sync, source, counts, cached vs refreshing, failures. Reusable on the dashboard. */
-export function CatalogSyncStatus({ lang, status, error }: { lang: Language; status: CatalogStatusResponse | null; error?: string | null }) {
+export function CatalogSyncStatus({ lang, status, country = 'IN', error }: { lang: Language; status: CatalogStatusResponse | null; country?: string; error?: string | null }) {
   const T = L[lang] ?? L.en;
   if (error) {
     return (
@@ -159,6 +169,28 @@ export function CatalogSyncStatus({ lang, status, error }: { lang: Language; sta
     );
   }
   if (!status) return <p role="status" style={{ margin: 0, color: 'var(--ink-muted)', fontSize: '0.9rem' }}>…</p>;
+  if (country === 'GB') {
+    const uk = status.pilots?.GB;
+    const ukFailed = uk?.lastAttempt?.status === 'FAILED';
+    return (
+      <div className="fs-sync-strip" role="status" aria-live="polite">
+        <span className="fs-sync-item">
+          <Globe size={15} aria-hidden />
+          <strong>{uk?.counts.listed ?? 0}</strong> UK official guides · <strong>0</strong> eligibility rules (browse-only pilot)
+        </span>
+        <span className="fs-sync-item">
+          {T.lastSync}: <strong>{uk?.lastSuccessfulSyncAt ? fmtDate(uk.lastSuccessfulSyncAt, lang, true) : T.never}</strong>
+        </span>
+        <span className="fs-sync-item">
+          {T.source}: <a href="https://www.gov.uk/" target="_blank" rel="noopener noreferrer">GOV.UK Content API <ExternalLink size={12} aria-hidden /></a>
+        </span>
+        <span className={`badge ${uk?.refreshing ? 'badge-marigold' : ukFailed ? 'badge-danger' : 'badge-neutral'}`}>
+          {uk?.refreshing ? T.refreshing : ukFailed ? T.failed : T.cached}
+        </span>
+      </div>
+    );
+  }
+
   const failed = status.lastAttempt && status.lastAttempt.status === 'FAILED';
   return (
     <div className="fs-sync-strip" role="status" aria-live="polite">
@@ -193,17 +225,25 @@ export function CatalogSyncStatus({ lang, status, error }: { lang: Language; sta
 
 function CatalogCard({ entry, lang, onOpenVerifiedScheme }: { entry: CatalogEntry; lang: Language; onOpenVerifiedScheme?: (id: string) => void }) {
   const T = L[lang] ?? L.en;
-  const verified = entry.eligibility === 'VERIFIED_RULES_AVAILABLE' && entry.linkedSchemeId;
-  const applicationUrl = sanitizeGovUrl(entry.application.url);
+  const entryCountry = entry.country ?? 'IN';
+  const verified = entryCountry === 'IN' && entry.eligibility === 'VERIFIED_RULES_AVAILABLE' && entry.linkedSchemeId;
+  const isUkBrowse = entryCountry === 'GB' || entry.eligibility === 'BROWSE_ONLY';
+  const applicationUrl = sanitizeOfficialUrl(entry.application.url, entryCountry);
+  const sourceUrl = sanitizeOfficialUrl(entry.sourceUrl, entryCountry);
+
   return (
     <article className="fs-catalog-card surface-panel">
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
-        <span className="badge badge-neutral">{entry.level === 'STATE' ? `${T.state}: ${STATE_LABELS[entry.state ?? ''] ?? entry.state}` : T.central}</span>
-        <span className={`badge ${verified ? 'badge-sage' : 'badge-marigold'}`} title={entry.eligibilityNote}>
+        <span className="badge badge-neutral">
+          {isUkBrowse ? 'United Kingdom · GOV.UK' : entry.level === 'STATE' ? `${T.state}: ${STATE_LABELS[entry.state ?? ''] ?? entry.state}` : T.central}
+        </span>
+        <span className={`badge ${verified ? 'badge-sage' : isUkBrowse ? 'badge-neutral' : 'badge-marigold'}`} title={entry.eligibilityNote}>
           {verified ? (
             <>
               <ShieldCheck size={12} aria-hidden /> {T.verifiedRules}
             </>
+          ) : isUkBrowse ? (
+            T.browseOnly
           ) : (
             T.pending
           )}
@@ -211,6 +251,7 @@ function CatalogCard({ entry, lang, onOpenVerifiedScheme }: { entry: CatalogEntr
       </div>
       <h3 className="fs-catalog-name">{entry.name}</h3>
       {entry.ministry && <p className="fs-catalog-meta">{entry.ministry}</p>}
+      {entry.description && isUkBrowse && <p className="fs-catalog-meta">{entry.description}</p>}
       <p className="fs-catalog-meta">
         {T.listedIn}: {entry.sourceTitle}
         <br />
@@ -218,10 +259,12 @@ function CatalogCard({ entry, lang, onOpenVerifiedScheme }: { entry: CatalogEntr
       </p>
       <p className="fs-catalog-meta" style={{ fontStyle: 'italic' }}>{entry.application.url ? entry.application.note : T.noApply}</p>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 'auto' }}>
-        <a className="btn btn-secondary" href={entry.sourceUrl} target="_blank" rel="noopener noreferrer">
-          {T.officialSource} <ExternalLink size={14} aria-hidden />
-        </a>
-        {applicationUrl && (
+        {sourceUrl && (
+          <a className="btn btn-secondary" href={sourceUrl} target="_blank" rel="noopener noreferrer">
+            {T.officialSource} <ExternalLink size={14} aria-hidden />
+          </a>
+        )}
+        {applicationUrl && applicationUrl !== sourceUrl && (
           <a className="btn btn-secondary" href={applicationUrl} target="_blank" rel="noopener noreferrer">
             {entry.application.mode === 'CLOSED' ? 'Read closing notice' : entry.application.mode === 'REGISTRATION_ENTRY' ? 'Official registration portal' : 'Official instructions'} <ExternalLink size={14} aria-hidden />
           </a>
@@ -238,6 +281,8 @@ function CatalogCard({ entry, lang, onOpenVerifiedScheme }: { entry: CatalogEntr
 
 export function LiveCatalogPanel({ lang, defaultState = null, onOpenVerifiedScheme, compact = false }: LiveCatalogPanelProps) {
   const T = L[lang] ?? L.en;
+  const [country, setCountry] = useState<'IN' | 'GB'>('IN');
+  const [facets, setFacets] = useState<CatalogFacetsResponse | null>(null);
   const [status, setStatus] = useState<CatalogStatusResponse | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
   const [data, setData] = useState<CatalogListResponse | null>(null);
@@ -247,6 +292,8 @@ export function LiveCatalogPanel({ lang, defaultState = null, onOpenVerifiedSche
   const [level, setLevel] = useState<'' | 'CENTRAL' | 'STATE'>('');
   const [state, setState] = useState<string>(defaultState ?? '');
   const [category, setCategory] = useState<string>('');
+  const [need, setNeed] = useState<string>('');
+  const [bank, setBank] = useState<string>('');
   const [includeAdmin, setIncludeAdmin] = useState(false);
   const [page, setPage] = useState(1);
   const reqId = useRef(0);
@@ -261,11 +308,26 @@ export function LiveCatalogPanel({ lang, defaultState = null, onOpenVerifiedSche
       .catch((e) => setStatusError(describeApiError(e).text));
   }, []);
 
+  useEffect(() => {
+    fairshareApi.catalog.facets(country).then(setFacets).catch(() => {});
+  }, [country]);
+
   const load = useCallback(() => {
     const id = ++reqId.current;
     setLoading(true);
     fairshareApi.catalog
-      .list({ search: search.trim() || undefined, level: level || undefined, state: state || undefined, category: category || undefined, page, pageSize: compact ? 6 : 20, all: includeAdmin })
+      .list({
+        country,
+        need: need || undefined,
+        bank: country === 'IN' ? (bank || undefined) : undefined,
+        search: search.trim() || undefined,
+        level: country === 'IN' ? (level || undefined) : undefined,
+        state: country === 'IN' ? (state || undefined) : undefined,
+        category: category || undefined,
+        page,
+        pageSize: compact ? 6 : 20,
+        all: includeAdmin,
+      })
       .then((r) => {
         if (id !== reqId.current) return;
         setData(r);
@@ -273,34 +335,56 @@ export function LiveCatalogPanel({ lang, defaultState = null, onOpenVerifiedSche
       })
       .catch((e) => id === reqId.current && setError(describeApiError(e).text))
       .finally(() => id === reqId.current && setLoading(false));
-  }, [search, level, state, category, page, includeAdmin, compact]);
+  }, [country, need, bank, search, level, state, category, page, includeAdmin, compact]);
 
   useEffect(() => {
     loadStatus();
   }, [loadStatus]);
 
-  // Debounce search typing; immediate for filters/pages.
   useEffect(() => {
     const t = window.setTimeout(load, search ? 300 : 0);
     return () => window.clearTimeout(t);
   }, [load, search]);
 
-  // While a sync is running, poll the status (not the source) every 15 s.
   useEffect(() => {
     if (!status?.refreshing) return;
     const t = window.setInterval(loadStatus, 15000);
     return () => window.clearInterval(t);
   }, [status?.refreshing, loadStatus]);
 
+  const bankChannelItems = (data?.verified ?? []).filter((v) => v.bankChannel);
+
   return (
     <section className="panel fs-catalog" aria-labelledby="fs-live-catalog-title">
       <header style={{ marginBottom: 12 }}>
         <h2 id="fs-live-catalog-title" className="dash-section-title">{T.title}</h2>
         <p className="dash-section-sub">{T.sub}</p>
-        <CatalogSyncStatus lang={lang} status={status} error={statusError} />
+        <CatalogSyncStatus lang={lang} status={status} country={country} error={statusError} />
       </header>
 
       <div className="fs-catalog-filters">
+        <select
+          aria-label="Country"
+          value={country}
+          onChange={(e) => {
+            const next = e.target.value as 'IN' | 'GB';
+            setCountry(next);
+            if (next === 'GB') {
+              setState('');
+              setBank('');
+              setLevel('');
+            }
+            setPage(1);
+          }}
+        >
+          {(facets?.countries ?? [
+            { code: 'IN', name: 'India' },
+            { code: 'GB', name: 'United Kingdom (Browse-only pilot)' },
+          ]).map((c) => (
+            <option key={c.code} value={c.code}>{c.name}</option>
+          ))}
+        </select>
+
         <label className="fs-catalog-search">
           <Search size={16} aria-hidden />
           <span className="visually-hidden">{T.search}</span>
@@ -314,30 +398,73 @@ export function LiveCatalogPanel({ lang, defaultState = null, onOpenVerifiedSche
             }}
           />
         </label>
-        <select aria-label={T.all} value={level} onChange={(e) => { setLevel(e.target.value as '' | 'CENTRAL' | 'STATE'); setPage(1); }}>
-          <option value="">{T.all}</option>
-          <option value="CENTRAL">{T.central}</option>
-          <option value="STATE">{T.state}</option>
+
+        <select aria-label="Need" value={need} onChange={(e) => { setNeed(e.target.value); setPage(1); }}>
+          <option value="">All needs</option>
+          {(facets?.needs ?? Object.keys(NEED_LABELS)).map((n) => (
+            <option key={n} value={n}>{NEED_LABELS[n] ?? `Need: ${n}`}</option>
+          ))}
         </select>
+
         <select aria-label="Category" value={category} onChange={(e) => { setCategory(e.target.value); setPage(1); }}>
           {CATEGORY_OPTIONS.map(([value, en, hi, pa]) => (
             <option key={value} value={value}>{lang === 'hi' ? hi : lang === 'pa' ? pa : en}</option>
           ))}
         </select>
-        <select aria-label={T.state} value={state} onChange={(e) => { setState(e.target.value); setPage(1); }}>
-          <option value="">{T.state}: —</option>
-          {Object.entries(STATE_LABELS).map(([code, name]) => (
-            <option key={code} value={code}>{name}</option>
-          ))}
-          {defaultState && !STATE_LABELS[defaultState] && <option value={defaultState}>{defaultState}</option>}
-        </select>
-        {!compact && (
+
+        {country === 'IN' && (
+          <>
+            <select aria-label={T.all} value={level} onChange={(e) => { setLevel(e.target.value as '' | 'CENTRAL' | 'STATE'); setPage(1); }}>
+              <option value="">{T.all}</option>
+              <option value="CENTRAL">{T.central}</option>
+              <option value="STATE">{T.state}</option>
+            </select>
+            <select aria-label={T.state} value={state} onChange={(e) => { setState(e.target.value); setPage(1); }}>
+              <option value="">{T.state}: —</option>
+              {Object.entries(STATE_LABELS).map(([code, name]) => (
+                <option key={code} value={code}>{name}</option>
+              ))}
+              {defaultState && !STATE_LABELS[defaultState] && <option value={defaultState}>{defaultState}</option>}
+            </select>
+            {(facets?.banks?.length ?? 0) > 0 && (
+              <select aria-label="Bank branch channel (general citation only)" value={bank} onChange={(e) => { setBank(e.target.value); setPage(1); }}>
+                <option value="">Bank channel: Any / Not filtered</option>
+                {facets!.banks!.map((b) => (
+                  <option key={b.id} value={b.id}>{b.name}</option>
+                ))}
+              </select>
+            )}
+          </>
+        )}
+
+        {!compact && country === 'IN' && (
           <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.85rem', color: 'var(--ink-secondary)' }}>
             <input type="checkbox" checked={includeAdmin} onChange={(e) => { setIncludeAdmin(e.target.checked); setPage(1); }} />
             {T.showAdmin}
           </label>
         )}
       </div>
+
+      {country === 'GB' && (
+        <p role="note" className="surface-panel" style={{ padding: '10px 14px', fontSize: '0.86rem', color: 'var(--ink-secondary)', marginBottom: 12 }}>
+          United Kingdom (GOV.UK Content API) pilot: entries are browse-only official pages and are not evaluated by FairShare’s eligibility engine. Visa and immigration processing is not included.
+        </p>
+      )}
+
+      {country === 'IN' && bank && bankChannelItems.length > 0 && (
+        <div className="surface-panel" style={{ padding: '10px 14px', marginBottom: 12, fontSize: '0.86rem' }}>
+          {bankChannelItems.map((item) => (
+            <div key={item.id}>
+              <strong>{item.name}:</strong> Ask your branch about this scheme (general official any-branch procedure — no bank partnership or branch-specific availability is implied).{' '}
+              {item.bankChannel?.citation?.url && (
+                <a href={sanitizeOfficialUrl(item.bankChannel.citation.url, 'IN') ?? '#'} target="_blank" rel="noopener noreferrer">
+                  Source <ExternalLink size={12} aria-hidden />
+                </a>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
 
       {error ? (
         <div role="alert" className="surface-panel" style={{ padding: 16 }}>

@@ -284,6 +284,14 @@ export interface DashboardResponse {
   correctableBlockers: DashboardSchemeItem[];
   comingSoon: DashboardSchemeItem[];
   recentlyUnlocked: DashboardSchemeItem[];
+  worthCheckingNow?: Array<{
+    schemeId: string;
+    reason: 'DEADLINE_APPROACHING' | 'NEWLY_MATCHED';
+    daysLeft?: number;
+    date: string;
+    citation?: BackendCitation;
+    sourceUrl?: string;
+  }>;
   saved: Array<string | { schemeId: string; id?: string; name?: string }>;
   applications: ApplicationRecord[];
   topActions: Array<{
@@ -451,10 +459,18 @@ export interface ScamCheckResponse {
 export interface DocumentsListResponse {
   uploaded?: Array<{
     docType: string;
+    name?: string;
     source: string;
     expiresOn: string | null;
     expired: boolean;
     createdAt: string;
+    rawFileStored?: boolean;
+    mimeType?: string | null;
+    sizeBytes?: number | null;
+    storedAt?: string | null;
+    retentionUntil?: string | null;
+    authenticityStatus?: string;
+    fileUnavailableReason?: string | null;
   }>;
   held?: string[];
   declared?: string[];
@@ -483,6 +499,21 @@ export interface DocumentsListResponse {
   documentValidity?: DocumentValidityItem[];
 }
 
+export interface DocumentViewResponse {
+  found?: boolean;
+  available: boolean;
+  reason?: string;
+  docType?: string;
+  mimeType?: string;
+  sizeBytes?: number | null;
+  retentionUntil?: string | null;
+  authenticityStatus?: string;
+  url?: string;
+  expiresAt?: string;
+  expiresInSeconds?: number;
+  provider?: string;
+}
+
 export interface DocumentChecklistItem {
   docType: string;
   name: string;
@@ -504,33 +535,37 @@ export interface DocumentChecklistItem {
 export interface DocumentChecklistResponse {
   checklist: DocumentChecklistItem[];
   missingCount: number;
+  requirementsKnown?: boolean;
+  statusNote?: string | null;
 }
 
 export interface DocumentExtractionResponse {
   extractionId?: string;
+  docType?: string;
+  docName?: string | null;
+  detectedDocType?: string | null;
+  fileSignature?: string;
+  fields?: Record<string, unknown>;
   suggestions?: Record<string, unknown>;
   method?: string;
   warnings?: string[];
   expired?: boolean;
   verificationStatus?: 'VERIFIED' | 'REJECTED';
+  contentMatchStatus?: 'MATCHED' | 'MISMATCH' | 'UNCERTAIN' | 'REJECTED';
+  authenticityStatus?: 'NOT_GOVERNMENT_VERIFIED' | string;
   verificationReason?: string;
   reuploadRequired?: boolean;
-  detectedDocType?: string | null;
   disclaimer?: string;
   rawFileStored?: boolean;
-  id?: string;
-  extraction?: {
-    id: string;
-    docType?: string;
-    status?: string;
-    extractedFields?: Record<string, unknown>;
-    fields?: Record<string, unknown>;
-    rawTextPreview?: string;
+  storageStatus?: 'TEMP_PENDING' | 'STORED' | 'NOT_STORED' | string;
+  statusSummary?: {
+    declaredAvailable: boolean;
+    fileUploaded: boolean;
+    contentMatched: boolean;
+    authenticityVerified: boolean;
   };
-  docType?: string;
-  extractedFields?: Record<string, unknown>;
-  fields?: Record<string, unknown>;
-  message?: string;
+  inconsistencies?: Array<{ field: string; profileValue: unknown; documentValue: unknown; message: string }>;
+  next?: string;
 }
 
 export interface DocumentDiscrepanciesResponse {
@@ -1177,6 +1212,7 @@ export interface ApplicationRoute {
 
 export interface CatalogEntry {
   id: string;
+  country?: string;
   name: string;
   ministry: string | null;
   level: "CENTRAL" | "STATE" | string;
@@ -1194,7 +1230,7 @@ export interface CatalogEntry {
   status: string;
   application: { mode: string; url: string | null; note: string | null };
   linkedSchemeId: string | null;
-  eligibility: "VERIFICATION_PENDING" | "VERIFIED_RULES_AVAILABLE" | string;
+  eligibility: "VERIFICATION_PENDING" | "VERIFIED_RULES_AVAILABLE" | "BROWSE_ONLY" | string;
   eligibilityNote: string;
 }
 
@@ -1204,8 +1240,30 @@ export interface CatalogListResponse {
   page: number;
   pageSize: number;
   pages: number;
-  verified: Array<SchemeListItem & { eligibility: string; eligibilityNote: string }>;
+  country?: string;
+  browseOnly?: boolean;
+  verified: Array<SchemeListItem & {
+    eligibility: string;
+    eligibilityNote: string;
+    bankChannel?: {
+      bankId: string;
+      role: string;
+      basis: string;
+      productType: string;
+      citation?: BackendCitation | null;
+    } | null;
+  }>;
   servedFrom: string;
+}
+
+export interface CatalogFacetsResponse {
+  country?: string;
+  levels: Array<{ level: string; count: number }>;
+  states: Array<{ state: string; count: number }>;
+  categories: Array<{ category: string; count: number }>;
+  countries?: Array<{ code: string; name: string; mode?: string; regions: Array<{ code: string; name: string }> }>;
+  banks?: Array<{ id: string; name: string; type: string; sourceUrl: string }>;
+  needs?: string[];
 }
 
 export interface CatalogStatusResponse {
@@ -1220,4 +1278,15 @@ export interface CatalogStatusResponse {
   counts: { discovered: number; citizenFacing: number; administrativeProgrammes: number; notInLatestSource: number; linkedToVerifiedRules: number; verifiedEligibilityRules: number; browsable: number };
   registers: Array<{ datasetId: string; label: string; title: string | null; publisher: string | null; publisherUpdatedAt: string | null; records: number | null; schemes: number | null; status: string; url: string | null }>;
   notConnected: Array<{ source: string; reason: string }>;
+  pilots?: Record<string, {
+    country: string;
+    mode: string;
+    source: { name: string; api: string; keyRequired: boolean; enabled: boolean };
+    lastSuccessfulSyncAt: string | null;
+    lastSuccessfulStatus: string | null;
+    lastAttempt: { status: string; startedAt: string; finishedAt: string | null; error: string | null } | null;
+    refreshing: boolean;
+    servedFrom: string;
+    counts: { listed: number; verifiedEligibilityRules: number };
+  }>;
 }

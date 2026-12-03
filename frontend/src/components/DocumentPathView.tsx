@@ -305,7 +305,7 @@ export function DocumentPathView({
           className="surface-panel"
           style={{ padding: '14px 16px', fontSize: '0.9rem', color: 'var(--ink-secondary)' }}
         >
-          FairShare has no verified document checklist for this scheme. This does not confirm that documents are unnecessary. Ask the official office or lender for its checklist.
+          Document requirements unavailable: FairShare has no verified document checklist for this scheme. This does not confirm that documents are unnecessary. Ask the official office or lender for its checklist.
         </div>
       )}
 

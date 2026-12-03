@@ -65,10 +65,10 @@ Every endpoint below is verified against the running backend by `backend/tests/h
 - `GET /api/v1/schemes/{id}/open-data` — related data.gov.in datasets (may be unavailable without a key).
 - `POST /api/v1/eligibility/check` — anonymous check for someone else; nothing stored; ineligible schemes hidden. Body `{ "facts": { …profile fields… } }`. Example: `eligibility-check-anonymous.json`.
 - `POST /api/v1/tools/scam-check` — offline fake-scheme/scam analysis, always free. Body `{ "message": "…≤4000 chars", "language": "en|hi|pa", "schemeId"?: "pmsby" }`. Returns `result` (`CHECKED_CLAIMS_SUPPORTED|UNVERIFIED|SUSPICIOUS|CONTRADICTED`), `schemeMatch`, `claims[]`, `links[]`, `riskIndicators[]`, `safeActions[]`, `stored:false`. Example: `scam-check.json`.
-- `GET /api/v1/catalog?search=&level=CENTRAL|STATE&state=TN&category=&page=1&pageSize=24&new=true&all=true` — **live government catalogue** synchronised from official registers (data.gov.in OGD API). Served from the database (never a live call per page). Returns `items[]` (each with `eligibility: "VERIFICATION_PENDING"|"VERIFIED_RULES_AVAILABLE"`, `sourceUrl`, `sourcePublishedAt` = publisher dataset date, `discoveredAt` = when FairShare found it, `application.mode`), `verified[]` (curated schemes with executable rules, first page only), `total`, `pages`. Administrative budget programmes are hidden unless `all=true`.
-- `GET /api/v1/catalog/status` — last successful sync time, last attempt (status/error), `refreshing`, `servedFrom:"DATABASE_CACHE"`, schedule, counts (`discovered`, `citizenFacing`, `verifiedEligibilityRules`, `browsable`), per-register source status, and sources that are **not** connected with the reason.
-- `GET /api/v1/catalog/facets` — counts by level, state and (inferred) category.
-- `GET /api/v1/catalog/{id}` — one discovered entry (`dg_…`).
+- `GET /api/v1/catalog?country=IN|GB&search=&level=CENTRAL|STATE&state=TN&need=&bank=&category=&page=1&pageSize=24&new=true&all=true` — **live government catalogue** synchronised from official registers (`IN`: data.gov.in OGD API, default; `GB`: GOV.UK Content API browse-only pilot). Served from the database (never a live call per page). Returns `items[]` (`eligibility: "VERIFICATION_PENDING"|"VERIFIED_RULES_AVAILABLE"|"BROWSE_ONLY"`, `country`, `sourceUrl`, `sourcePublishedAt`, `discoveredAt`, `application.mode`), `verified[]` (`IN` page 1 only; always `[]` for `GB`), `browseOnly`, `total`, `pages`. India-only `state`/`bank` filters return `400` on `GB`.
+- `GET /api/v1/catalog/status` — last successful sync time, last attempt (status/error), `refreshing`, `servedFrom:"DATABASE_CACHE"`, schedule, counts, per-register source status, unconnected sources, and `pilots.GB` health.
+- `GET /api/v1/catalog/facets?country=IN|GB` — counts by level, state, category, supported needs, bank channels (`IN` only), and official source notices.
+- `GET /api/v1/catalog/{id}` — one discovered entry (`dg_…` or `uk_…`).
 - `GET /api/v1/billing/plans` — plans (`free`, `plus` with `prices[]` monthly/yearly), entitlements, `alwaysFree[]`, `pricingNote`. Example: `billing-plans.json`.
 - `POST /api/v1/billing/webhooks/{provider}` — **payment provider only** (not called by the frontend). Requires `X-FairShare-Signature`.
 
@@ -123,12 +123,16 @@ Every endpoint below is verified against the running backend by `backend/tests/h
 
 ## Documents & document plan (Bearer)
 
-- `GET /api/v1/me/documents` — held (self-declared), confirmed uploads, catalog with how-to-get guidance.
-- `GET /api/v1/me/documents/checklist` — documents needed across relevant schemes, alternatives, missing count. Example: `documents-checklist.json`.
+- `GET /api/v1/me/documents` — held (self-declared), confirmed uploads (`rawFileStored`, `authenticityStatus: "NOT_GOVERNMENT_VERIFIED"`, `fileUnavailableReason`), catalog with how-to-get guidance.
+- `GET /api/v1/me/documents/checklist` — documents needed across relevant schemes, alternatives, missing count, `requirementsKnown`, `statusNote` (`"Document requirements unavailable..."` when empty/unknown). Example: `documents-checklist.json`.
 - `POST /api/v1/me/documents/declare` — `{ "docType": "ration_card", "held": true }`. Example: `document-declare.json`.
-- `POST /api/v1/me/documents/upload` — `multipart/form-data`: `file` (PDF/JPEG/PNG ≤ `uploadMaxMb` from /meta), `consentToAi` (`true|false`), `docType`?. Returns an extraction to confirm (nothing saved yet).
+- `POST /api/v1/me/documents/upload` — `multipart/form-data`: `file` (PDF/JPEG/PNG ≤ `uploadMaxMb` from /meta; validates magic bytes, PNG dimensions, `/Encrypt`, active PDF content, slot mismatch), `consentToAi` (`true|false`), `storeFile` (`true|false` for private encrypted storage), `docType`?. Returns extraction + `contentMatchStatus` + `authenticityStatus: "NOT_GOVERNMENT_VERIFIED"`.
+- `GET /api/v1/me/documents/{docType}/view` — authenticated owner signed preview lookup (`{ available, url, expiresAt, expiresInSeconds, provider, reason }`).
+- `GET /api/v1/me/documents/{docType}/file` — authenticated owner binary stream with `nosniff`, `no-store`, `sandbox` CSP headers.
+- `GET /api/v1/documents/content/{docType}?token=...` — short-lived signed view stream for inline previews (`local` storage provider).
+- `DELETE /api/v1/me/documents/{docType}` — delete document record and stored file, updating document readiness without removing unrelated profile facts.
 - `POST /api/v1/me/documents/extractions/{id}/confirm` — `{ "docType"?, "applyFields": ["annualFamilyIncome"] }`.
-- `DELETE /api/v1/me/documents/extractions/{id}` — discard.
+- `DELETE /api/v1/me/documents/extractions/{id}` — discard pending extraction and any temp uploaded file.
 - `GET /api/v1/me/documents/discrepancies` — possible differences between confirmed documents and profile.
 - `GET /api/v1/me/pathfinder` — document plan with default constraints · `POST /api/v1/me/pathfinder` `{ "budgetInr"?, "allowUnknownCostWithBudget"?, "weights"?, "costEstimates"? }`. Returns `plan[]` (ordered steps with reasons), `totals` (actions, visits, known cost), `remaining[]`, `cycles[]`, `graph {nodes, edges}`. Example: `document-plan.json`.
 
@@ -160,7 +164,7 @@ Every endpoint below is verified against the running backend by `backend/tests/h
 
 ## Admin (Admin role — for an admin panel, not citizen pages)
 
-`GET /api/v1/admin/review-queue` · `GET /api/v1/admin/rule-versions/{id}` · `POST /api/v1/admin/rule-versions/{id}/approve` · `POST /api/v1/admin/rule-versions/{id}/reject` · `POST /api/v1/admin/rule-versions/{id}/human-verify` · `GET /api/v1/admin/human-review-queue` · `GET /api/v1/admin/source-review-tasks` · `GET /api/v1/admin/schemes` · `GET /api/v1/admin/schemes/{id}/versions` · `POST /api/v1/admin/ingestion/run` · `GET /api/v1/admin/ingestion/runs` · `POST /api/v1/admin/reevaluate` · `GET /api/v1/admin/health` · `GET /api/v1/admin/audit-log` · `GET /api/v1/admin/economics` · `POST /api/v1/admin/economics/unit` · `POST /api/v1/admin/users/{id}/subscription` · `POST /api/v1/admin/notifications/run-reminders` · `POST /api/v1/admin/catalog/sync` · `POST /api/v1/admin/links/audit`
+`GET /api/v1/admin/review-queue` · `GET /api/v1/admin/rule-versions/{id}` · `POST /api/v1/admin/rule-versions/{id}/approve` · `POST /api/v1/admin/rule-versions/{id}/reject` · `POST /api/v1/admin/rule-versions/{id}/human-verify` · `GET /api/v1/admin/human-review-queue` · `GET /api/v1/admin/source-review-tasks` · `GET /api/v1/admin/schemes` · `GET /api/v1/admin/schemes/{id}/versions` · `POST /api/v1/admin/ingestion/run` · `GET /api/v1/admin/ingestion/runs` · `POST /api/v1/admin/reevaluate` · `GET /api/v1/admin/health` · `GET /api/v1/admin/audit-log` · `GET /api/v1/admin/economics` · `POST /api/v1/admin/economics/unit` · `POST /api/v1/admin/users/{id}/subscription` · `POST /api/v1/admin/notifications/run-reminders` · `POST /api/v1/admin/catalog/sync` · `POST /api/v1/admin/links/audit` · `POST /api/v1/admin/documents/cleanup-expired`
 
 Bodies: approve/reject/human-verify `{ "notes"? }`; ingestion `{ "urls"?: ["https://…gov.in/…"] }`; reevaluate & run-reminders `{ "asOf"?: "YYYY-MM-DD" }` (not in production); economics/unit `{ conversionRatePct?, aiCostPerRequestInr?, … }`; subscription grant `{ "planId": "plus", "days": 7, "reason": "…" }`; catalog sync `{ "force"?: false, "wait"?: false }` (authorised manual refresh; audit-logged); links audit: no body (live check of every curated application URL).
 

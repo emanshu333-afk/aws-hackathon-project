@@ -23,8 +23,8 @@ Status: reviewed on 2026-11-28 against the implemented code. Items marked ✅ ar
 | Prompt injection | Web pages, documents and citizen messages wrapped in `<untrusted_content>`; system rule forbids following them; wrapper cannot be closed early; outputs schema-validated; citations validated against provided sources; extracted conditions must quote the source verbatim | ✅ tests |
 | AI data minimisation | Chat overviews send public source passages only. Messages, history, profile and rule outcomes stay local. Document vision only with explicit consent and only for files without a text layer; model told never to return ID numbers | ✅ test asserts DOB not in prompt |
 | Shared AI cache | Shared cache holds public overviews and public template translations. Caller-supplied UI text bypasses shared caching. | ✅ by design |
-| Uploads | Memory-only (never written to disk/DB), size limit, magic-byte check (PDF/JPEG/PNG), PDFs with JavaScript/OpenAction/EmbeddedFile rejected, buffer zeroed after processing, extraction expires in 1 h, confirmation required before anything is saved | ✅ 413/415 tests |
-| Document authenticity | Never claimed — every extraction carries a disclaimer | ✅ |
+| Uploads & Private Storage | Size limit, magic-byte signature check (PDF/JPEG/PNG), PNG `IHDR` structural check, PDF `/Encrypt` and active-content (`/JavaScript`, `/OpenAction`, `/EmbeddedFile`) rejection, slot-mismatch detection (e.g. PAN card in Aadhaar slot), buffer zeroed in memory after check, extraction expires in 1 h. Raw bytes are stored **only** when `storeFile=true` and accepted: AES-256-GCM encrypted in `.local-vault/` (dev) or SSE-S3 `AES256` private bucket (prod) under random UUID keys with short-lived HMAC / presigned view URLs (`X-Content-Type-Options: nosniff`, `Cache-Control: no-store`, `Content-Security-Policy: sandbox`), owner-only checks on View/Delete, and cleanup for abandoned extractions. | ✅ documents-uk-pilot.test.js |
+| Document authenticity | Never claimed — `authenticityStatus: "NOT_GOVERNMENT_VERIFIED"` and explicit disclaimer on every upload, record, and View modal | ✅ |
 | Logging | Pino logs method, route, status, duration and request ID only; errors log error type only | ✅ searched test logs: 0 occurrences of synthetic DOB, income, phone, email |
 | Error leakage | Unknown errors → generic 500 with request ID | ✅ foundation tests |
 | Secrets | `.env`, `.env.test` git-ignored (verified with `git check-ignore`); keys only in server-side headers/queries, never logged or returned; placeholder values treated as absent | ✅ no secrets in commits |
@@ -37,7 +37,7 @@ Status: reviewed on 2026-11-28 against the implemented code. Items marked ✅ ar
 - ⚠️ **Rate limiting is per process (in memory).** Running several instances needs a shared store, such as Redis.
 - ⚠️ **No key rotation tooling for `FIELD_ENCRYPTION_KEY`.** The ciphertext format is versioned (`v1.`), so rotation can be added later, but changing the key today makes existing data unreadable.
 - ⚠️ **Image uploads are checked by magic bytes only.** They are not decoded or re-encoded before the optional AI vision call.
-- ⚠️ **No antivirus scanning.** Files are memory-only and never served back, which limits the risk.
+- ⚠️ **No antivirus scanning.** Active-content PDFs, encrypted PDFs, malformed PNG headers, and mismatched slots are rejected locally, and stored files are encrypted in private storage and served via sandboxed short-lived URLs, but AV signature scanning is not integrated.
 - ⚠️ **Data sent to Gemini is processed by Google** under its API terms. Document images go there only with explicit consent.
 - ⚠️ **Some endpoints are protected only by the global per-IP limit:** `/me/translate` uses a per-user limit; dashboard and barriers rely on the global limit.
 - ⚠️ **Demo time travel:** `POST /admin/reevaluate {asOf}` and `?force=true` on freshness are disabled when `NODE_ENV=production`.
@@ -67,3 +67,9 @@ Remaining risks: per-process AI budget (multiple instances each get the full bud
 - **Fraud protection:** fee-demand wording gap fixed in the offline scam checker.
 - **Family notifications** never include member names (notification text is stored in plaintext).
 - Still open: live payment provider, deployment hardening, legal review of family/minor data, analytics `userId` retained until erasure.
+
+## Document storage, S3 & UK pilot update (2026-12-03)
+
+- **Separated document trust states:** UI and API distinguish self-declared possession, uploaded file presence, local/AI content slot match (`MATCHED`/`MISMATCH`/`UNCERTAIN`), and official issuer authenticity (always `NOT_GOVERNMENT_VERIFIED`). Empty/unknown checklists never report `"All documents ready"`.
+- **Private storage isolation:** `src/lib/document-storage.js` keeps bytes outside `public/`, Git, logs, analytics, and AI caches. Local dev encrypts files with `AES-256-GCM` (`FSB1` header via `vault.sealBytes`); production `s3` mode uses AWS SigV4 with `x-amz-server-side-encryption: AES256` and short-lived presigned GET URLs (`TTL 15–300 s`, template in `backend/aws/template.yaml`). Older rows (`rawFileStored: false`) remain unaffected and report `"Original file unavailable"`.
+- **UK pilot isolation:** `src/services/uk-catalog.js` reads only curated slugs from allowlisted `www.gov.uk` / `content-api.publishing.service.gov.uk` endpoints, tags entries `country: "GB"` (`BROWSE_ONLY`), and is excluded from the eligibility engine (`verified: []`).

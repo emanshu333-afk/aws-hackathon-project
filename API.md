@@ -149,19 +149,17 @@ Without `schemes`, uses the citizen's eligible schemes. Response: `pairs[{scheme
 - `GET /me/notifications/popup` → `{show:boolean,items:[…NEWLY_ELIGIBLE unread]}` — poll on dashboard load
 - `POST /me/notifications/{id}/read`, `POST /me/notifications/read-all` → `{updated:n}`
 
-### Documents (pathfinder)
-- `GET /me/documents` → `{held[],uploaded[{docType,name,source,expiresOn,expired}],catalog[{id,name,issuer,officialLinks,howToGet,guidanceType}]}`
-- `GET /me/documents/checklist` → `{checklist[{docType,name,status:"MISSING"|"AVAILABLE"|"OPTIONAL_MISSING",alternatives,satisfiedBy,neededFor[{schemeId,name,eligibility,purpose,citation}],howToGet,officialLinks,guidanceType}],missingCount}`
+### Documents (pathfinder & private storage)
+- `GET /me/documents` → `{held[],uploaded[{docType,name,source,expiresOn,expired,rawFileStored,mimeType,sizeBytes,storedAt,retentionUntil,authenticityStatus:"NOT_GOVERNMENT_VERIFIED",fileUnavailableReason}],catalog[{id,name,issuer,officialLinks,howToGet,guidanceType}]}`
+- `GET /me/documents/checklist` → `{checklist[{docType,name,status:"MISSING"|"AVAILABLE"|"OPTIONAL_MISSING",alternatives,satisfiedBy,neededFor[{schemeId,name,eligibility,purpose,citation}],howToGet,officialLinks,guidanceType}],missingCount,requirementsKnown,statusNote}` (when empty/unknown, UI must show "Document requirements unavailable", never "All documents ready")
 - `POST /me/documents/declare {docType,held}` — self-declaration, re-evaluates
-- `POST /me/documents/upload` multipart: `file` (PDF/JPEG/PNG), `consentToAi` (`"true"` allows Gemini vision for scans), `docType` (optional hint). Response:
-```json
-{"extractionId":"uuid","docType":"income_certificate","docName":"Income certificate","fields":{"annualIncome":96000,"validUntil":"2027-03-31"},
- "suggestions":{"annualFamilyIncome":96000},"method":"local","warnings":[],"expired":false,
- "inconsistencies":[{"field","profileValue","documentValue","message"}],"rawFileStored":false,
- "disclaimer":"Automated reading only. This does not verify that the document is genuine…","next":"…"}
-```
+- `POST /me/documents/upload` multipart: `file` (PDF/JPEG/PNG; validated by magic bytes, image structure, `/Encrypt` & active-content rejection), `consentToAi` (`"true"` allows Gemini vision for scans), `storeFile` (`"true"` stores encrypted original privately via configured provider), `docType` (slot hint). Response includes `contentMatchStatus` (`MATCHED|MISMATCH|UNCERTAIN|REJECTED`), `authenticityStatus: "NOT_GOVERNMENT_VERIFIED"`, `rawFileStored`, `storageStatus`, `statusSummary`, `reuploadRequired`.
+- `GET /me/documents/{docType}/view` → `{found,available,url?,expiresAt?,expiresInSeconds?,provider?,reason?}` — short-lived signed view URL (authenticated owner only; returns honest unavailable reason for old uploads saved with `rawFileStored: false`)
+- `GET /me/documents/{docType}/file` — authenticated owner binary stream (`X-Content-Type-Options: nosniff`, `Cache-Control: no-store`, `Content-Security-Policy: sandbox`)
+- `GET /documents/content/{docType}?token=...` — signed-token stream for inline preview (`provider=local`)
+- `DELETE /me/documents/{docType}` — delete document record and stored file, update checklist readiness without clearing unrelated profile facts
 - `POST /me/documents/extractions/{id}/confirm {docType?,applyFields:["annualFamilyIncome"]}` → `{docType,appliedFields,addedToDocuments,newlyEligible}` (once; expires after 1 h)
-- `DELETE /me/documents/extractions/{id}` — discard
+- `DELETE /me/documents/extractions/{id}` — discard pending extraction and any temp uploaded file
 
 ### Assistant
 - `POST /me/assistant/chat {message, language?, history?:[{role:"user"|"assistant",text}] (max 6)}`:
@@ -286,10 +284,15 @@ All responses use the standard envelope. New error codes: `402 PLAN_LIMIT` (fami
 - Assistant replies on the AI path include `quota {used, limit, remaining, resetsAt, charged}`; `mode: "verified_template_plan_limit"` when the daily AI limit is reached (answer is still a verified, cited reply).
 
 ### Admin
-`GET /admin/economics?days=30`, `POST /admin/economics/unit {…assumptions}`, `POST /admin/users/{id}/subscription {planId, days, reason}` (audit-logged test grant), `POST /admin/notifications/run-reminders {asOf?}`.
+| `GET /admin/economics?days=30`, `POST /admin/economics/unit {…assumptions}`, `POST /admin/users/{id}/subscription {planId, days, reason}` (audit-logged test grant), `POST /admin/notifications/run-reminders {asOf?}`, `POST /admin/catalog/sync {force?,wait?,country?:"IN"|"GB"|"ALL"}`, `POST /admin/documents/cleanup-expired`. |
 
 ### New environment variables
-`PLAN_FREE_AI_DAILY` (5), `PLAN_PLUS_AI_DAILY` (100), `PLAN_FREE_FAMILY_MEMBERS` (1), `PLAN_PLUS_FAMILY_MEMBERS` (6), `PLAN_PLUS_PRICE_INR` (49), `PLAN_PLUS_PERIOD_DAYS` (30), `PAYMENTS_PROVIDER` (sandbox|none), `PAYMENT_WEBHOOK_SECRET` (optional; sandbox derives one outside production), `AI_MAX_RETRIES` (1), `AI_MODEL_PRICING` (JSON, optional — never defaulted), `USD_INR_RATE` (optional), `FIELD_ENCRYPTION_KEYS_PREVIOUS` (comma-separated old keys for rotation), `NOTIFICATION_DAILY_CAP` (10), `DEADLINE_REMINDER_DAYS` ("14,3").
+`PLAN_FREE_AI_DAILY` (5), `PLAN_PLUS_AI_DAILY` (100), `PLAN_FREE_FAMILY_MEMBERS` (1), `PLAN_PLUS_FAMILY_MEMBERS` (6), `PLAN_PLUS_PRICE_INR` (49), `PLAN_PLUS_PERIOD_DAYS` (30), `PAYMENTS_PROVIDER` (sandbox|none), `PAYMENT_WEBHOOK_SECRET` (optional; sandbox derives one outside production), `AI_MAX_RETRIES` (1), `AI_MODEL_PRICING` (JSON, optional — never defaulted), `USD_INR_RATE` (optional), `FIELD_ENCRYPTION_KEYS_PREVIOUS` (comma-separated old keys for rotation), `NOTIFICATION_DAILY_CAP` (10), `DEADLINE_REMINDER_DAYS` ("14,3"), `DOCUMENT_STORAGE_PROVIDER` (`local`\|`s3`\|`none`), `DOCUMENT_STORAGE_LOCAL_DIR`, `DOCUMENT_S3_BUCKET`, `DOCUMENT_S3_REGION`, `DOCUMENT_S3_PREFIX`, `DOCUMENT_RETENTION_DAYS` (365), `DOCUMENT_SIGNED_URL_TTL_SECONDS` (60), `UK_CATALOG_ENABLED` (true), `UK_ALLOWED_SOURCE_DOMAINS` (`www.gov.uk,content-api.publishing.service.gov.uk`).
+
+### Catalogue country & UK browse-only pilot
+- `GET /catalog?country=IN|GB&search=...&state=...&need=...&bank=...` — `IN` (default) preserves India data.gov.in OGD registers + `verified[]` curated schemes. `GB` / `UK` returns strictly browse-only GOV.UK Content API guides (`browseOnly: true`, `verified: []`) and never enters the eligibility engine. India-only `state`/`bank` filters return `400` on `GB`.
+- `GET /catalog/facets?country=IN|GB` — country-scoped facets, supported needs, bank channels (`IN` only), and official source notices.
+- `GET /catalog/status` — includes `pilots.GB` with last sync run, counts, and browse-only provenance.
 
 ## System Lab API (development/demo only — not in openapi.json)
 

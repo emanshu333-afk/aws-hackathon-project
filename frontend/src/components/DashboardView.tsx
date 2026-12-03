@@ -31,6 +31,14 @@ interface DashboardViewProps {
   authenticated?: boolean;
   isDemoSession?: boolean;
   eligibleToConfirmIds?: Set<string>;
+  worthCheckingNow?: Array<{
+    schemeId: string;
+    reason: 'DEADLINE_APPROACHING' | 'NEWLY_MATCHED';
+    daysLeft?: number;
+    date: string;
+    citation?: { url: string; quote: string };
+    sourceUrl?: string;
+  }>;
   profile: CitizenProfile;
   isTemporaryProfile: boolean;
   recommendations: RecommendationsResponse | null;
@@ -99,6 +107,7 @@ interface ProgressTrackerProps {
   play: boolean;
   matchCount: number;
   docsNeeded: number;
+  docsTotal: number;
   onEditProfile: () => void;
   onOpenDocuments: () => void;
   onOpenFirstScheme: () => void;
@@ -110,6 +119,7 @@ function ProgressTracker({
   play,
   matchCount,
   docsNeeded,
+  docsTotal,
   onEditProfile,
   onOpenDocuments,
   onOpenFirstScheme,
@@ -135,10 +145,12 @@ function ProgressTracker({
     {
       title: pick('Documents', 'दस्तावेज़', 'ਦਸਤਾਵੇਜ਼'),
       note:
-        docsNeeded === 0
-          ? pick('All ready', 'सब तैयार', 'ਸਭ ਤਿਆਰ')
-          : pick(`${docsNeeded} to get`, `${docsNeeded} बनवाने हैं`, `${docsNeeded} ਬਣਵਾਉਣੇ ਹਨ`),
-      done: matchCount > 0 && docsNeeded === 0,
+        matchCount === 0 || docsTotal === 0
+          ? pick('Document requirements unavailable', 'दस्तावेज़ आवश्यकताएँ उपलब्ध नहीं', 'ਦਸਤਾਵੇਜ਼ ਲੋੜਾਂ ਉਪਲਬਧ ਨਹੀਂ')
+          : docsNeeded === 0
+            ? pick('All ready', 'सब तैयार', 'ਸਭ ਤਿਆਰ')
+            : pick(`${docsNeeded} to get`, `${docsNeeded} बनवाने हैं`, `${docsNeeded} ਬਣਵਾਉਣੇ ਹਨ`),
+      done: matchCount > 0 && docsTotal > 0 && docsNeeded === 0,
       action: { label: pick('See my documents', 'मेरे दस्तावेज़ देखें', 'ਮੇਰੇ ਦਸਤਾਵੇਜ਼ ਦੇਖੋ'), run: onOpenDocuments },
     },
     {
@@ -213,6 +225,7 @@ export function DashboardView({
   authenticated = true,
   isDemoSession = mode === 'demo',
   eligibleToConfirmIds = new Set(),
+  worthCheckingNow = [],
   profile,
   isTemporaryProfile,
   recommendations,
@@ -433,6 +446,9 @@ export function DashboardView({
   const pick = (en: string, hi: string, pa: string) => (lang === 'hi' ? hi : lang === 'pa' ? pa : en);
 
   const matchCount = matches.length;
+  const docsTotalCount = new Set(
+    matches.flatMap((s) => s.documents.map((d) => d.id))
+  ).size;
   const docsNeededCount = new Set(
     matches.flatMap((s) => s.documents.filter((d) => d.status === 'needed').map((d) => d.id))
   ).size;
@@ -544,6 +560,7 @@ export function DashboardView({
                 play={playEntrance}
                 matchCount={matchCount}
                 docsNeeded={docsNeededCount}
+                docsTotal={docsTotalCount}
                 onEditProfile={onEditProfile}
                 onOpenDocuments={onOpenDocuments}
                 onOpenFirstScheme={() =>
@@ -552,6 +569,73 @@ export function DashboardView({
               />
             )}
           </section>
+
+          {worthCheckingNow.length > 0 && (
+            <section className="panel" aria-label={pick('Worth checking now', 'अभी देखने लायक', 'ਹੁਣ ਦੇਖਣ ਯੋਗ')} style={{ padding: '16px 20px', marginBottom: '18px' }}>
+              <h2 className="dash-section-title" style={{ marginBottom: '10px' }}>
+                {pick('Worth checking now', 'अभी देखने लायक', 'ਹੁਣ ਦੇਖਣ ਯੋਗ')}
+              </h2>
+              <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: '8px' }}>
+                {worthCheckingNow.slice(0, 4).map((item) => {
+                  const matched = [...matches, ...recommendations.nonRecommendableSchemes].find(
+                    (s) => s.schemeId === item.schemeId
+                  );
+                  const title = matched ? getText(matched.title, lang) : item.schemeId;
+                  return (
+                    <li
+                      key={`${item.schemeId}-${item.reason}`}
+                      style={{
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '8px',
+                        padding: '10px 12px',
+                        borderRadius: '8px',
+                        border: '1px solid var(--border-subtle)',
+                        background: 'var(--bg-subtle)',
+                      }}
+                    >
+                      <div style={{ minWidth: '200px', flex: 1 }}>
+                        <button
+                          type="button"
+                          className="btn-quiet-link"
+                          style={{ padding: 0, fontWeight: 700 }}
+                          onClick={() => onOpenScheme(item.schemeId, 'why')}
+                        >
+                          {title}
+                        </button>
+                        <p className="caption-copy" style={{ margin: '2px 0 0', color: 'var(--ink-secondary)' }}>
+                          {item.reason === 'DEADLINE_APPROACHING'
+                            ? pick(
+                                `Deadline approaching${typeof item.daysLeft === 'number' ? ` (${item.daysLeft} days left, ${item.date})` : ` (${item.date})`}`,
+                                `अंतिम तिथि नज़दीक है (${item.date})`,
+                                `ਆਖਰੀ ਮਿਤੀ ਨੇੜੇ ਹੈ (${item.date})`
+                              )
+                            : pick(
+                                `Newly matched (${item.date})`,
+                                `हाल ही में मेल खाई (${item.date})`,
+                                `ਹਾਲ ਹੀ ਵਿੱਚ ਮੇਲ ਖਾਂਦੀ (${item.date})`
+                              )}
+                        </p>
+                      </div>
+                      {(item.citation?.url || item.sourceUrl) && (
+                        <a
+                          href={item.citation?.url ?? item.sourceUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="btn btn-secondary"
+                          style={{ fontSize: '0.82rem', padding: '5px 10px' }}
+                        >
+                          {pick('Official notice', 'सरकारी सूचना', 'ਸਰਕਾਰੀ ਸੂਚਨਾ')}
+                        </a>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          )}
 
           {/* Focus mode: opening an item gives it the whole column and hides the other list */}
           <div className="dash-columns" data-stage-position={focusPosition}>

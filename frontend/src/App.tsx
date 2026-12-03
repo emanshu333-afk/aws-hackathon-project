@@ -1594,6 +1594,7 @@ export function App() {
               authenticated={session.authenticated}
               isDemoSession={session.isDemoSession}
               eligibleToConfirmIds={eligibleToConfirmIds}
+              worthCheckingNow={mode === 'api' ? backendDashboard?.worthCheckingNow : undefined}
               profile={activeProfile}
               isTemporaryProfile={isTemporaryProfile}
               recommendations={recommendations}
