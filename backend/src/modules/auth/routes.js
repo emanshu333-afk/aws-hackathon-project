@@ -12,6 +12,7 @@ import {
 } from "./credentials.js";
 import { register, login, publicFields } from "../users/schema.js";
 import { ApiError, validate, unauthorized, forbidden, ok } from "../../http.js";
+import { makeGoogleVerifier } from "./google.js";
 const cookieName = "t4s_refresh";
 const lifetime = 7 * 24 * 3600 * 1000;
 const dummyHash = hashPassword(randomToken());
@@ -54,7 +55,7 @@ export function authenticated(db, config) {
     next();
   };
 }
-export function authRoutes(db, config, { originAllowed = (req, origin) => config.CORS_ORIGINS.includes(origin) } = {}) {
+export function authRoutes(db, config, { originAllowed = (req, origin) => config.CORS_ORIGINS.includes(origin), googleVerifier = makeGoogleVerifier(config.GOOGLE_CLIENT_ID) } = {}) {
   const router = Router();
   const isProd = config.NODE_ENV === "production";
   const options = {
@@ -98,6 +99,39 @@ export function authRoutes(db, config, { originAllowed = (req, origin) => config
       },
     });
   }
+  router.get("/google/config", (req, res) => {
+    ok(res, { enabled: Boolean(config.GOOGLE_CLIENT_ID), clientId: config.GOOGLE_CLIENT_ID ?? null });
+  });
+  router.post("/google", limited, validate(z.strictObject({ credential: z.string().min(1).max(12000) })), async (req, res) => {
+    // GIS JavaScript callback flow only: custom header plus explicit allowed Origin.
+    if (!req.get("Origin") || !originAllowed(req, req.get("Origin"))) throw forbidden();
+    if (!config.GOOGLE_CLIENT_ID) throw new ApiError(503, "GOOGLE_NOT_CONFIGURED", "Google sign-in is not configured");
+    const identity = await googleVerifier(req.body.credential);
+    const raw = randomToken();
+    try {
+      const result = await db.$transaction(async (tx) => {
+        let account = await tx.user.findUnique({ where: { googleSubject: identity.subject } });
+        if (!account) {
+          // Email equality must never grant access to an existing password account.
+          if (await tx.user.findUnique({ where: { email: identity.email } })) {
+            throw new ApiError(409, "ACCOUNT_LINK_REQUIRED", "Use your existing sign-in method. Automatic account linking is disabled.");
+          }
+          account = await tx.user.create({ data: {
+            googleSubject: identity.subject, email: identity.email, name: identity.name,
+            passwordHash: await hashPassword(randomToken()),
+          } });
+        }
+        const rows = await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${account.id}::uuid AND "isActive" FOR UPDATE`;
+        if (!rows.length) throw unauthorized();
+        const user = Object.fromEntries(Object.keys(publicFields).map((k) => [k, account[k]]));
+        return { user, session: await createSession(tx, account.id, raw) };
+      });
+      ok(res, { user: result.user, ...tokens(res, result.session, raw) });
+    } catch (err) {
+      if (err.code === "P2002") throw new ApiError(409, "CONFLICT", "Account changed. Retry sign-in using your existing method.");
+      throw err;
+    }
+  });
   router.post("/register", limited, validate(register), async (req, res) => {
     const { name, email, password } = req.body,
       passwordHash = await hashPassword(password),

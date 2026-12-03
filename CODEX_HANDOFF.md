@@ -1,5 +1,10 @@
 # Fairshare continuation
 
+## Google sign-in checkpoint - 2026-12-03
+
+Optional Google Identity Services callback login added using google-auth-library 11.3.4. Google ID-token signature/audience/issuer/expiry and verified email are checked; accounts use unique googleSubject, never automatic email linking. Existing sessions, refresh cookies and password login preserved. New routes: GET /api/v1/auth/google/config and POST /api/v1/auth/google. Migration 0009 applied to both local databases. Full backend suite 374/374 (20 files), lint passed; dependency audit zero known vulnerabilities after cross-spawn update. GOOGLE_CLIENT_ID is not configured; live Google consent and frontend button remain pending. See FRONTEND_HANDOFF/GOOGLE_LOGIN.md and PROJECT_PREPARATION.md. AWS remains deferred.
+
+
 ## Finishing checkpoint - 2026-12-03
 
 **WHAT:** Document extraction is now local-only; legacy `consentToAi` is accepted but never enables provider calls. Searchable PDFs continue to work. Images/scanned PDFs without readable text fail closed until local OCR is implemented. Frontend guidance was updated. Confirmation rejects switching document type and preserves an existing proof when a rejected replacement is confirmed. File previews/downloads deny expired retention; cleanup removes expired originals and retains references on cleanup failures for retry.

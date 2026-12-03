@@ -80,6 +80,7 @@ export function settings(input = process.env) {
       CORS_ORIGINS: origins,
       FIELD_ENCRYPTION_KEY: key32,
       HASH_PEPPER: z.string().min(32),
+      GOOGLE_CLIENT_ID: optionalSecret,
       GROQ_API_KEY: optionalSecret,
       GROQ_MODEL: z.string().regex(/^[a-zA-Z0-9./_-]+$/).optional(),
       AI_ATTEMPT_MS:z.coerce.number().int().min(250).max(60000).default(9000),
