@@ -440,7 +440,7 @@ export function makeCatalogService(db, config, { fetchImpl = fetch, notification
     registers: r.registers,
   });
 
-  async function list({ search, level, state, category, page: pageNo = 1, pageSize = 24, onlyNew = false, includeAdministrative = false } = {}) {
+  async function list({ search, level, state, category, needCategories, page: pageNo = 1, pageSize = 24, onlyNew = false, includeAdministrative = false } = {}) {
     const where = { status: "LISTED" };
     if (level) where.level = level;
     if (state) where.OR = [{ state }, { level: "CENTRAL" }];
@@ -451,6 +451,7 @@ export function makeCatalogService(db, config, { fetchImpl = fetch, notification
       const terms = search.trim().split(/\s+/).filter(Boolean).slice(0, 6);
       where.AND = terms.map((t) => ({ OR: [{ name: { contains: t, mode: "insensitive" } }, { ministry: { contains: t, mode: "insensitive" } }] }));
     }
+    if (needCategories) where.AND = [...(where.AND ?? []), { categories: { hasSome: needCategories } }];
     const size = Math.min(Math.max(pageSize, 1), 100);
     const [total, rows] = await Promise.all([
       db.catalogScheme.count({ where }),

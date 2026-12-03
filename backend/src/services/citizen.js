@@ -6,6 +6,7 @@ import { FIELDS,profileClarifications } from "../engine/fields.js";
 import { DOCUMENT_TYPES } from "../data/documents.js";
 import { enrolmentsOf } from "../engine/conflicts.js";
 import { effectiveProfile } from "./family.js";
+import { highlights } from "./discovery.js";
 
 const aad = (userId) => `profile:${userId}`;
 
@@ -230,6 +231,7 @@ export function makeCitizenService(db, vault, store, { family = null, notificati
     const filled = Object.keys(FIELDS).filter((k) => profile[k] !== undefined).length;
     return {
       clarifications:profileClarifications(profile),
+      worthCheckingNow: highlights([...eligible, ...toConfirm], snapshots, now),
       profileStatus: { exists, completeness: Math.round((filled / Object.keys(FIELDS).length) * 100), onboardingCompleted: Boolean(onboardingCompletedAt), language },
       summary: { eligible: eligible.length, eligibleToConfirm: toConfirm.length, staleReview: cat("STALE_REVIEW").length, windowClosed: cat("WINDOW_CLOSED").length, notEligible: cat("NOT_ELIGIBLE").length, needsMoreInformation: needsInfo.length, correctable: correctable.length, savedCount: saved.length, unreadNotifications: unread, schemesEvaluated: evaluations.length },
       eligible: eligible.map(card),

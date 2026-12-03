@@ -519,7 +519,12 @@ export function makeAssistant({ ai, translator, store, deadlineMs=3000, catalog:
             followUp=F.docs+" "+s+"?";
           } else if (result.status === NEEDS_INFO) {
             lines.push(fill(L.needs, { s }));
-            result.missingInformation.forEach((q) => lines.push("- "+(fieldQuestions[q.field]?.[language] ?? q.question)));
+            const q = result.missingInformation[0];
+            if (q) {
+              lines.push(q.neededFor);
+              followUp = fieldQuestions[q.field]?.[language] ?? q.question;
+              lines.push(followUp);
+            }
             nextSteps.push(N.needs);
           } else {
             lines.push(fill(L.not, { s }));

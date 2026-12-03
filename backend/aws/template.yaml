@@ -1,0 +1,51 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Parameters:
+  AppSecret:
+    Type: String
+    Description: Name of the existing staging Secrets Manager JSON secret
+  FrontendOrigin:
+    Type: String
+    AllowedPattern: 'https://[^/]+'
+Globals:
+  Function:
+    MemorySize: 512
+    Environment:
+      Variables:
+        NODE_ENV: production
+        CORS_ORIGINS: !Ref FrontendOrigin
+        UPLOAD_MAX_MB: '4'
+        DATABASE_URL: !Sub '{{resolve:secretsmanager:${AppSecret}:SecretString:DATABASE_URL}}'
+        JWT_SECRET: !Sub '{{resolve:secretsmanager:${AppSecret}:SecretString:JWT_SECRET}}'
+        FIELD_ENCRYPTION_KEY: !Sub '{{resolve:secretsmanager:${AppSecret}:SecretString:FIELD_ENCRYPTION_KEY}}'
+        HASH_PEPPER: !Sub '{{resolve:secretsmanager:${AppSecret}:SecretString:HASH_PEPPER}}'
+Resources:
+  Api:
+    Type: AWS::Serverless::Function
+    Metadata: {DockerContext: .., Dockerfile: aws/Dockerfile, DockerTag: discovery}
+    Properties:
+      PackageType: Image
+      Timeout: 29
+      ReservedConcurrentExecutions: 3
+      Environment:
+        Variables:
+          GEMINI_API_KEY: !Sub '{{resolve:secretsmanager:${AppSecret}:SecretString:GEMINI_API_KEY}}'
+          GROQ_API_KEY: !Sub '{{resolve:secretsmanager:${AppSecret}:SecretString:GROQ_API_KEY}}'
+          GEMINI_MODEL: gemini-3.1-flash-lite
+      Events:
+        Routes: {Type: HttpApi}
+  CatalogueSync:
+    Type: AWS::Serverless::Function
+    Metadata: {DockerContext: .., Dockerfile: aws/Dockerfile, DockerTag: discovery-sync}
+    Properties:
+      PackageType: Image
+      ImageConfig: {Command: [aws/handler.sync]}
+      Timeout: 900
+      ReservedConcurrentExecutions: 1
+      Environment:
+        Variables:
+          DATA_GOV_API_KEY: !Sub '{{resolve:secretsmanager:${AppSecret}:SecretString:DATA_GOV_API_KEY}}'
+      Events:
+        Refresh:
+          Type: Schedule
+          Properties: {Schedule: 'rate(6 hours)', Enabled: true}

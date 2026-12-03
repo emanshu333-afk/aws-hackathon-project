@@ -3129,6 +3129,88 @@
             },
             "description": "Run deadline/document/application reminders and subscription expiry now (asOf outside production)"
           }
+        },
+        {
+          "name": "POST /api/v1/admin/catalog/sync",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Requested-With",
+                "value": "tech4society"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/catalog/sync",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "catalog",
+                "sync"
+              ],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"force\": false,\n  \"wait\": false\n}"
+            },
+            "description": "Authorised manual catalogue refresh (background unless wait=true; audit-logged)"
+          }
+        },
+        {
+          "name": "POST /api/v1/admin/links/audit",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Requested-With",
+                "value": "tech4society"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/links/audit",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "links",
+                "audit"
+              ],
+              "variable": []
+            },
+            "description": "Live audit of every curated application/source URL through the SSRF-safe official-domain fetcher"
+          }
         }
       ]
     },
@@ -3289,6 +3371,51 @@
               "variable": []
             },
             "description": "Plus: download a Markdown benefit report (no profile facts or names). 402 PLUS_REQUIRED on Free"
+          }
+        },
+        {
+          "name": "POST /api/v1/me/portfolio/compare",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Requested-With",
+                "value": "tech4society"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/me/portfolio/compare",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "me",
+                "portfolio",
+                "compare"
+              ],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"schemeIds\": [\n    \"pmmy\",\n    \"pm_vishwakarma\"\n  ],\n  \"language\": \"en\"\n}"
+            },
+            "description": "Compare 2 or more schemes against current/pre-existing schemes using deterministic rules and Gemini explanation"
           }
         }
       ]
@@ -4033,6 +4160,131 @@
               "raw": "{\n  \"outcome\": \"success\"\n}"
             },
             "description": "SANDBOX ONLY (refused in production): simulate the provider webhook for your order"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Catalog",
+      "item": [
+        {
+          "name": "GET /api/v1/catalog",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Requested-With",
+                "value": "tech4society"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/catalog",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "catalog"
+              ],
+              "variable": []
+            },
+            "description": "Discovered schemes from official registers (query: search, level, state, category, page, pageSize, new, all). Includes verified[] curated schemes on page 1"
+          }
+        },
+        {
+          "name": "GET /api/v1/catalog/status",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Requested-With",
+                "value": "tech4society"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/catalog/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "catalog",
+                "status"
+              ],
+              "variable": []
+            },
+            "description": "Last successful sync, last attempt, refreshing flag, cache source, counts, per-register status and unconnected sources"
+          }
+        },
+        {
+          "name": "GET /api/v1/catalog/facets",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Requested-With",
+                "value": "tech4society"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/catalog/facets",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "catalog",
+                "facets"
+              ],
+              "variable": []
+            },
+            "description": "Counts by level, state and inferred category"
+          }
+        },
+        {
+          "name": "GET /api/v1/catalog/{id}",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Requested-With",
+                "value": "tech4society"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/catalog/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "catalog",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "One discovered catalogue entry (eligibility verification pending unless linked to verified rules)"
           }
         }
       ]
