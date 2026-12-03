@@ -52,7 +52,7 @@ export function errorHandler(err, req, res, next) {
     failure = new ApiError(400, "INVALID_JSON", "Malformed JSON");
   if (err.type === "entity.too.large")
     failure = new ApiError(413, "BODY_TOO_LARGE", "Request body too large");
-  if (err.status === 415)
+  if (err.status === 415 && !(err instanceof ApiError))
     failure = new ApiError(415, "UNSUPPORTED_MEDIA", "Unsupported encoding");
   if (!(failure instanceof ApiError)) {
     log.error({ requestId: req.id, errorType: err.name }, "Unhandled error");

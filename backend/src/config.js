@@ -142,6 +142,20 @@ export function settings(input = process.env) {
       FEATURE_ELIGIBILITY_POPUP: flag("true"),
       FEATURE_FRESHNESS_CHECK: flag("true"),
       FEATURE_DOCUMENT_PATHFINDER: flag("true"),
+      // Private encrypted document storage (local development directory or private AWS S3 bucket).
+      DOCUMENT_STORAGE_PROVIDER: z.enum(["local", "s3", "none"]).default("local"),
+      DOCUMENT_STORAGE_LOCAL_DIR: z.string().trim().optional(),
+      DOCUMENT_S3_BUCKET: optionalSecret,
+      DOCUMENT_S3_REGION: z.string().trim().regex(/^[a-z0-9-]+$/).default("ap-south-1"),
+      DOCUMENT_S3_PREFIX: z.string().trim().default("private-documents/"),
+      DOCUMENT_RETENTION_DAYS: z.coerce.number().int().min(1).max(3650).default(365),
+      DOCUMENT_SIGNED_URL_TTL_SECONDS: z.coerce.number().int().min(15).max(300).default(60),
+      AWS_ACCESS_KEY_ID: optionalSecret,
+      AWS_SECRET_ACCESS_KEY: optionalSecret,
+      AWS_SESSION_TOKEN: optionalSecret,
+      // Limited UK GOV.UK Content API browse-only pilot.
+      UK_CATALOG_ENABLED: flag("true"),
+      UK_ALLOWED_SOURCE_DOMAINS: list("content-api.publishing.service.gov.uk,www.gov.uk,gov.uk"),
     })
     .safeParse(input);
   if (!parsed.success)

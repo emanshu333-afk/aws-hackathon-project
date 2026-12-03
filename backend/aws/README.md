@@ -6,4 +6,13 @@ Configure an approved, network-reachable PostgreSQL staging database with TLS, a
 
 With AWS SAM and Docker installed, build using `sam build --template-file aws/template.yaml` from backend. After account-owner approval, deploy the built template with SAM guided deployment, using dedicated staging parameters. Smoke-test login and refresh cookies, multipart uploads, database connectivity and real provider latency in staging before switching traffic.
 
-Illustrative Lambda-only budget before credits: 10,000 x86 requests at 512 MB and 500 ms each use 2,500 GB-seconds, roughly US$0.044 including request fees at the published example rate. This excludes scheduled runs, database, API Gateway, networking, secrets, logs and image storage. In AWS Billing → Budgets set an account-owner-approved monthly threshold, email alerts at 50%, 80% and 100%, and a forecast alert before deployment. Budget alerts do not cap spending. [AWS Lambda pricing](https://aws.amazon.com/lambda/pricing/)
+## Private Document S3 Bucket
+
+`aws/template.yaml` also defines `PrivateDocumentBucket` with:
+- `PublicAccessBlockConfiguration` blocking all public ACLs and policies
+- Default server-side encryption (`AES256`)
+- A 1-day lifecycle rule expiring `private-documents/pending/` abandoned uploads
+- Least-privilege `PutObject`/`GetObject`/`DeleteObject` access via `DOCUMENT_STORAGE_PROVIDER=s3` and short-lived (60 s) presigned `GetObject` URLs.
+- **Cost notice:** Amazon S3 is a paid AWS service (credits or billed usage apply for storage and requests). Do not deploy or provision the bucket until the AWS account owner approves the stack configuration.
+
+Illustrative Lambda-only budget before credits: 10,000 x86 requests at 512 MB and 500 ms each use 2,500 GB-seconds, roughly US$0.044 including request fees at the published example rate. This excludes scheduled runs, database, API Gateway, networking, secrets, logs and S3 document storage. In AWS Billing → Budgets set an account-owner-approved monthly threshold, email alerts at 50%, 80% and 100%, and a forecast alert before deployment. Budget alerts do not cap spending. [AWS Lambda pricing](https://aws.amazon.com/lambda/pricing/)

@@ -10,7 +10,7 @@ import { highlights } from "./discovery.js";
 
 const aad = (userId) => `profile:${userId}`;
 
-export function makeCitizenService(db, vault, store, { family = null, notifications = null } = {}) {
+export function makeCitizenService(db, vault, store, { family = null, notifications = null, storage = null } = {}) {
   async function validityFor(userId,now){
     const rows=await db.userDocument.findMany({where:{userId},select:{docType:true,expiresOn:true}});
     return documentValidity(rows,now);
@@ -281,8 +281,12 @@ export function makeCitizenService(db, vault, store, { family = null, notificati
     };
   }
 
-  /** Right to erasure: remove all citizen data except the login account. */
+  /** Right to erasure: remove all citizen data (including stored private files) except the login account. */
   async function deleteCitizenData(userId) {
+    const [docs, exts] = await Promise.all([
+      db.userDocument.findMany({ where: { userId, storageKey: { not: null } }, select: { storageKey: true } }),
+      db.documentExtraction.findMany({ where: { userId, storageKey: { not: null } }, select: { storageKey: true } }),
+    ]);
     await db.$transaction([
       db.citizenProfile.deleteMany({ where: { userId } }),
       db.eligibilitySnapshot.deleteMany({ where: { userId } }),
@@ -300,6 +304,11 @@ export function makeCitizenService(db, vault, store, { family = null, notificati
       db.usageCounter.deleteMany({ where: { userId } }),
       db.user.update({ where: { id: userId }, data: { phoneHash: null } }),
     ]);
+    if (storage) {
+      for (const row of [...docs, ...exts]) {
+        if (row.storageKey) await storage.deleteObject(row.storageKey).catch(() => {});
+      }
+    }
   }
 
   return { getProfile, saveProfile, reevaluate, reevaluateAll, reevaluateMember, dashboard, deleteCitizenData, planningContext, notifyOnce };

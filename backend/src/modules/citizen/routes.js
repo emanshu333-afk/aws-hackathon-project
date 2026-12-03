@@ -267,7 +267,12 @@ export function citizenRoutes({ db, config, vault, store, citizen, documents, as
         need.set(k, entry);
       }
     const list = [...need.values()].sort((a, b) => (a.status === "MISSING" ? -1 : 1) - (b.status === "MISSING" ? -1 : 1) || b.neededFor.length - a.neededFor.length);
-    ok(res, { checklist: list, missingCount: list.filter((d) => d.status === "MISSING").length });
+    ok(res, {
+      checklist: list,
+      missingCount: list.filter((d) => d.status === "MISSING").length,
+      requirementsKnown: list.length > 0,
+      statusNote: list.length === 0 ? "Document requirements unavailable — confirm directly with the implementing office." : null,
+    });
   });
   const declareBody = z.strictObject({ docType: z.enum(DOCUMENT_TYPES), held: z.boolean() });
   r.post("/documents/declare", validate(declareBody), async (req, res) => {
@@ -287,17 +292,51 @@ export function citizenRoutes({ db, config, vault, store, citizen, documents, as
   async (req, res) => {
     if (!config.FEATURE_DOCUMENT_PATHFINDER) throw new ApiError(503, "FEATURE_DISABLED", "Document processing is disabled");
     if (!req.file) throw new ApiError(400, "VALIDATION_ERROR", "Attach a file in the 'file' field");
-    const meta = z.object({ consentToAi: z.enum(["true", "false"]).optional(), docType: z.enum(DOCUMENT_TYPES).optional() }).safeParse(req.body ?? {});
+    const meta = z.object({
+      consentToAi: z.enum(["true", "false"]).optional(),
+      storeFile: z.enum(["true", "false"]).optional(),
+      docType: z.enum(DOCUMENT_TYPES).optional(),
+    }).safeParse(req.body ?? {});
     if (!meta.success) throw new ApiError(400, "VALIDATION_ERROR", "Invalid upload fields");
     try {
-      ok(res, await documents.processUpload(req.user.id, req.file, { consentToAi: meta.data.consentToAi === "true", declaredType: meta.data.docType }), "Document processed. Please confirm the details.");
+      ok(res, await documents.processUpload(req.user.id, req.file, {
+        consentToAi: meta.data.consentToAi === "true",
+        storeFile: meta.data.storeFile === "true",
+        declaredType: meta.data.docType,
+      }), "Document processed. Please confirm the details.");
     } catch (e) {
-      if (["UNSUPPORTED_FILE", "UNSAFE_FILE", "UNREADABLE_FILE"].includes(e.code)) throw new ApiError(415, e.code, e.message);
+      if (["UNSUPPORTED_FILE", "UNSAFE_FILE", "UNREADABLE_FILE", "ENCRYPTED_FILE"].includes(e.code)) throw new ApiError(415, e.code, e.message);
       throw e;
     } finally {
       req.file.buffer?.fill(0);
       req.file.buffer = null;
     }
+  });
+  r.get("/documents/:docType/view", async (req, res) => {
+    const parsedType = z.enum(DOCUMENT_TYPES).safeParse(req.params.docType);
+    if (!parsedType.success) throw new ApiError(404, "NOT_FOUND", "Document type not found");
+    const view = await documents.getViewAccess(req.user.id, parsedType.data);
+    if (!view.found) throw new ApiError(404, "NOT_FOUND", "Document not found");
+    ok(res, view);
+  });
+  r.get("/documents/:docType/file", async (req, res) => {
+    const parsedType = z.enum(DOCUMENT_TYPES).safeParse(req.params.docType);
+    if (!parsedType.success) throw new ApiError(404, "NOT_FOUND", "Document type not found");
+    const file = await documents.getFileForUser(req.user.id, parsedType.data);
+    if (!file) throw new ApiError(404, "NOT_FOUND", "Stored document file unavailable");
+    res.set("Content-Type", file.mimeType)
+      .set("Content-Disposition", "inline")
+      .set("X-Content-Type-Options", "nosniff")
+      .set("Cache-Control", "no-store")
+      .set("Content-Security-Policy", "sandbox")
+      .send(file.buffer);
+  });
+  r.delete("/documents/:docType", async (req, res) => {
+    const parsedType = z.enum(DOCUMENT_TYPES).safeParse(req.params.docType);
+    if (!parsedType.success) throw new ApiError(404, "NOT_FOUND", "Document type not found");
+    const out = await documents.removeDocument(req.user.id, parsedType.data);
+    if (!out) throw new ApiError(404, "NOT_FOUND", "Document not found");
+    ok(res, out, "Document deleted");
   });
   const confirmBody = z.strictObject({ docType: z.enum(DOCUMENT_TYPES).optional(), applyFields: z.array(z.enum(Object.keys(FIELDS))).max(10).default([]) });
   r.post("/documents/extractions/:id/confirm", validate(confirmBody), async (req, res) => {
@@ -313,7 +352,7 @@ export function citizenRoutes({ db, config, vault, store, citizen, documents, as
   });
   r.delete("/documents/extractions/:id", async (req, res) => {
     if (!z.uuid().safeParse(req.params.id).success) throw new ApiError(404, "NOT_FOUND", "Extraction not found");
-    await db.documentExtraction.deleteMany({ where: { id: req.params.id, userId: req.user.id } });
+    await documents.discardExtraction(req.user.id, req.params.id);
     ok(res, null, "Discarded");
   });
 

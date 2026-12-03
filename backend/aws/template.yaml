@@ -32,8 +32,33 @@ Resources:
           GEMINI_API_KEY: !Sub '{{resolve:secretsmanager:${AppSecret}:SecretString:GEMINI_API_KEY}}'
           GROQ_API_KEY: !Sub '{{resolve:secretsmanager:${AppSecret}:SecretString:GROQ_API_KEY}}'
           GEMINI_MODEL: gemini-3.1-flash-lite
+          DOCUMENT_STORAGE_PROVIDER: s3
+          DOCUMENT_S3_BUCKET: !Ref PrivateDocumentBucket
+          DOCUMENT_S3_REGION: !Ref AWS::Region
+          DOCUMENT_S3_PREFIX: private-documents/
+      Policies:
+        - S3CrudPolicy:
+            BucketName: !Ref PrivateDocumentBucket
       Events:
         Routes: {Type: HttpApi}
+  PrivateDocumentBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      LifecycleConfiguration:
+        Rules:
+          - Id: ExpireAbandonedPendingUploads
+            Prefix: private-documents/pending/
+            Status: Enabled
+            ExpirationInDays: 1
   CatalogueSync:
     Type: AWS::Serverless::Function
     Metadata: {DockerContext: .., Dockerfile: aws/Dockerfile, DockerTag: discovery-sync}

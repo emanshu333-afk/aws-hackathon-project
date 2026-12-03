@@ -14,6 +14,7 @@
 import { createCipheriv, createDecipheriv, createHmac, randomBytes } from "node:crypto";
 
 const VERSION = "v1";
+const BIN_MAGIC = Buffer.from("FSB1", "ascii");
 const IV_BYTES = 12;
 const TAG_BYTES = 16;
 
@@ -74,6 +75,35 @@ export function makeVault(config) {
     /** Deterministic keyed hash for equality lookups (phone/email) without storing plaintext. */
     blindIndex(value, purpose = "phone") {
       return createHmac("sha256", pepper).update(`${purpose}:${value}`).digest("hex");
+    },
+    /** Encrypt raw document bytes with AES-256-GCM + AAD (binary FSB1 header). */
+    sealBytes(buf, aad = "") {
+      const iv = randomBytes(IV_BYTES);
+      const cipher = createCipheriv("aes-256-gcm", key, iv, { authTagLength: TAG_BYTES });
+      cipher.setAAD(Buffer.from(aad));
+      const ct = Buffer.concat([cipher.update(buf), cipher.final()]);
+      return Buffer.concat([BIN_MAGIC, iv, cipher.getAuthTag(), ct]);
+    },
+    /** Decrypt raw document bytes sealed with sealBytes(). */
+    openBytes(blob, aad = "") {
+      const data = Buffer.isBuffer(blob) ? blob : Buffer.from(blob);
+      const minLen = BIN_MAGIC.length + IV_BYTES + TAG_BYTES;
+      if (data.length < minLen || !data.subarray(0, 4).equals(BIN_MAGIC)) throw Error("Unsupported binary ciphertext");
+      const iv = data.subarray(4, 4 + IV_BYTES);
+      const tag = data.subarray(4 + IV_BYTES, minLen);
+      const ct = data.subarray(minLen);
+      const keys = [key, ...previous];
+      for (let i = 0; i < keys.length; i++) {
+        try {
+          const decipher = createDecipheriv("aes-256-gcm", keys[i], iv, { authTagLength: TAG_BYTES });
+          decipher.setAAD(Buffer.from(aad));
+          decipher.setAuthTag(tag);
+          return Buffer.concat([decipher.update(ct), decipher.final()]);
+        } catch (e) {
+          if (i === keys.length - 1) throw e;
+        }
+      }
+      throw Error("Unsupported binary ciphertext");
     },
   };
 }
