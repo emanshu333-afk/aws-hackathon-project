@@ -62,8 +62,8 @@ const L = {
     all: 'All levels',
     central: 'Central',
     state: 'State',
-    pending: 'Eligibility verification pending',
-    browseOnly: 'Browse-only (GOV.UK guide)',
+    pending: 'Explore this scheme — eligibility assessment unavailable.',
+    browseOnly: 'Browse-only GOV.UK guide — eligibility assessment unavailable.',
     verifiedRules: 'Verified rules available',
     officialSource: 'Official source',
     listedIn: 'Listed in',
@@ -281,22 +281,70 @@ function CatalogCard({ entry, lang, onOpenVerifiedScheme }: { entry: CatalogEntr
 
 export function LiveCatalogPanel({ lang, defaultState = null, onOpenVerifiedScheme, compact = false }: LiveCatalogPanelProps) {
   const T = L[lang] ?? L.en;
-  const [country, setCountry] = useState<'IN' | 'GB'>('IN');
+  const FILTER_KEY = 'fs-catalog-filters-v1';
+  const [saved] = useState<{
+    country?: 'IN' | 'GB';
+    search?: string;
+    level?: '' | 'CENTRAL' | 'STATE';
+    state?: string;
+    category?: string;
+    need?: string;
+    bank?: string;
+    includeAdmin?: boolean;
+    page?: number;
+  }>(() => {
+    try {
+      const raw = window.sessionStorage.getItem(FILTER_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  });
+  const [country, setCountry] = useState<'IN' | 'GB'>(saved.country === 'GB' ? 'GB' : 'IN');
   const [facets, setFacets] = useState<CatalogFacetsResponse | null>(null);
   const [status, setStatus] = useState<CatalogStatusResponse | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
   const [data, setData] = useState<CatalogListResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [search, setSearch] = useState('');
-  const [level, setLevel] = useState<'' | 'CENTRAL' | 'STATE'>('');
-  const [state, setState] = useState<string>(defaultState ?? '');
-  const [category, setCategory] = useState<string>('');
-  const [need, setNeed] = useState<string>('');
-  const [bank, setBank] = useState<string>('');
-  const [includeAdmin, setIncludeAdmin] = useState(false);
-  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState(saved.search ?? '');
+  const [level, setLevel] = useState<'' | 'CENTRAL' | 'STATE'>(saved.level ?? '');
+  const [state, setState] = useState<string>(saved.state ?? defaultState ?? '');
+  const [category, setCategory] = useState<string>(saved.category ?? '');
+  const [need, setNeed] = useState<string>(saved.need ?? '');
+  const [bank, setBank] = useState<string>(saved.bank ?? '');
+  const [includeAdmin, setIncludeAdmin] = useState(Boolean(saved.includeAdmin));
+  const [page, setPage] = useState(saved.page && saved.page > 0 ? saved.page : 1);
   const reqId = useRef(0);
+
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem(
+        FILTER_KEY,
+        JSON.stringify({ country, search, level, state, category, need, bank, includeAdmin, page })
+      );
+    } catch {
+      /* private mode */
+    }
+  }, [country, search, level, state, category, need, bank, includeAdmin, page]);
+
+  const hasActiveFilters = Boolean(country !== 'IN' || search || level || (state && state !== (defaultState ?? '')) || category || need || bank || includeAdmin);
+  const clearFilters = () => {
+    setCountry('IN');
+    setSearch('');
+    setLevel('');
+    setState(defaultState ?? '');
+    setCategory('');
+    setNeed('');
+    setBank('');
+    setIncludeAdmin(false);
+    setPage(1);
+    try {
+      window.sessionStorage.removeItem(FILTER_KEY);
+    } catch {
+      /* ignore */
+    }
+  };
 
   const loadStatus = useCallback(() => {
     fairshareApi.catalog
@@ -442,6 +490,11 @@ export function LiveCatalogPanel({ lang, defaultState = null, onOpenVerifiedSche
             <input type="checkbox" checked={includeAdmin} onChange={(e) => { setIncludeAdmin(e.target.checked); setPage(1); }} />
             {T.showAdmin}
           </label>
+        )}
+        {hasActiveFilters && (
+          <button type="button" className="btn btn-ghost" style={{ minHeight: 36, fontSize: '0.84rem' }} onClick={clearFilters}>
+            Clear filters
+          </button>
         )}
       </div>
 

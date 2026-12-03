@@ -630,6 +630,9 @@ export function EvidenceSheet({
               Save status
             </button>
             {appSaveNotice && <span style={{ fontSize: '0.84rem', color: 'var(--eligible)' }}>{appSaveNotice}</span>}
+            <span style={{ fontSize: '0.8rem', color: 'var(--ink-muted)', flexBasis: '100%' }}>
+              Personal tracker only — saving a status does not submit an application; the implementing authority decides approval.
+            </span>
           </div>
         )}
       </header>

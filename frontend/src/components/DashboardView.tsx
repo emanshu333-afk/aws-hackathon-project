@@ -471,9 +471,9 @@ export function DashboardView({
           );
 
   const lede = pick(
-    'Each result was checked against the official rules and links to the government page it comes from.',
-    'हर परिणाम आधिकारिक नियमों से जाँचा गया है और उसके सरकारी पेज से जुड़ा है।',
-    'ਹਰ ਨਤੀਜਾ ਅਧਿਕਾਰਤ ਨਿਯਮਾਂ ਨਾਲ ਜਾਂਚਿਆ ਗਿਆ ਹੈ ਅਤੇ ਉਸਦੇ ਸਰਕਾਰੀ ਪੰਨੇ ਨਾਲ ਜੁੜਿਆ ਹੈ।'
+    'Find government support you may qualify for. Each result was checked against official rules and links to the government page it comes from.',
+    'पात्र सरकारी सहायता खोजें। हर परिणाम आधिकारिक नियमों से जाँचा गया है और उसके सरकारी पेज से जुड़ा है।',
+    'ਯੋਗ ਸਰਕਾਰੀ ਸਹਾਇਤਾ ਲੱਭੋ। ਹਰ ਨਤੀਜਾ ਅਧਿਕਾਰਤ ਨਿਯਮਾਂ ਨਾਲ ਜਾਂਚਿਆ ਗਿਆ ਹੈ ਅਤੇ ਉਸਦੇ ਸਰਕਾਰੀ ਪੰਨੇ ਨਾਲ ਜੁੜਿਆ ਹੈ।'
   );
 
   const serviceDescriptions: Record<ArchJourneyStep, string> = {

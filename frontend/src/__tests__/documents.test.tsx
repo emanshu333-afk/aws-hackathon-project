@@ -32,6 +32,7 @@ vi.mock('../lib/fairshareApi', () => ({
 
 afterEach(() => {
   cleanup();
+  window.sessionStorage.clear();
   vi.resetAllMocks();
 });
 
@@ -278,6 +279,17 @@ describe('Honest document readiness and upload workflow', () => {
         browseOnly: true,
         verified: [],
         servedFrom: 'DATABASE_CACHE',
+      })
+      .mockResolvedValue({
+        items: [],
+        total: 0,
+        page: 1,
+        pageSize: 20,
+        pages: 1,
+        country: 'IN',
+        browseOnly: false,
+        verified: [],
+        servedFrom: 'DATABASE_CACHE',
       });
 
     render(<LiveCatalogPanel lang="en" />);
@@ -285,7 +297,16 @@ describe('Honest document readiness and upload workflow', () => {
     fireEvent.change(countrySelect, { target: { value: 'GB' } });
 
     expect(await screen.findByText('Universal Credit')).toBeInTheDocument();
+    expect(screen.getByText(/Browse-only GOV\.UK guide — eligibility assessment unavailable\./i)).toBeInTheDocument();
     expect(screen.getByText(/browse-only official pages/i)).toBeInTheDocument();
     expect(screen.queryByLabelText('Bank branch channel (general citation only)')).not.toBeInTheDocument();
+
+    // Filter state persists and Clear filters restores India defaults cleanly
+    expect(window.sessionStorage.getItem('fs-catalog-filters-v1')).toContain('"country":"GB"');
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    await waitFor(() => {
+      expect((screen.getByLabelText('Country') as HTMLSelectElement).value).toBe('IN');
+      expect(fairshareApi.catalog.list).toHaveBeenCalledTimes(3);
+    });
   });
 });

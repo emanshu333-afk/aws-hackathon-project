@@ -944,9 +944,15 @@ export function App() {
     }
     setBackendUser(null);
     setBackendDashboard(null);
+    setRecommendations(null);
     setBillingStatus(null);
     setUnreadNotifications(0);
     setPublicGuestBrowsing(false);
+    try {
+      window.sessionStorage.removeItem('fs-catalog-filters-v1');
+    } catch {
+      /* ignore */
+    }
     setSession({
       authenticated: false,
       isDemoSession: false,
