@@ -19,6 +19,7 @@ model User {
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
   // HMAC-SHA256 blind index of the normalized phone number (lookup without storing plaintext)
   phoneHash String? @unique @db.Char(64)
+  googleSub String? @unique @db.VarChar(255)
   sessions Session[]
   profile CitizenProfile?
   eligibility EligibilitySnapshot[]

@@ -178,7 +178,7 @@ export function createApp(db, config, overrides = {}) {
     message:z.string().trim().min(1).max(4000), language:z.enum(["en","hi","pa"]).default("en"),
     schemeId:z.string().regex(/^[a-z0-9_]{2,60}$/).optional(),
   })), async(req,res)=>ok(res,analyzeMessage(req.body,await services.store.activeSchemes())));
-  api.use("/auth", authRoutes(db, config, { originAllowed }));
+  api.use("/auth", authRoutes(db, config, { originAllowed, fetchGoogleJwks: overrides.fetchGoogleJwks }));
   const auth = authenticated(db, config);
   api.use("/users", userRoutes(db, auth));
   api.use("/schemes", schemeRoutes(services));

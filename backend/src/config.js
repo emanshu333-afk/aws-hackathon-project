@@ -77,6 +77,7 @@ export function settings(input = process.env) {
       PORT: z.coerce.number().int().min(1).max(65535).default(5000),
       DATABASE_URL: z.url().regex(/^postgres(?:ql)?:\/\//),
       JWT_SECRET: z.string().min(32),
+      GOOGLE_CLIENT_ID: optionalSecret,
       CORS_ORIGINS: origins,
       FIELD_ENCRYPTION_KEY: key32,
       HASH_PEPPER: z.string().min(32),

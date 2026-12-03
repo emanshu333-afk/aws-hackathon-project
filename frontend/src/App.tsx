@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   DEMO_PROFILES,
   REVIEW_QUEUE_FIXTURES,
@@ -11,6 +11,7 @@ import {
 } from './services/yojanaApi';
 import {
   describeApiError,
+  FairShareApiError,
   fairshareApi,
 } from './lib/fairshareApi';
 import {
@@ -932,6 +933,44 @@ export function App() {
     }
   };
 
+  const handleAttemptGoogleSignIn = async (credential: string) => {
+    setIsAuthSubmitting(true);
+    setAuthError(null);
+    setAuthFieldErrors({});
+    try {
+      await fairshareApi.auth.googleLogin(credential);
+      setBackendReachable(true);
+      setMode('api');
+      setPublicGuestBrowsing(false);
+      await loadBackendSessionData();
+      navigate({
+        screen: 'app',
+        route: 'matches',
+        schemeId: null,
+        tab: 'why',
+        docId: null,
+      });
+    } catch (err) {
+      if (err instanceof FairShareApiError) {
+        if (err.code === 'ACCOUNT_LINK_REQUIRED') {
+          setAuthError('An account with this email already exists. Please sign in with your password.');
+          return;
+        }
+        if (err.status === 401) {
+          setAuthError('Google sign-in could not be verified. Please try signing in again.');
+          return;
+        }
+        if (err.status === 503) {
+          setAuthError('Google sign-in is temporarily unavailable. You can still sign in with your password.');
+          return;
+        }
+      }
+      setAuthError(describeApiError(err).text);
+    } finally {
+      setIsAuthSubmitting(false);
+    }
+  };
+
   const handleAttemptBackendRegister = async (
     name: string,
     email: string,
@@ -982,6 +1021,8 @@ export function App() {
     setSelectedNeed('all');
     try {
       window.sessionStorage.removeItem('fairshare_lookup_query');
+      window.sessionStorage.removeItem('fairshare_lookup_scroll');
+      window.sessionStorage.removeItem('fairshare_saathi_greeted');
     } catch {
       // ignore storage errors
     }
@@ -1034,6 +1075,7 @@ export function App() {
         backendReachable={backendReachable}
         onAttemptBackendSignIn={handleAttemptBackendSignIn}
         onAttemptBackendRegister={handleAttemptBackendRegister}
+        onAttemptGoogleSignIn={handleAttemptGoogleSignIn}
         onBrowsePublicTools={() => {
           setMode('api');
           setPublicGuestBrowsing(true);
@@ -1219,15 +1261,24 @@ export function App() {
           setSaathiOpen(true);
         }}
         saathiOpen={saathiOpen}
+        hasActiveScheme={Boolean(openScheme)}
+        selectedState={selectedState}
+        hasUnconfirmedCondition={Boolean(
+          openScheme?.conditions.some((c) => c.status === 'unconfirmed') ||
+            recommendations?.nonRecommendableSchemes.some((s) =>
+              s.conditions.some((c) => c.status === 'unconfirmed')
+            )
+        )}
         onSignOut={() => void handleSignOut()}
       >
-        <motion.div
-          key={openScheme ? `scheme-${openScheme.schemeId}` : `route-${loc.route}`}
-          className={!openScheme && loc.route !== 'matches' ? 'page-surface' : undefined}
-          initial={shouldReduceMotion ? false : { opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: shouldReduceMotion ? 0 : 0.22, ease: [0.2, 0.8, 0.2, 1] }}
-        >
+        <AnimatePresence initial={false}>
+          <motion.div
+            key={openScheme ? `scheme-${openScheme.schemeId}` : `route-${loc.route}`}
+            className={!openScheme && loc.route !== 'matches' ? 'page-surface' : undefined}
+            initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: shouldReduceMotion ? 0 : 0.22, ease: [0.2, 0, 0, 1] }}
+          >
           {openScheme ? (
             <EvidenceSheet
               lang={lang}
@@ -1771,7 +1822,8 @@ export function App() {
             />
             </div>
           )}
-        </motion.div>
+          </motion.div>
+        </AnimatePresence>
       </AppShell>
 
       <ArchPortalOverlay lang={lang} transition={portalTransition} />

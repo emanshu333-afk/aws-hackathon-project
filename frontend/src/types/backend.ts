@@ -85,6 +85,11 @@ export interface AuthResponse {
   expiresIn: number;
 }
 
+export interface GoogleAuthConfigResponse {
+  enabled: boolean;
+  clientId: string | null;
+}
+
 export interface RefreshResponse {
   accessToken: string;
   expiresIn: number;

@@ -16,6 +16,7 @@ import type {
   MetaResponse,
 } from '../types/backend';
 import type { DataMode, Language } from '../types/yojana';
+import { GlowBorder } from './ui/glow-border';
 
 interface PricingCheckoutViewProps {
   lang: Language;
@@ -325,7 +326,7 @@ export function PricingCheckoutView({
       {!plansData && !loading && (
         <section className="surface-panel" style={{ padding: '20px' }}>
           <p style={{ marginBottom: 0 }}>
-            Live pricing plans from <code>GET /billing/plans</code> could not be loaded because the backend server is currently unreachable.
+            Pricing plans could not be loaded because the server is currently unreachable.
           </p>
         </section>
       )}
@@ -350,15 +351,34 @@ export function PricingCheckoutView({
                 ENTITLEMENT_LABELS.reportExport(plan.entitlements.reportExport),
               ].filter((x): x is string => Boolean(x));
 
-              return (
+              const cardBody = (
                 <article
                   key={plan.id}
-                  className={isPlus ? 'featured-match-card' : 'surface-panel'}
-                  style={{ padding: '22px', display: 'flex', flexDirection: 'column', gap: '12px' }}
+                  className={isPlus ? undefined : 'surface-panel'}
+                  style={{
+                    padding: '22px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '12px',
+                    height: '100%',
+                  }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
                     <h2 className="standard-scheme-title" style={{ marginBottom: 0 }}>{plan.name}</h2>
-                    {isCurrent && <span className="badge badge-sage">Current plan</span>}
+                    {isCurrent ? (
+                      <span className="badge badge-sage">Current plan</span>
+                    ) : isPlus ? (
+                      <span
+                        className="badge"
+                        style={{
+                          background: 'linear-gradient(90deg, var(--neel), var(--tri-saffron))',
+                          color: '#fff',
+                          border: 'none',
+                        }}
+                      >
+                        Recommended
+                      </span>
+                    ) : null}
                   </div>
 
                   <div style={{ fontSize: '1.85rem', fontWeight: 800 }}>
@@ -398,6 +418,22 @@ export function PricingCheckoutView({
                     </button>
                   )}
                 </article>
+              );
+
+              return isPlus ? (
+                <GlowBorder
+                  key={plan.id}
+                  duration={4}
+                  width={3.5}
+                  radius={18}
+                  arc={1}
+                  colors={['var(--neel)', 'var(--tri-saffron)', 'var(--tri-green)']}
+                  glow={0.55}
+                >
+                  {cardBody}
+                </GlowBorder>
+              ) : (
+                cardBody
               );
             })}
           </div>

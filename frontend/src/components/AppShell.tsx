@@ -28,6 +28,7 @@ import { useState, type ReactNode } from 'react';
 import type { CitizenProfile, DataMode, Language } from '../types/yojana';
 import { t } from '../i18n/translations';
 import { BrandMark } from './BrandMark';
+import { SaathiCompanion } from './SaathiCompanion';
 
 export type ActiveRoute =
   | 'matches'
@@ -64,6 +65,9 @@ interface AppShellProps {
   onOpenCommandPalette: () => void;
   onOpenSaathi: () => void;
   saathiOpen?: boolean;
+  hasActiveScheme?: boolean;
+  selectedState?: string;
+  hasUnconfirmedCondition?: boolean;
   onSignOut: () => void;
   children: ReactNode;
 }
@@ -163,6 +167,9 @@ export function AppShell({
   onOpenCommandPalette,
   onOpenSaathi,
   saathiOpen = false,
+  hasActiveScheme = false,
+  selectedState = '',
+  hasUnconfirmedCondition = false,
   onSignOut,
   children,
 }: AppShellProps) {
@@ -396,6 +403,14 @@ export function AppShell({
         </header>
 
         <main id="main-content" className="content-stage" tabIndex={-1}>
+          <SaathiCompanion
+            lang={lang}
+            activeRoute={activeRoute}
+            hasActiveScheme={hasActiveScheme}
+            selectedState={selectedState}
+            hasUnconfirmedCondition={hasUnconfirmedCondition}
+            onOpenSaathi={onOpenSaathi}
+          />
           {children}
         </main>
 
@@ -403,10 +418,6 @@ export function AppShell({
           <span>
             {mode === 'demo' ? `${t(lang, 'demoProfileTag')}, ${t(lang, 'modeDemo')}` : `${planName || t(lang, 'modeApi')}`}
           </span>
-          <small className="app-footer-credit">
-            {lang === 'hi' ? 'पृष्ठभूमि फ़ोटो: नया संसद भवन, संसदीय कार्य मंत्रालय' : lang === 'pa' ? 'ਪਿਛੋਕੜ ਫੋਟੋ: ਨਵਾਂ ਸੰਸਦ ਭਵਨ, ਸੰਸਦੀ ਮਾਮਲੇ ਮੰਤਰਾਲਾ' : 'Background photo: New Parliament Building, Ministry of Parliamentary Affairs'} ·{' '}
-            <a href="https://commons.wikimedia.org/wiki/File:Glimpses_of_the_new_Parliament_Building,_in_New_Delhi_(2).jpg" target="_blank" rel="noopener noreferrer">GODL-India</a>
-          </small>
           <button type="button" className="btn-quiet-link" onClick={() => go('settings')}>
             {lang === 'hi' ? 'डेटा व स्रोत विवरण' : lang === 'pa' ? 'ਡਾਟਾ ਅਤੇ ਸਰੋਤ ਵੇਰਵਾ' : 'About data & sources'}
           </button>

@@ -12,6 +12,7 @@ import {
 } from "./credentials.js";
 import { register, login, publicFields } from "../users/schema.js";
 import { ApiError, validate, unauthorized, forbidden, ok } from "../../http.js";
+import { verifyGoogleIdToken } from "./google.js";
 const cookieName = "t4s_refresh";
 const lifetime = 7 * 24 * 3600 * 1000;
 const dummyHash = hashPassword(randomToken());
@@ -54,7 +55,7 @@ export function authenticated(db, config) {
     next();
   };
 }
-export function authRoutes(db, config, { originAllowed = (req, origin) => config.CORS_ORIGINS.includes(origin) } = {}) {
+export function authRoutes(db, config, { originAllowed = (req, origin) => config.CORS_ORIGINS.includes(origin), fetchGoogleJwks } = {}) {
   const router = Router();
   const isProd = config.NODE_ENV === "production";
   const options = {
@@ -138,6 +139,75 @@ export function authRoutes(db, config, { originAllowed = (req, origin) => config
       Object.keys(publicFields).map((k) => [k, account[k]]),
     );
     ok(res, { user, ...tokens(res, session, raw) });
+  });
+  router.get("/google/config", (req, res) => {
+    ok(res, {
+      enabled: Boolean(config.GOOGLE_CLIENT_ID),
+      clientId: config.GOOGLE_CLIENT_ID ?? null,
+    });
+  });
+  const googleBody = z.strictObject({ credential: z.string().min(10).max(8192) });
+  router.post("/google", limited, validate(googleBody), async (req, res) => {
+    if (!config.GOOGLE_CLIENT_ID) {
+      throw new ApiError(503, "GOOGLE_AUTH_DISABLED", "Google sign-in is not configured");
+    }
+    let claims;
+    try {
+      claims = await verifyGoogleIdToken(req.body.credential, {
+        clientId: config.GOOGLE_CLIENT_ID,
+        ...(fetchGoogleJwks ? { fetchJwks: fetchGoogleJwks } : {}),
+      });
+    } catch (e) {
+      if (e.code === "GOOGLE_UNAVAILABLE") {
+        throw new ApiError(503, "GOOGLE_UNAVAILABLE", "Google sign-in is temporarily unavailable. Please try again or use your password.");
+      }
+      throw new ApiError(401, "INVALID_GOOGLE_TOKEN", "Google sign-in could not be verified. Please try again.");
+    }
+    const existingBySub = await db.user.findUnique({ where: { googleSub: claims.sub } });
+    if (existingBySub) {
+      if (!existingBySub.isActive) throw unauthorized();
+      const raw = randomToken();
+      const session = await db.$transaction((tx) => createSession(tx, existingBySub.id, raw));
+      const user = Object.fromEntries(Object.keys(publicFields).map((k) => [k, existingBySub[k]]));
+      return ok(res, { user, ...tokens(res, session, raw) });
+    }
+    const existingByEmail = await db.user.findUnique({
+      where: { email: claims.email },
+      select: { id: true },
+    });
+    if (existingByEmail) {
+      throw new ApiError(
+        409,
+        "ACCOUNT_LINK_REQUIRED",
+        "An account with this email already exists. Please sign in with your password.",
+      );
+    }
+    const passwordHash = await hashPassword(randomToken() + randomToken());
+    const raw = randomToken();
+    try {
+      const { user, session } = await db.$transaction(async (tx) => {
+        const user = await tx.user.create({
+          data: {
+            name: claims.name,
+            email: claims.email,
+            googleSub: claims.sub,
+            passwordHash,
+          },
+          select: publicFields,
+        });
+        return { user, session: await createSession(tx, user.id, raw) };
+      });
+      return ok(res, { user, ...tokens(res, session, raw) }, "Signed in with Google", 201);
+    } catch (err) {
+      if (err.code === "P2002") {
+        throw new ApiError(
+          409,
+          "ACCOUNT_LINK_REQUIRED",
+          "An account with this email already exists. Please sign in with your password.",
+        );
+      }
+      throw err;
+    }
   });
   router.post("/refresh", async (req, res) => {
     const old = readCookie(req);

@@ -12,7 +12,6 @@ interface DocumentUploadPanelProps {
 export function DocumentUploadPanel({ uploadMaxMb, preferredDocType, onRefreshBackend }: DocumentUploadPanelProps) {
   const [records, setRecords] = useState<DocumentsListResponse | null>(null);
   const [activeDocType, setActiveDocType] = useState('');
-  const [consent, setConsent] = useState(false);
   const [pending, setPending] = useState<DocumentExtractionResponse | null>(null);
   const [applyFields, setApplyFields] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -52,7 +51,7 @@ export function DocumentUploadPanel({ uploadMaxMb, preferredDocType, onRefreshBa
     setBusy(true);
     try {
       const result = await fairshareApi.me.documents.upload(selectedFile, {
-        consentToAi: consent,
+        consentToAi: false,
         docType: docId,
       });
       if (!result.extractionId) {
@@ -66,6 +65,7 @@ export function DocumentUploadPanel({ uploadMaxMb, preferredDocType, onRefreshBa
           'Upload could not be verified. Please re-upload a valid matching file.';
         setRejectedByDoc((prev) => ({ ...prev, [docId]: reason }));
         setError(reason);
+        setLocalPreview(null);
         await fairshareApi.me.documents.discardExtraction(result.extractionId).catch(() => {});
         setActiveDocType('');
         return;
@@ -80,6 +80,7 @@ export function DocumentUploadPanel({ uploadMaxMb, preferredDocType, onRefreshBa
       setApplyFields([]);
     } catch (err) {
       setError(err instanceof Error && !(err as { code?: string }).code ? err.message : describeApiError(err).text);
+      setLocalPreview(null);
       setActiveDocType('');
     } finally {
       setBusy(false);
@@ -107,6 +108,7 @@ export function DocumentUploadPanel({ uploadMaxMb, preferredDocType, onRefreshBa
         setMessage('Upload review discarded. No profile changes were applied.');
       }
       setPending(null);
+      setLocalPreview(null);
       setActiveDocType('');
       setApplyFields([]);
       setRecords(await fairshareApi.me.documents.list());
@@ -141,7 +143,7 @@ export function DocumentUploadPanel({ uploadMaxMb, preferredDocType, onRefreshBa
         <div>
           <h2 style={{ margin: 0, fontSize: '1.15rem' }}>Upload &amp; verify documents</h2>
           <p style={{ margin: '4px 0 0', fontSize: '0.88rem', color: 'var(--ink-secondary)' }}>
-            1. Upload PDF, JPEG, or PNG (max {uploadMaxMb} MB) · 2. Review extracted fields · 3. Confirm to save
+            1. Choose a searchable PDF (max {uploadMaxMb} MB) · 2. Review extracted fields · 3. Confirm to save
           </p>
         </div>
         <span className="badge badge-sage">
@@ -150,26 +152,18 @@ export function DocumentUploadPanel({ uploadMaxMb, preferredDocType, onRefreshBa
         </span>
       </div>
 
-      <label
+      <p
         style={{
-          display: 'flex',
-          gap: '8px',
-          alignItems: 'center',
+          margin: 0,
           fontSize: '0.85rem',
           color: 'var(--ink-secondary)',
-          padding: '8px 12px',
+          padding: '10px 12px',
           borderRadius: 'var(--radius-sm)',
           background: 'var(--sheet-sunk)',
         }}
       >
-        <input
-          type="checkbox"
-          checked={consent}
-          disabled={busy || Boolean(pending)}
-          onChange={(e) => setConsent(e.target.checked)}
-        />
-        <span>Allow optional Gemini AI reading if local text extraction cannot read a scanned file.</span>
-      </label>
+        External AI reading is disabled for document privacy. FairShare checks searchable PDFs locally in memory; scanned images or image-only PDFs cannot currently be confirmed locally.
+      </p>
 
       {!records ? (
         <p style={{ margin: 0, color: 'var(--ink-secondary)' }}>Loading document table…</p>
@@ -309,6 +303,41 @@ export function DocumentUploadPanel({ uploadMaxMb, preferredDocType, onRefreshBa
           }}
         >
           <h3 style={{ margin: 0, fontSize: '1rem' }}>Review before saving</h3>
+          {localPreview && (
+            <div
+              style={{
+                padding: '10px 12px',
+                borderRadius: 'var(--radius-sm)',
+                background: 'var(--sheet)',
+                border: '1px solid var(--border-rule)',
+                display: 'grid',
+                gap: '8px',
+              }}
+            >
+              <div style={{ fontSize: '0.84rem', fontWeight: 600 }}>
+                Local file preview: {localPreview.name}
+              </div>
+              {localPreview.url && localPreview.type.startsWith('image/') && (
+                <img
+                  src={localPreview.url}
+                  alt={`Preview of ${localPreview.name}`}
+                  style={{ maxHeight: '180px', maxWidth: '100%', objectFit: 'contain', borderRadius: '6px' }}
+                />
+              )}
+              {localPreview.url && localPreview.type === 'application/pdf' && (
+                <object
+                  data={localPreview.url}
+                  type="application/pdf"
+                  aria-label={`Preview of ${localPreview.name}`}
+                  style={{ width: '100%', height: '180px', border: 'none', borderRadius: '6px' }}
+                >
+                  <span style={{ fontSize: '0.82rem', color: 'var(--ink-muted)' }}>
+                    PDF selected: {localPreview.name}
+                  </span>
+                </object>
+              )}
+            </div>
+          )}
           {pending.verificationReason && (
             <p role="status" style={{ margin: 0, fontSize: '0.88rem', color: 'var(--eligible)', fontWeight: 600 }}>
               {pending.verificationReason}

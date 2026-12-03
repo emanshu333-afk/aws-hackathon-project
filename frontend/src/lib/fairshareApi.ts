@@ -34,6 +34,7 @@ import type {
   FamilyEligibilityResponse,
   FamilyListResponse,
   FamilyMemberSummary,
+  GoogleAuthConfigResponse,
   HouseholdPlanResponse,
   MetaResponse,
   NewlyEligibleItem,
@@ -401,6 +402,17 @@ export function createFairShareClient({
           '/auth/login',
           { email, password },
           { auth: false }
+        );
+        setToken(d.accessToken);
+        return d;
+      },
+      googleConfig: () =>
+        get<GoogleAuthConfigResponse>('/auth/google/config', { auth: false, retry: false }),
+      googleLogin: async (credential: string) => {
+        const d = await post<AuthResponse>(
+          '/auth/google',
+          { credential },
+          { auth: false, retry: false }
         );
         setToken(d.accessToken);
         return d;

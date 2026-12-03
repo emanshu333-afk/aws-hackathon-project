@@ -72,11 +72,11 @@
   /* Type — Anek (Ek Type) gives one voice across Latin, Devanagari and Gurmukhi */
   /* Type dealt by taste-skill: Host Grotesk (display 500, text 400, labels 500), JetBrains Mono for code.
      Noto Sans Devanagari / Gurmukhi carry Hindi and Punjabi in the same calm, even style. */
-  --font-sans: 'Host Grotesk', 'Noto Sans Devanagari', 'Noto Sans Gurmukhi', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-display: var(--font-sans);
-  --font-hi: 'Noto Sans Devanagari', 'Host Grotesk', system-ui, sans-serif;
-  --font-pa: 'Noto Sans Gurmukhi', 'Host Grotesk', system-ui, sans-serif;
-  --display-tracking: -0.035em;
+  --font-sans: 'Switzer', 'Noto Sans Devanagari', 'Noto Sans Gurmukhi', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Fraunces', 'Noto Serif', 'Noto Sans Devanagari', 'Noto Sans Gurmukhi', Georgia, serif;
+  --font-hi: 'Noto Sans Devanagari', 'Switzer', system-ui, sans-serif;
+  --font-pa: 'Noto Sans Gurmukhi', 'Switzer', system-ui, sans-serif;
+  --display-tracking: -0.02em;
   /* Serif is reserved for verbatim official text only */
   --font-serif: 'Noto Serif', Georgia, serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Consolas, monospace;
@@ -109,9 +109,9 @@
   --danger: var(--error);
 
   /* Fluid typography roles (respecting user font settings) */
-  --type-display: clamp(2.25rem, 4.5vw, 3.5rem);
-  --type-headline: clamp(1.5rem, 2.8vw, 2.25rem);
-  --type-title: clamp(1.125rem, 1.5vw, 1.375rem);
+  --type-display: clamp(2.4rem, 4.6vw, 3.65rem);
+  --type-headline: clamp(1.45rem, 2.5vw, 2.05rem);
+  --type-title: clamp(1.125rem, 1.5vw, 1.35rem);
   --type-body: 1rem;
   --type-label: 0.875rem;
   --container-max: 1200px;

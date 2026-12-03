@@ -16,7 +16,7 @@
 - **Elevation:** `--elevation-0` for resting cards/panels (separated by `1px solid var(--border)` and spacing), `--elevation-1` on hover, `--elevation-2` for overlays/dialogs/menus.
 
 ## 3. Typography & Copy
-- **Font stack:** `Host Grotesk` (Latin), `Noto Sans Devanagari` (Hindi), `Noto Sans Gurmukhi` (Punjabi), `Noto Serif` (verbatim official quotes only), `JetBrains Mono` (receipt IDs/codes).
+- **Font stack:** `Fraunces` (warm optical display serif for headlines & titles), `Switzer` (Swiss-precision sans-serif from Fontshare for body & controls), `Noto Sans Devanagari` (Hindi), `Noto Sans Gurmukhi` (Punjabi), `Noto Serif` (verbatim official quotes only), `JetBrains Mono` (receipt IDs/codes).
 - **Roles:** `--type-display`, `--type-headline`, `--type-title`, `--type-body`, `--type-label`.
 - **Copy rules:** Sentence case everywhere, action-oriented button labels (*"Find support"*, *"Save status"*, *"Clear filters"*), `tabular-nums` on dynamic counts, and limitations placed directly next to the decision they affect.
 

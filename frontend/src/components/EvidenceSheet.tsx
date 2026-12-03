@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -686,6 +686,14 @@ export function EvidenceSheet({
         </button>
       </div>
 
+      {/* Tab content with smooth transition */}
+      <AnimatePresence initial={false}>
+        <motion.div
+          key={activeTab}
+          initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: shouldReduceMotion ? 0 : 0.2, ease: [0.2, 0, 0, 1] }}
+        >
       {/* Tab 1: Why you match (Progressive Disclosure Rows + Simulation + Receipt + Compatibility) */}
       {activeTab === 'why' && (
         <section aria-label={t(lang, 'tabWhyIMatch')} style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
@@ -755,9 +763,17 @@ export function EvidenceSheet({
                     </div>
                   </button>
 
-                  {isOpen && (
-                    <div className="disclosure-panel">
-                      <dl style={{ margin: '14px 0 0', display: 'grid', gap: '12px', fontSize: '0.94rem' }}>
+                  <AnimatePresence initial={false}>
+                    {isOpen && (
+                      <motion.div
+                        className="disclosure-panel"
+                        initial={shouldReduceMotion ? false : { opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: 'auto' }}
+                        exit={shouldReduceMotion ? undefined : { opacity: 0, height: 0 }}
+                        transition={{ duration: shouldReduceMotion ? 0 : 0.18, ease: [0.2, 0, 0, 1] }}
+                        style={{ overflow: 'hidden' }}
+                      >
+                        <dl style={{ margin: '14px 0 0', display: 'grid', gap: '12px', fontSize: '0.94rem' }}>
                         <div>
                           <dt style={{ fontWeight: 600, color: 'var(--ink-secondary)', fontSize: '0.85rem' }}>
                             {t(lang, 'citizenFactHeading')}
@@ -837,8 +853,9 @@ export function EvidenceSheet({
                           </dd>
                         </div>
                       </dl>
-                    </div>
+                    </motion.div>
                   )}
+                </AnimatePresence>
                 </div>
               );
             })}
@@ -982,6 +999,8 @@ export function EvidenceSheet({
           />
         </section>
       )}
+        </motion.div>
+      </AnimatePresence>
     </motion.article>
   );
 }

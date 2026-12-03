@@ -1,9 +1,11 @@
-import { useState } from 'react';
-import { motion, useReducedMotion } from 'motion/react';
+import { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { ArrowRight, Eye, EyeOff } from 'lucide-react';
 import type { DataMode, Language } from '../types/yojana';
+import type { GoogleAuthConfigResponse } from '../types/backend';
 import { t } from '../i18n/translations';
-import { BrandMark } from './BrandMark';
+import { BrandMark, FairShareEmblem } from './BrandMark';
+import { GoogleSignInButton } from './GoogleSignInButton';
 
 interface SignInScreenProps {
   lang: Language;
@@ -13,11 +15,58 @@ interface SignInScreenProps {
   onStartDemoSession: () => void;
   onAttemptBackendSignIn: (identifier: string, passcode: string) => Promise<void>;
   onAttemptBackendRegister?: (name: string, email: string, password: string) => Promise<void>;
+  onAttemptGoogleSignIn?: (credential: string) => Promise<void>;
+  googleConfigOverride?: GoogleAuthConfigResponse | null;
   onBrowsePublicTools?: () => void;
   backendReachable?: boolean | null;
   authError: string | null;
   authFieldErrors?: Record<string, string>;
   isSubmitting: boolean;
+}
+
+const PEEPS = [
+  '9df39fca-20db-4273-bf7e-488d04a13321',
+  '3c8ee64a-67b3-4a2c-84d5-c665c725e7c5',
+  '3ccafa92-f479-4885-a6fb-0af92993b7f6',
+  '735686b6-9bd5-4ab1-9fe6-59c50b5e2eb0',
+  '3f775475-8920-4f55-b7c1-16bf192a0b1f',
+  'b56ceaf5-7fb3-40a2-bb1a-d41c547c71ca',
+  '4bd0452d-b321-4488-b57a-0c52dc73ceb1',
+  '5d3553c5-a46f-4238-bcb5-02ff60b0f907',
+  '6669baf9-e6d8-476b-abd4-e3d52517aee8',
+].map((id) => `https://floo.design/api/a/${id}.svg`);
+
+const opaquePeepCache = new Map<string, Promise<string>>();
+
+function getOpaquePeepUrl(url: string): Promise<string> {
+  const cached = opaquePeepCache.get(url);
+  if (cached) return cached;
+  if (typeof fetch !== 'function' || typeof Blob === 'undefined' || typeof URL.createObjectURL !== 'function') {
+    return Promise.resolve(url);
+  }
+  const p = fetch(url)
+    .then((res) => (res.ok ? res.text() : Promise.reject(new Error('svg fetch failed'))))
+    .then((svg) => {
+      const solid = svg
+        .replace(/fill-opacity\s*=\s*["'][^"']*["']/gi, 'fill-opacity="1"')
+        .replace(/stroke-opacity\s*=\s*["'][^"']*["']/gi, 'stroke-opacity="1"')
+        .replace(/opacity\s*=\s*["']0?\.\d+["']/gi, 'opacity="1"');
+      return URL.createObjectURL(new Blob([solid], { type: 'image/svg+xml' }));
+    })
+    .catch(() => url);
+  opaquePeepCache.set(url, p);
+  return p;
+}
+
+interface CrowdPerson {
+  wrapper: HTMLDivElement;
+  element: HTMLDivElement;
+  image: HTMLImageElement;
+  t: number;
+  dir: 1 | -1;
+  speed: number;
+  x: number;
+  depth: number;
 }
 
 export function SignInScreen({
@@ -27,7 +76,9 @@ export function SignInScreen({
   onStartDemoSession: _onStartDemoSession,
   onAttemptBackendSignIn,
   onAttemptBackendRegister,
-  onBrowsePublicTools,
+  onAttemptGoogleSignIn,
+  googleConfigOverride,
+  onBrowsePublicTools: _onBrowsePublicTools,
   backendReachable = null,
   authError,
   authFieldErrors = {},
@@ -38,7 +89,9 @@ export function SignInScreen({
   const [identifier, setIdentifier] = useState('');
   const [passcode, setPasscode] = useState('');
   const [showPasscode, setShowPasscode] = useState(false);
+  const [wordIndex, setWordIndex] = useState(0);
 
+  const crowdRef = useRef<HTMLDivElement | null>(null);
   const shouldReduceMotion = useReducedMotion();
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -52,38 +105,135 @@ export function SignInScreen({
 
   const pick = (en: string, hi: string, pa: string) => (lang === 'hi' ? hi : lang === 'pa' ? pa : en);
 
-  const steps = [
-    {
-      title: pick('Tell us about your household', 'अपने परिवार के बारे में बताइए', 'ਆਪਣੇ ਪਰਿਵਾਰ ਬਾਰੇ ਦੱਸੋ'),
-      detail: pick(
-        'Age, income, occupation and where you live.',
-        'उम्र, आय, काम और आप कहाँ रहते हैं।',
-        'ਉਮਰ, ਆਮਦਨ, ਕੰਮ ਅਤੇ ਤੁਸੀਂ ਕਿੱਥੇ ਰਹਿੰਦੇ ਹੋ।'
-      ),
-    },
-    {
-      title: pick('We check the official rules', 'हम आधिकारिक नियम जाँचते हैं', 'ਅਸੀਂ ਅਧਿਕਾਰਤ ਨਿਯਮ ਜਾਂਚਦੇ ਹਾਂ'),
-      detail: pick(
-        "Each scheme's published conditions are checked one by one. AI does not decide who qualifies.",
-        'हर योजना की प्रकाशित शर्तें एक-एक करके जाँची जाती हैं। कौन पात्र है, यह AI तय नहीं करता।',
-        'ਹਰ ਯੋਜਨਾ ਦੀਆਂ ਪ੍ਰਕਾਸ਼ਿਤ ਸ਼ਰਤਾਂ ਇੱਕ-ਇੱਕ ਕਰਕੇ ਜਾਂਚੀਆਂ ਜਾਂਦੀਆਂ ਹਨ। ਕੌਣ ਯੋਗ ਹੈ, ਇਹ AI ਤੈਅ ਨਹੀਂ ਕਰਦਾ।'
-      ),
-    },
-    {
-      title: pick('You get a list and a checklist', 'आपको सूची और दस्तावेज़ों की जाँच-सूची मिलती है', 'ਤੁਹਾਨੂੰ ਸੂਚੀ ਅਤੇ ਦਸਤਾਵੇਜ਼ਾਂ ਦੀ ਜਾਂਚ-ਸੂਚੀ ਮਿਲਦੀ ਹੈ'),
-      detail: pick(
-        'The schemes you match, the documents to prepare and where to apply, each linked to its government page.',
-        'मेल खाने वाली योजनाएँ, तैयार करने वाले दस्तावेज़ और आवेदन कहाँ करें, हर एक उसके सरकारी पेज से जुड़ा।',
-        'ਮੇਲ ਖਾਂਦੀਆਂ ਯੋਜਨਾਵਾਂ, ਤਿਆਰ ਕਰਨ ਵਾਲੇ ਦਸਤਾਵੇਜ਼ ਅਤੇ ਅਰਜ਼ੀ ਕਿੱਥੇ ਦੇਣੀ ਹੈ, ਹਰ ਇੱਕ ਉਸਦੇ ਸਰਕਾਰੀ ਪੰਨੇ ਨਾਲ ਜੁੜਿਆ।'
-      ),
-    },
+  const things = [
+    pick('housing support', 'आवास सहायता', 'ਰਿਹਾਇਸ਼ ਸਹਾਇਤਾ'),
+    pick('farmer grant', 'किसान सहायता', 'ਕਿਸਾਨ ਸਹਾਇਤਾ'),
+    pick('scholarship', 'छात्रवृत्ति', 'ਵਜ਼ੀਫ਼ਾ'),
+    pick('health cover', 'स्वास्थ्य बीमा', 'ਸਿਹਤ ਬੀਮਾ'),
+    pick('document checklist', 'दस्तावेज़ सूची', 'ਦਸਤਾਵੇਜ਼ ਸੂਚੀ'),
   ];
+
+  useEffect(() => {
+    if (shouldReduceMotion) return;
+    const timer = window.setInterval(() => {
+      setWordIndex((prev) => (prev + 1) % 5);
+    }, 2400);
+    return () => window.clearInterval(timer);
+  }, [shouldReduceMotion]);
+
+  useEffect(() => {
+    const crowd = crowdRef.current;
+    if (!crowd) return;
+
+    const people: CrowdPerson[] = [];
+    let mx = 0;
+    let tx = 0;
+    let last = performance.now();
+    let frame = 0;
+
+    const place = (person: CrowdPerson, anywhere = false) => {
+      person.t = 48 + Math.random() * 40;
+      const width = 112 + (person.t - 48) * 2.1;
+      person.dir = Math.random() < 0.5 ? 1 : -1;
+      person.speed = 92 / (10 + Math.random() * 24);
+      person.x = anywhere ? -5 + Math.random() * 110 : person.dir > 0 ? -5 : 104;
+      person.depth = (person.t - 48) / 40;
+
+      person.wrapper.style.cssText = `
+        position:absolute;
+        left:0;
+        top:${person.t.toFixed(2)}%;
+        width:${width.toFixed(1)}px;
+        height:${(width * 1.35).toFixed(1)}px;
+        z-index:${Math.floor(person.t)};
+        will-change:transform;
+      `;
+      const rawUrl = PEEPS[Math.floor(Math.random() * PEEPS.length)];
+      person.image.dataset.peep = rawUrl;
+      person.image.src = rawUrl;
+      void getOpaquePeepUrl(rawUrl).then((resolved) => {
+        if (person.image.isConnected) person.image.src = resolved;
+      });
+      const backBlur = person.t < 42 ? `blur(${((42 - person.t) * 0.035).toFixed(2)}px) ` : '';
+      const stickerShadow = person.t >= 48 ? ' drop-shadow(0 2px 6px rgba(15, 23, 42, 0.16))' : '';
+      person.image.style.filter = `${backBlur}contrast(1.65) brightness(1.03)${stickerShadow}`;
+      person.image.style.transform = `scaleX(${person.dir})`;
+    };
+
+    for (let i = 0; i < 48; i++) {
+      const wrapper = document.createElement('div');
+      const element = document.createElement('div');
+      element.style.cssText = 'width:100%;height:100%;isolation:isolate;will-change:transform;backface-visibility:hidden;';
+
+      const img = document.createElement('img');
+      img.alt = '';
+      img.draggable = false;
+      img.decoding = 'async';
+      img.style.cssText = 'display:block;width:100%;height:100%;opacity:1;';
+
+      element.appendChild(img);
+      wrapper.appendChild(element);
+      crowd.appendChild(wrapper);
+
+      const person: CrowdPerson = {
+        wrapper,
+        element,
+        image: img,
+        t: 0,
+        dir: 1,
+        speed: 0,
+        x: 0,
+        depth: 0,
+      };
+      place(person, true);
+      people.push(person);
+    }
+
+    const handlePointerMove = (event: PointerEvent) => {
+      tx = event.clientX / (window.innerWidth || 1) - 0.5;
+    };
+    window.addEventListener('pointermove', handlePointerMove);
+
+    const animate = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      mx += (tx - mx) * 0.06;
+
+      for (const person of people) {
+        if (!shouldReduceMotion) {
+          person.x += person.dir * person.speed * dt;
+          if (person.x > 104 || person.x < -6) {
+            place(person);
+          }
+        }
+        person.element.style.transform = `translate3d(calc(-50% + ${person.x.toFixed(2)}vw), -50%, 0)`;
+        person.wrapper.style.transform = `translate3d(${(-mx * person.depth * 3).toFixed(2)}vw, 0, 0)`;
+      }
+
+      if (!shouldReduceMotion && typeof requestAnimationFrame === 'function') {
+        frame = requestAnimationFrame(animate);
+      }
+    };
+
+    if (!shouldReduceMotion && typeof requestAnimationFrame === 'function') {
+      frame = requestAnimationFrame(animate);
+    }
+
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      window.removeEventListener('pointermove', handlePointerMove);
+      crowd.innerHTML = '';
+    };
+  }, [lang, shouldReduceMotion]);
 
   const ease = [0.2, 0.8, 0.2, 1] as const;
 
   return (
-    <div className="signin">
-      {/* The one orchestrated moment: the tricolour draws in once */}
+    <div className="signin signin--hero">
+      {/* Ambient glowing conic orb */}
+      <div className="signin-hero-orb" aria-hidden="true" />
+
+      {/* Top tricolour accent */}
       <motion.div
         className="tricolour"
         aria-hidden="true"
@@ -96,54 +246,113 @@ export function SignInScreen({
         <span />
       </motion.div>
 
-      <header className="signin-bar">
+      <header className="signin-bar signin-bar--hero">
         <div className="signin-bar-inner">
-          <BrandMark lang={lang} showTagline />
+          <div className="signin-brand-dark">
+            <BrandMark lang={lang} />
+          </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
             <span className="visually-hidden" id="signin-lang-label">
               {t(lang, 'chooseLanguageLabel')}
             </span>
-            <div className="lang-toggle" role="group" aria-labelledby="signin-lang-label">
-              <button type="button" aria-pressed={lang === 'en'} onClick={() => onChangeLang('en')}>
-                {t(lang, 'langEnglish')}
-              </button>
-              <button type="button" aria-pressed={lang === 'hi'} onClick={() => onChangeLang('hi')}>
-                {t(lang, 'langHindi')}
-              </button>
-              <button type="button" aria-pressed={lang === 'pa'} onClick={() => onChangeLang('pa')}>
-                {t(lang, 'langPunjabi')}
-              </button>
+            <div className="lang-toggle lang-toggle--dark lang-toggle--animated" role="group" aria-labelledby="signin-lang-label">
+              {([
+                { code: 'en', label: t(lang, 'langEnglish') },
+                { code: 'hi', label: t(lang, 'langHindi') },
+                { code: 'pa', label: t(lang, 'langPunjabi') },
+              ] as const).map((item) => {
+                const active = lang === item.code;
+                return (
+                  <button
+                    key={item.code}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => onChangeLang(item.code)}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="signin-lang-pill"
+                        className="lang-toggle-pill"
+                        transition={shouldReduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 32 }}
+                      />
+                    )}
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>
       </header>
 
       <motion.main
-        className="signin-main"
-        initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}
+        className="signin-main signin-main--hero signin-main--centered"
+        initial={shouldReduceMotion ? false : { opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: shouldReduceMotion ? 0 : 0.2, delay: shouldReduceMotion ? 0 : 0.05, ease }}
+        transition={{ duration: shouldReduceMotion ? 0 : 0.24, delay: shouldReduceMotion ? 0 : 0.04, ease }}
       >
-        {/* Left: what this is */}
-        <div>
-          <h1 className="page-heading" style={{ marginBottom: '16px', maxWidth: '18ch' }}>
-            {t(lang, 'signInHeading')}
-          </h1>
-          <p className="signin-lede">{t(lang, 'signInSubheading')}</p>
+        {/* Top: Centered Hero Headline + Brand Pill + Smooth Rolling Prompt */}
+        <div className="signin-hero-copy signin-hero-copy--centered">
+          <div className="signin-brand-pill">
+            <FairShareEmblem size={22} />
+            <span>FairShare</span>
+          </div>
 
-          <h2 className="signin-steps-title">{pick('How it works', 'यह कैसे काम करता है', 'ਇਹ ਕਿਵੇਂ ਕੰਮ ਕਰਦਾ ਹੈ')}</h2>
-          <ol className="signin-steps">
-            {steps.map((s) => (
-              <li key={s.title}>
-                <strong>{s.title}</strong>
-                <p>{s.detail}</p>
-              </li>
-            ))}
-          </ol>
+          <h1 className="signin-hero-title">
+            {pick('Find support that', 'सरकारी सहायता जो', 'ਸਰਕਾਰੀ ਸਹਾਇਤਾ ਜੋ')}{' '}
+            <span className="signin-underline-wrap">
+              {pick('actually fits.', 'आपके लिए सही हो।', 'ਤੁਹਾਡੇ ਲਈ ਢੁਕਵੀਂ ਹੋਵੇ।')}
+              <svg
+                viewBox="0 0 520 22"
+                preserveAspectRatio="none"
+                className="signin-underline-svg"
+                aria-hidden="true"
+              >
+                <defs>
+                  <linearGradient id="fs-underline-grad" x1="0" x2="1">
+                    <stop stopColor="#1F2DE6" />
+                    <stop offset="0.52" stopColor="#0F766E" />
+                    <stop offset="1" stopColor="#E8792B" />
+                  </linearGradient>
+                </defs>
+                <path
+                  pathLength={1}
+                  d="M6 14C120 4 300 3 514 12"
+                  className={shouldReduceMotion ? 'signin-underline-path is-static' : 'signin-underline-path'}
+                />
+              </svg>
+            </span>
+          </h1>
+
+          <p className="signin-hero-sub">
+            {pick(
+              'Check government schemes you qualify for, with the official rule behind every match.',
+              'पात्र सरकारी योजनाओं और उनके आधिकारिक नियमों को एक जगह जाँचें।',
+              'ਯੋਗ ਸਰਕਾਰੀ ਸਕੀਮਾਂ ਅਤੇ ਉਨ੍ਹਾਂ ਦੇ ਅਧਿਕਾਰਤ ਨਿਯਮਾਂ ਦੀ ਇੱਕ ਥਾਂ ਜਾਂਚ ਕਰੋ।'
+            )}
+          </p>
+
+          <div className="signin-typing-pill" aria-hidden="true">
+            <span>{pick("Let's check your", 'आइए जाँचें आपकी', 'ਆਓ ਜਾਂਚੀਏ ਤੁਹਾਡੀ')} </span>
+            <span className="signin-typing-slot">
+              <AnimatePresence mode="wait">
+                <motion.b
+                  key={wordIndex}
+                  className="signin-typing-word"
+                  initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={shouldReduceMotion ? undefined : { opacity: 0, y: -8 }}
+                  transition={{ duration: shouldReduceMotion ? 0 : 0.22, ease }}
+                >
+                  {things[wordIndex]}
+                </motion.b>
+              </AnimatePresence>
+            </span>
+          </div>
         </div>
 
-        {/* Right: Sign in & Demo preview */}
-        <div className="signin-panel">
+        {/* Center: Clean Centered Sign-In / Create Account Card */}
+        <div className="signin-panel signin-panel--hero signin-panel--centered">
           <section aria-labelledby="backend-auth-heading">
             <div
               style={{
@@ -155,7 +364,7 @@ export function SignInScreen({
                 marginBottom: '12px',
               }}
             >
-              <h2 id="backend-auth-heading" style={{ fontSize: '1.22rem', marginBottom: 0 }}>
+              <h2 id="backend-auth-heading" style={{ fontSize: '1.22rem', marginBottom: 0, color: 'var(--ink-primary)' }}>
                 {t(lang, 'signInBackendTitle')}
               </h2>
               {backendReachable !== null && (
@@ -176,73 +385,84 @@ export function SignInScreen({
 
             {onAttemptBackendRegister && (
               <div
-                className="lang-toggle signin-auth-tabs"
+                className="lang-toggle lang-toggle--dark lang-toggle--animated signin-auth-tabs"
                 role="tablist"
                 aria-label="Authentication mode"
                 style={{ width: '100%', display: 'grid', gridTemplateColumns: '1fr 1fr', marginBottom: '12px' }}
               >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={authTab === 'login'}
-                  aria-pressed={authTab === 'login'}
-                  onClick={() => setAuthTab('login')}
-                >
-                  Sign in
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={authTab === 'register'}
-                  aria-pressed={authTab === 'register'}
-                  onClick={() => setAuthTab('register')}
-                >
-                  Create account
-                </button>
+                {(
+                  [
+                    { id: 'login', label: 'Sign in' },
+                    { id: 'register', label: 'Create account' },
+                  ] as const
+                ).map((tab) => {
+                  const active = authTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      aria-pressed={active}
+                      onClick={() => setAuthTab(tab.id)}
+                    >
+                      {active && (
+                        <motion.span
+                          layoutId="signin-auth-pill"
+                          className="lang-toggle-pill"
+                          transition={shouldReduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 32 }}
+                        />
+                      )}
+                      <span>{tab.label}</span>
+                    </button>
+                  );
+                })}
               </div>
             )}
 
-            <p
-              style={{
-                fontSize: '0.88rem',
-                color: 'var(--ink-secondary)',
-                marginBottom: '16px',
-                lineHeight: 1.45,
-              }}
-            >
-              {backendReachable === true
-                ? authTab === 'register'
-                  ? 'Create a citizen account with FairShare to save your profile, documents, and plan.'
-                  : 'Sign in with your email or mobile identifier to load your live matches and documents.'
-                : backendReachable === false
-                  ? 'FairShare backend server is not reachable right now. Please try again in a moment.'
-                  : t(lang, 'signInBackendUnavailableNote')}
+            <p style={{ fontSize: '0.88rem', color: 'var(--ink-secondary)', marginBottom: '14px', lineHeight: 1.45 }}>
+              {backendReachable === false
+                ? 'FairShare backend server is not reachable right now. Please try again in a moment.'
+                : authTab === 'register'
+                  ? 'Save your profile, documents, and scheme checklist.'
+                  : 'Sign in to view your saved matches and documents.'}
             </p>
 
             <form onSubmit={handleSubmit}>
-              {authTab === 'register' && (
-                <div className="field-group" style={{ marginBottom: '0.9rem' }}>
-                  <label htmlFor="auth-name" className="field-label">
-                    Full name
-                  </label>
-                  <input
-                    id="auth-name"
-                    name="name"
-                    type="text"
-                    autoComplete="name"
-                    className="field-input"
-                    placeholder="Asha Devi"
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    required
-                  />
-                  {authFieldErrors.name && (
-                    <span role="alert" className="field-error">{authFieldErrors.name}</span>
-                  )}
-                </div>
-              )}
+              <AnimatePresence initial={false}>
+                {authTab === 'register' && (
+                  <motion.div
+                    key="auth-name-group"
+                    initial={shouldReduceMotion ? false : { opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    exit={shouldReduceMotion ? undefined : { opacity: 0, height: 0 }}
+                    transition={{ duration: shouldReduceMotion ? 0 : 0.2, ease }}
+                    style={{ overflow: 'hidden' }}
+                  >
+                    <div className="field-group" style={{ marginBottom: '0.9rem' }}>
+                      <label htmlFor="auth-name" className="field-label signin-label-dark">
+                        Full name
+                      </label>
+                      <input
+                        id="auth-name"
+                        name="name"
+                        type="text"
+                        autoComplete="name"
+                        className="field-input signin-input-dark"
+                        placeholder="Asha Devi"
+                        value={fullName}
+                        onChange={(e) => setFullName(e.target.value)}
+                        required
+                      />
+                      {authFieldErrors.name && (
+                        <span role="alert" className="field-error">{authFieldErrors.name}</span>
+                      )}
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
               <div className="field-group" style={{ marginBottom: '0.9rem' }}>
-                <label htmlFor="auth-identifier" className="field-label">
+                <label htmlFor="auth-identifier" className="field-label signin-label-dark">
                   {t(lang, 'signInEmailLabel')}
                 </label>
                 <input
@@ -252,7 +472,7 @@ export function SignInScreen({
                   autoComplete="username"
                   autoCapitalize="none"
                   spellCheck={false}
-                  className="field-input"
+                  className="field-input signin-input-dark"
                   placeholder={t(lang, 'signInEmailPlaceholder')}
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
@@ -263,7 +483,7 @@ export function SignInScreen({
                 )}
               </div>
               <div className="field-group" style={{ marginBottom: '1.1rem' }}>
-                <label htmlFor="auth-passcode" className="field-label">
+                <label htmlFor="auth-passcode" className="field-label signin-label-dark">
                   {t(lang, 'signInPasswordLabel')}
                 </label>
                 <div className="password-input-wrap">
@@ -272,7 +492,7 @@ export function SignInScreen({
                     name="passcode"
                     type={showPasscode ? 'text' : 'password'}
                     autoComplete={authTab === 'register' ? 'new-password' : 'current-password'}
-                    className="field-input"
+                    className="field-input signin-input-dark"
                     style={{ paddingRight: '44px' }}
                     value={passcode}
                     onChange={(e) => setPasscode(e.target.value)}
@@ -280,7 +500,7 @@ export function SignInScreen({
                   />
                   <button
                     type="button"
-                    className="password-toggle-btn"
+                    className="password-toggle-btn signin-eye-dark"
                     aria-label={showPasscode ? 'Hide password' : 'Show password'}
                     onClick={() => setShowPasscode((prev) => !prev)}
                   >
@@ -307,7 +527,7 @@ export function SignInScreen({
               )}
               <button
                 type="submit"
-                className="btn btn-primary"
+                className="btn signin-submit-hero"
                 style={{ width: '100%', minHeight: '48px', fontSize: '1rem' }}
                 disabled={isSubmitting}
               >
@@ -316,26 +536,33 @@ export function SignInScreen({
                     ? '...'
                     : authTab === 'register'
                       ? 'Create account via backend'
-                      : t(lang, 'signInSubmit')}
+                      : pick('Sign in', 'साइन इन करें', 'ਸਾਈਨ ਇਨ ਕਰੋ')}
                 </span>
                 {!isSubmitting && <ArrowRight size={17} className="btn-arrow-glide" aria-hidden="true" />}
               </button>
+              {onAttemptGoogleSignIn && (
+                <GoogleSignInButton
+                  disabled={isSubmitting}
+                  configOverride={googleConfigOverride}
+                  onCredential={async (credential) => {
+                    try {
+                      await onAttemptGoogleSignIn(credential);
+                    } catch {
+                      // Error state is handled by the caller via authError
+                    } finally {
+                      // Ensure password login tab is visible if ACCOUNT_LINK_REQUIRED or error occurs
+                      setAuthTab('login');
+                    }
+                  }}
+                />
+              )}
             </form>
           </section>
-
-
-          {onBrowsePublicTools && (
-            <button
-              type="button"
-              className="btn-quiet-link"
-              style={{ marginTop: '0.9rem', width: '100%', justifyContent: 'center', textAlign: 'center' }}
-              onClick={onBrowsePublicTools}
-            >
-              Browse schemes, scam check and pricing without signing in
-            </button>
-          )}
         </div>
       </motion.main>
+
+      {/* Animated walking crowd */}
+      <div ref={crowdRef} className="signin-hero-crowd" aria-hidden="true" />
     </div>
   );
 }

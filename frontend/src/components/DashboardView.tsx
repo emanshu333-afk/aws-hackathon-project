@@ -491,12 +491,6 @@ export function DashboardView({
             `${matchCount} ਯੋਜਨਾਵਾਂ ਤੁਹਾਡੇ ਵੇਰਵੇ ਨਾਲ ਮੇਲ ਖਾਂਦੀਆਂ ਹਨ।`
           );
 
-  const lede = pick(
-    'Each result was checked against the official rules and links to the government page it comes from.',
-    'हर परिणाम आधिकारिक नियमों से जाँचा गया है और उसके सरकारी पेज से जुड़ा है।',
-    'ਹਰ ਨਤੀਜਾ ਅਧਿਕਾਰਤ ਨਿਯਮਾਂ ਨਾਲ ਜਾਂਚਿਆ ਗਿਆ ਹੈ ਅਤੇ ਉਸਦੇ ਸਰਕਾਰੀ ਪੰਨੇ ਨਾਲ ਜੁੜਿਆ ਹੈ।'
-  );
-
   const serviceDescriptions: Record<ArchJourneyStep, string> = {
     eligibility: pick(
       'See the exact rule each match is based on.',
@@ -565,14 +559,6 @@ export function DashboardView({
                   </button>
                 </p>
                 <EnterHeadline text={headline} play={playEntrance} />
-                <motion.p
-                  className="dash-lede"
-                  initial={playEntrance ? { opacity: 0, y: 12 } : false}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.52, delay: 0.36, ease: [0.22, 1, 0.36, 1] }}
-                >
-                  {lede}
-                </motion.p>
               </div>
               <ProgressTracker
                 lang={lang}
@@ -856,14 +842,6 @@ export function DashboardView({
                   </p>
                 )}
                 <EnterHeadline text={headline} play={playEntrance} />
-                <motion.p
-                  className="dash-lede"
-                  initial={playEntrance ? { opacity: 0, y: 12 } : false}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.52, delay: 0.36, ease: [0.22, 1, 0.36, 1] }}
-                >
-                  {lede}
-                </motion.p>
               </div>
               {!isGuestPublic && (
                 <ProgressTracker
@@ -1067,19 +1045,15 @@ export function DashboardView({
                   </button>
                 )}
               </div>
-              <p className="dash-section-sub">
-                {docCount === 0
-                  ? pick(
-                      'All required proofs for your active schemes are marked ready.',
-                      'आपके सभी आवश्यक दस्तावेज़ तैयार चिह्नित हैं।',
-                      'ਤੁਹਾਡੇ ਸਾਰੇ ਲੋੜੀਂਦੇ ਦਸਤਾਵੇਜ਼ ਤਿਆਰ ਹਨ।'
-                    )
-                  : pick(
-                      'Get one of these and another scheme opens up for you.',
-                      'इनमें से एक बनवाइए और आपके लिए एक और योजना खुल जाएगी।',
-                      'ਇਨ੍ਹਾਂ ਵਿੱਚੋਂ ਇੱਕ ਬਣਵਾਓ ਅਤੇ ਤੁਹਾਡੇ ਲਈ ਇੱਕ ਹੋਰ ਯੋਜਨਾ ਖੁੱਲ੍ਹ ਜਾਵੇਗੀ।'
-                    )}
-              </p>
+              {docCount === 0 && (
+                <p className="dash-section-sub">
+                  {pick(
+                    'All required proofs for your active schemes are marked ready.',
+                    'आपके सभी आवश्यक दस्तावेज़ तैयार चिह्नित हैं।',
+                    'ਤੁਹਾਡੇ ਸਾਰੇ ਲੋੜੀਂਦੇ ਦਸਤਾਵੇਜ਼ ਤਿਆਰ ਹਨ।'
+                  )}
+                </p>
+              )}
 
               {activeOneDoc ? (
                 <motion.div key={`doc-${activeOneDoc.doc.id}`} className="theater-expanded-panel" {...enter}>
