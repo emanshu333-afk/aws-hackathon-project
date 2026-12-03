@@ -1,0 +1,508 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+}
+enum Role {
+  USER
+  ADMIN
+}
+model User {
+  id String @id @default(uuid()) @db.Uuid
+  email String @unique @db.VarChar(254)
+  name String @db.VarChar(100)
+  passwordHash String
+  role Role @default(USER)
+  isActive Boolean @default(true)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  // HMAC-SHA256 blind index of the normalized phone number (lookup without storing plaintext)
+  phoneHash String? @unique @db.Char(64)
+  sessions Session[]
+  profile CitizenProfile?
+  eligibility EligibilitySnapshot[]
+  notifications Notification[]
+  savedSchemes SavedScheme[]
+  applications Application[]
+  documents UserDocument[]
+  extractions DocumentExtraction[]
+  receipts EligibilityReceipt[]
+  householdMembers HouseholdMember[]
+  notificationPreference NotificationPreference?
+  subscription Subscription?
+  paymentOrders PaymentOrder[]
+  usageCounters UsageCounter[]
+  aiUsageEvents AiUsageEvent[]
+}
+model Session {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String @unique @db.Char(64)
+  expiresAt DateTime @db.Timestamptz(3)
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+// ---------------------------------------------------------------------------
+// Scheme intelligence (public, non-personal data)
+// ---------------------------------------------------------------------------
+enum SchemeLevel {
+  CENTRAL
+  STATE
+}
+
+enum SchemeStatus {
+  ACTIVE
+  CLOSED
+}
+
+enum ReviewStatus {
+  PENDING_REVIEW
+  APPROVED
+  REJECTED
+  SUPERSEDED
+}
+
+enum RuleOrigin {
+  CURATED
+  AI_EXTRACTED
+  MANUAL
+}
+
+model Scheme {
+  id              String              @id @db.VarChar(60)
+  name            String              @db.VarChar(200)
+  description     String
+  ministry        String              @db.VarChar(200)
+  level           SchemeLevel         @default(CENTRAL)
+  state           String?             @db.VarChar(2)
+  categories      String[]
+  sourceUrl       String              @db.VarChar(2048)
+  applicationUrl  String?             @db.VarChar(2048)
+  benefitValueInr Int?
+  status          SchemeStatus        @default(ACTIVE)
+  deadline        DateTime?           @db.Date
+  activeVersionId String?             @unique @db.Uuid
+  activeVersion   SchemeRuleVersion?  @relation("ActiveVersion", fields: [activeVersionId], references: [id], onDelete: SetNull)
+  lastVerifiedAt  DateTime?           @db.Timestamptz(3)
+  sourceHash      String?             @db.Char(64)
+  sourceCheckedAt DateTime?           @db.Timestamptz(3)
+  sourceChangedAt DateTime?           @db.Timestamptz(3)
+  sourceStatus    String?             @db.VarChar(30)
+  // Last automated audit of applicationUrl: {checkedAt, ok, httpStatus, finalUrl, redirects[], error}
+  applicationLinkCheck Json?
+  createdAt       DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime            @updatedAt @db.Timestamptz(3)
+  versions        SchemeRuleVersion[] @relation("SchemeVersions")
+  snapshots       SourceSnapshot[]
+
+  @@index([status])
+}
+
+model SchemeRuleVersion {
+  id              String       @id @default(uuid()) @db.Uuid
+  schemeId        String       @db.VarChar(60)
+  scheme          Scheme       @relation("SchemeVersions", fields: [schemeId], references: [id], onDelete: Cascade)
+  activeFor       Scheme?      @relation("ActiveVersion")
+  version         Int
+  status          ReviewStatus @default(PENDING_REVIEW)
+  origin          RuleOrigin
+  rules           Json
+  documents       Json         @default("[]")
+  benefits        Json         @default("[]")
+  procedure       Json         @default("[]")
+  compatibility   Json         @default("[]")
+  caveats         Json         @default("[]")
+  confidence      Float?
+  extractionNotes Json?
+  reviewNotes     String?
+  sourceUrl       String       @db.VarChar(2048)
+  sourceHash      String?      @db.Char(64)
+  createdAt       DateTime     @default(now()) @db.Timestamptz(3)
+  reviewedAt      DateTime?    @db.Timestamptz(3)
+  reviewedById    String?      @db.Uuid
+  // knownGaps, completeness, applicationWindow, verification method
+  assurance       Json         @default("{}")
+  // Set ONLY when a real team member signs off (POST /admin/rule-versions/{id}/human-verify)
+  humanVerifiedAt   DateTime?  @db.Timestamptz(3)
+  humanVerifiedById String?    @db.Uuid
+  humanVerificationNotes String?
+
+  @@unique([schemeId, version])
+  @@index([status])
+}
+
+model SourceSnapshot {
+  id          String   @id @default(uuid()) @db.Uuid
+  schemeId    String?  @db.VarChar(60)
+  scheme      Scheme?  @relation(fields: [schemeId], references: [id], onDelete: SetNull)
+  url         String   @db.VarChar(2048)
+  contentHash String   @db.Char(64)
+  text        String
+  httpStatus  Int
+  etag        String?  @db.VarChar(300)
+  lastModified String? @db.VarChar(100)
+  fetchedAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([url, fetchedAt])
+  @@index([schemeId, fetchedAt])
+}
+
+model IngestionRun {
+  id         String    @id @default(uuid()) @db.Uuid
+  trigger    String    @db.VarChar(20)
+  status     String    @db.VarChar(20)
+  stats      Json      @default("{}")
+  startedAt  DateTime  @default(now()) @db.Timestamptz(3)
+  finishedAt DateTime? @db.Timestamptz(3)
+}
+
+// Shared AI cache: only NON-PERSONAL content (scheme explanations, UI translations).
+model AiCache {
+  key       String   @id @db.Char(64)
+  value     Json
+  expiresAt DateTime @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([expiresAt])
+}
+
+// ---------------------------------------------------------------------------
+// Citizen data (personal facts are encrypted with AES-256-GCM at the app layer)
+// ---------------------------------------------------------------------------
+enum ApplicationStatus {
+  PLANNING
+  DOCUMENTS_READY
+  SUBMITTED
+  APPROVED
+  REJECTED
+  WITHDRAWN
+}
+
+model CitizenProfile {
+  userId                String    @id @db.Uuid
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dataEnc               String
+  language              String    @default("en") @db.VarChar(5)
+  onboardingCompletedAt DateTime? @db.Timestamptz(3)
+  createdAt             DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime  @updatedAt @db.Timestamptz(3)
+}
+
+model EligibilitySnapshot {
+  userId          String    @db.Uuid
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  schemeId        String    @db.VarChar(60)
+  status          String    @db.VarChar(30)
+  ruleVersionId   String?   @db.Uuid
+  firstEligibleAt DateTime? @db.Timestamptz(3)
+  evaluatedAt     DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@id([userId, schemeId])
+}
+
+model Notification {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String    @db.VarChar(40)
+  schemeId  String?   @db.VarChar(60)
+  title     String    @db.VarChar(200)
+  body      String
+  readAt    DateTime? @db.Timestamptz(3)
+  // Official source of the event and provenance (e.g. discovery time vs. source publication time).
+  sourceUrl String?   @db.VarChar(2048)
+  meta      Json?
+  dedupeKey String?   @db.VarChar(160)
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@unique([userId, dedupeKey])
+  @@index([userId, createdAt])
+}
+
+model SavedScheme {
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  schemeId  String   @db.VarChar(60)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@id([userId, schemeId])
+}
+
+model Application {
+  id          String            @id @default(uuid()) @db.Uuid
+  userId      String            @db.Uuid
+  user        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  schemeId    String            @db.VarChar(60)
+  status      ApplicationStatus @default(PLANNING)
+  notesEnc    String?
+  submittedAt DateTime?         @db.Timestamptz(3)
+  createdAt   DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime          @updatedAt @db.Timestamptz(3)
+
+  @@unique([userId, schemeId])
+}
+
+model UserDocument {
+  id              String    @id @default(uuid()) @db.Uuid
+  userId          String    @db.Uuid
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  docType         String    @db.VarChar(40)
+  source          String    @db.VarChar(20)
+  dataEnc         String?
+  expiresOn       DateTime? @db.Date
+  storageProvider String?   @db.VarChar(20)
+  storageKey      String?   @db.VarChar(256)
+  mimeType        String?   @db.VarChar(60)
+  sizeBytes       Int?
+  sha256          String?   @db.Char(64)
+  storedAt        DateTime? @db.Timestamptz(3)
+  retentionUntil  DateTime? @db.Timestamptz(3)
+  createdAt       DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime  @updatedAt @db.Timestamptz(3)
+
+  @@unique([userId, docType])
+}
+
+// Extracted document data waiting for confirmation by the citizen.
+model DocumentExtraction {
+  id              String   @id @default(uuid()) @db.Uuid
+  userId          String   @db.Uuid
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  resultEnc       String
+  status          String   @default("PENDING_CONFIRMATION") @db.VarChar(30)
+  storageProvider String?  @db.VarChar(20)
+  storageKey      String?  @db.VarChar(256)
+  mimeType        String?  @db.VarChar(60)
+  sizeBytes       Int?
+  sha256          String?  @db.Char(64)
+  expiresAt       DateTime @db.Timestamptz(3)
+  createdAt       DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model AuditLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  actorId   String?  @db.Uuid
+  action    String   @db.VarChar(60)
+  target    String   @db.VarChar(120)
+  meta      Json     @default("{}")
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([createdAt])
+}
+
+// Decision receipt: rule outcomes + keyed digest of the facts used (no copy of the profile).
+model EligibilityReceipt {
+  id            String   @id @default(uuid()) @db.Uuid
+  userId        String   @db.Uuid
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  schemeId      String   @db.VarChar(60)
+  ruleVersionId String   @db.Uuid
+  referenceDate DateTime @db.Date
+  status        String   @db.VarChar(30)
+  outcomes      Json
+  factsDigest   String   @db.Char(64)
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([userId, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Household / family members managed by an account holder (guardian or attested consent).
+// Personal facts, display name and the member's enrolments are encrypted together in dataEnc
+// (AAD "member:<ownerId>:<id>"). Only non-identifying control fields are stored in clear.
+// ---------------------------------------------------------------------------
+model HouseholdMember {
+  id                String    @id @db.Uuid
+  ownerId           String    @db.Uuid
+  owner             User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  relationship      String    @db.VarChar(20)
+  isMinor           Boolean   @default(false)
+  dataEnc           String
+  consentMethod     String    @db.VarChar(40)
+  consentRecordedAt DateTime  @db.Timestamptz(3)
+  snapshots         MemberEligibilitySnapshot[]
+  createdAt         DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime  @updatedAt @db.Timestamptz(3)
+
+  @@index([ownerId])
+}
+
+model NotificationPreference {
+  userId        String   @id @db.Uuid
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  disabledTypes String[] @default([])
+  updatedAt     DateTime @updatedAt @db.Timestamptz(3)
+}
+
+// ---------------------------------------------------------------------------
+// Freemium billing. FairShare charges for extra AI assistance and convenience, never for access to
+// government schemes or their official information. Payments are provider-independent; the only
+// implemented provider is a clearly labelled SANDBOX (no real money, refused in production).
+// ---------------------------------------------------------------------------
+model Subscription {
+  id                 String   @id @default(uuid()) @db.Uuid
+  userId             String   @unique @db.Uuid
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  planId             String   @db.VarChar(20)
+  // ACTIVE | CANCELED (still active until period end, will not renew) | EXPIRED | REVOKED
+  status             String   @db.VarChar(20)
+  currentPeriodStart DateTime @db.Timestamptz(3)
+  currentPeriodEnd   DateTime @db.Timestamptz(3)
+  cancelAtPeriodEnd  Boolean  @default(false)
+  // monthly | yearly
+  interval           String   @default("monthly") @db.VarChar(10)
+  provider           String   @db.VarChar(20)
+  createdAt          DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime @updatedAt @db.Timestamptz(3)
+
+  @@index([status, currentPeriodEnd])
+}
+
+model PaymentOrder {
+  id             String    @id @default(uuid()) @db.Uuid
+  userId         String    @db.Uuid
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  planId         String    @db.VarChar(20)
+  amountPaise    Int
+  currency       String    @default("INR") @db.VarChar(3)
+  // PENDING | SUCCEEDED | FAILED | REFUNDED
+  status         String    @db.VarChar(20)
+  provider       String    @db.VarChar(20)
+  providerRef    String?   @unique @db.VarChar(100)
+  idempotencyKey String    @db.VarChar(80)
+  interval       String    @default("monthly") @db.VarChar(10)
+  periodStart    DateTime? @db.Timestamptz(3)
+  periodEnd      DateTime? @db.Timestamptz(3)
+  createdAt      DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime  @updatedAt @db.Timestamptz(3)
+
+  @@unique([userId, idempotencyKey])
+  @@index([userId, createdAt])
+}
+
+// Every processed webhook event id is stored once, which makes webhook delivery idempotent.
+model PaymentEvent {
+  id         String   @id @db.VarChar(100)
+  provider   String   @db.VarChar(20)
+  type       String   @db.VarChar(40)
+  orderId    String?  @db.Uuid
+  outcome    String   @db.VarChar(40)
+  receivedAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([orderId])
+}
+
+// Per-user quota counters (period = IST calendar day). Incremented with a single conditional
+// upsert, so concurrent requests cannot exceed the limit.
+model UsageCounter {
+  userId  String @db.Uuid
+  user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  feature String @db.VarChar(30)
+  period  String @db.VarChar(10)
+  // Number of charged requests (historical meaning, unchanged).
+  used    Int    @default(0)
+  // Credits consumed in exact half-credit units (1 credit = 2 units). Integer, so no float drift.
+  usedUnits Int  @default(0)
+
+  @@id([userId, feature, period])
+}
+
+// ---------------------------------------------------------------------------
+// Live government catalogue. Schemes DISCOVERED from authorised official sources (data.gov.in OGD
+// API registers). Browsable only: never read by the eligibility engine. A catalogue entry may be
+// linked to a curated scheme whose rules were verified separately (linkedSchemeId).
+// ---------------------------------------------------------------------------
+model CatalogScheme {
+  id                String      @id @db.VarChar(80)
+  dedupeKey         String      @unique @db.VarChar(200)
+  country           String      @default("IN") @db.VarChar(2)
+  name              String      @db.VarChar(300)
+  ministry          String?     @db.VarChar(300)
+  level             SchemeLevel @default(CENTRAL)
+  state             String?     @db.VarChar(2)
+  categories        String[]
+  description       String?
+  source            String      @db.VarChar(40)
+  sourceDatasetId   String      @db.VarChar(120)
+  sourceTitle       String      @db.VarChar(300)
+  sourceOrg         String?     @db.VarChar(300)
+  sourceUrl         String      @db.VarChar(2048)
+  // Only ever set from an official source; null means not established.
+  applicationUrl    String?     @db.VarChar(2048)
+  applicationMode   String      @default("UNKNOWN") @db.VarChar(30)
+  // When the source dataset was last updated by its publisher (not a scheme announcement date).
+  sourcePublishedAt DateTime?   @db.Timestamptz(3)
+  registers         Json        @default("[]")
+  linkedSchemeId    String?     @db.VarChar(60)
+  // LISTED | NOT_IN_LATEST_SOURCE
+  status            String      @default("LISTED") @db.VarChar(30)
+  contentHash       String      @db.Char(64)
+  firstSeenRunId    String?     @db.Uuid
+  firstSeenAt       DateTime    @default(now()) @db.Timestamptz(3)
+  lastSeenAt        DateTime    @db.Timestamptz(3)
+  lastChangedAt     DateTime    @db.Timestamptz(3)
+
+  @@index([country, level, state])
+  @@index([level, state])
+  @@index([firstSeenAt])
+  @@index([status])
+}
+
+model CatalogSyncRun {
+  id         String    @id @default(uuid()) @db.Uuid
+  trigger    String    @db.VarChar(20)
+  // RUNNING | SUCCEEDED | PARTIAL | FAILED
+  status     String    @db.VarChar(20)
+  stats      Json      @default("{}")
+  error      String?   @db.VarChar(300)
+  startedAt  DateTime  @default(now()) @db.Timestamptz(3)
+  finishedAt DateTime? @db.Timestamptz(3)
+
+  @@index([status, startedAt])
+}
+
+// Operating-cost analytics. No prompt, answer or message text is ever stored here.
+model AiUsageEvent {
+  id                    String   @id @default(uuid()) @db.Uuid
+  userId                String?  @db.Uuid
+  user                  User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  feature               String   @db.VarChar(30)
+  provider              String   @db.VarChar(20)
+  model                 String   @db.VarChar(60)
+  outcome               String   @db.VarChar(40)
+  planId                String?  @db.VarChar(20)
+  cached                Boolean  @default(false)
+  retry                 Boolean  @default(false)
+  inputTokens           Int      @default(0)
+  outputTokens          Int      @default(0)
+  estimatedCostMicroUsd Int?
+  latencyMs             Int      @default(0)
+  createdAt             DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([createdAt])
+  @@index([userId, createdAt])
+}
+
+// Provider-side AI budget shared by every server instance (key = provider:IST date).
+model ProviderBudget {
+  key  String @id @db.VarChar(40)
+  used Int    @default(0)
+}
+
+// Last evaluated status per household member and scheme (for member notifications).
+model MemberEligibilitySnapshot {
+  memberId      String          @db.Uuid
+  member        HouseholdMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  schemeId      String          @db.VarChar(60)
+  status        String          @db.VarChar(30)
+  ruleVersionId String?         @db.Uuid
+  evaluatedAt   DateTime        @default(now()) @db.Timestamptz(3)
+
+  @@id([memberId, schemeId])
+}

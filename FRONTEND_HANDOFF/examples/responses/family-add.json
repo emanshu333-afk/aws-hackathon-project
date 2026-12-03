@@ -1,0 +1,21 @@
+{
+  "id": "ec4f5707-009d-46dc-a3bb-6249d6ab007c",
+  "relationship": "SIBLING",
+  "isMinor": false,
+  "displayName": "Sister",
+  "facts": {
+    "dateOfBirth": "1992-01-01",
+    "gender": "female"
+  },
+  "enrolments": [
+    {
+      "schemeId": "pmuy",
+      "status": "ENROLLED"
+    }
+  ],
+  "inheritHousehold": true,
+  "consentMethod": "MEMBER_CONSENT_ATTESTED_BY_HOLDER",
+  "consentRecordedAt": "2026-11-28T18:04:55.270Z",
+  "createdAt": "2026-11-28T18:04:55.275Z",
+  "updatedAt": "2026-11-28T18:04:55.275Z"
+}

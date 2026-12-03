@@ -1,0 +1,47 @@
+{
+  "schemesDiscussed": [
+    {
+      "id": "pmsby",
+      "status": "ELIGIBLE"
+    }
+  ],
+  "intent": null,
+  "language": "en",
+  "translationReview": "ORIGINAL",
+  "answer": "Benefit of Rs. 2 Lakh payable on death or permanent total disability and Rs. 1 Lakh on partial disability. [1]",
+  "citations": [
+    {
+      "n": 1,
+      "url": "https://financialservices.gov.in/pradhan-mantri-suraksha-bima-yojana-pmsby",
+      "quote": "Benefit of Rs. 2 Lakh payable on death or permanent total disability and Rs. 1 Lakh on partial disability."
+    }
+  ],
+  "grounded": true,
+  "groundingNote": null,
+  "navigateTo": {
+    "route": "dashboard",
+    "description": "Your personalised dashboard with eligible schemes"
+  },
+  "askField": null,
+  "mode": "ai",
+  "quota": {
+    "used": 1,
+    "limit": 2,
+    "remaining": 1,
+    "resetsAt": "2026-11-28T18:30:00.000Z",
+    "charged": true,
+    "planId": "free"
+  },
+  "timings": {
+    "schemesMs": 0,
+    "evaluationMs": 1,
+    "evidenceMs": 0,
+    "modelMs": 6,
+    "model": "gemini-3.8-flash",
+    "validationMs": 0,
+    "totalMs": 7
+  },
+  "subject": {
+    "type": "SELF"
+  }
+}

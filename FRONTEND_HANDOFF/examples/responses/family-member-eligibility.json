@@ -1,0 +1,393 @@
+{
+  "subject": {
+    "type": "MEMBER",
+    "memberId": "ec4f5707-009d-46dc-a3bb-6249d6ab007c",
+    "relationship": "SIBLING",
+    "isMinor": false,
+    "displayName": "Sister",
+    "inheritedFields": [
+      "state",
+      "areaType",
+      "isBpl",
+      "householdHasLpgConnection"
+    ]
+  },
+  "results": [
+    {
+      "schemeId": "apy",
+      "name": "Atal Pension Yojana (APY)",
+      "status": "ELIGIBLE",
+      "category": "ELIGIBLE_TO_CONFIRM",
+      "failed": [],
+      "missingInformation": [],
+      "documentReadiness": "READY",
+      "application": {
+        "windowOpen": null,
+        "deadline": null,
+        "windowStatus": "UNKNOWN"
+      }
+    },
+    {
+      "schemeId": "igndps",
+      "name": "Indira Gandhi National Disability Pension Scheme (IGNDPS)",
+      "status": "NEEDS_MORE_INFORMATION",
+      "category": "NEEDS_INFO",
+      "failed": [],
+      "missingInformation": [
+        {
+          "field": "disabilityPercent",
+          "question": "What disability percentage is written on your disability certificate?",
+          "neededFor": "Disability level of 80% or more"
+        },
+        {
+          "field": "hasDwarfism",
+          "question": "Do you have dwarfism?",
+          "neededFor": "Person with dwarfism"
+        }
+      ],
+      "documentReadiness": "MISSING_DOCUMENTS",
+      "application": {
+        "windowOpen": null,
+        "deadline": null,
+        "windowStatus": "UNKNOWN"
+      }
+    },
+    {
+      "schemeId": "ignoaps",
+      "name": "Indira Gandhi National Old Age Pension Scheme (IGNOAPS)",
+      "status": "NOT_ELIGIBLE",
+      "category": "COMING_SOON",
+      "failed": [
+        {
+          "label": "60 years of age or above",
+          "citation": {
+            "url": "https://nsap.dord.gov.in/Guidelines/nsap_guidelines_oct2014.pdf",
+            "quote": "The eligible age for IGNOAPS is 60 years."
+          }
+        }
+      ],
+      "missingInformation": [],
+      "documentReadiness": "MISSING_DOCUMENTS",
+      "application": {
+        "windowOpen": null,
+        "deadline": null,
+        "windowStatus": "UNKNOWN"
+      }
+    },
+    {
+      "schemeId": "ignwps",
+      "name": "Indira Gandhi National Widow Pension Scheme (IGNWPS)",
+      "status": "NOT_ELIGIBLE",
+      "category": "NOT_ELIGIBLE",
+      "failed": [
+        {
+          "label": "40 years of age or above",
+          "citation": {
+            "url": "https://nsap.dord.gov.in/Guidelines/nsap_guidelines_oct2014.pdf",
+            "quote": "The eligible age is 40 years and the pension is Rs.300 per month."
+          }
+        }
+      ],
+      "missingInformation": [],
+      "documentReadiness": "MISSING_DOCUMENTS",
+      "application": {
+        "windowOpen": null,
+        "deadline": null,
+        "windowStatus": "UNKNOWN"
+      }
+    },
+    {
+      "schemeId": "pm_svanidhi",
+      "name": "PM Street Vendor's AtmaNirbhar Nidhi (PM SVANidhi)",
+      "status": "NEEDS_MORE_INFORMATION",
+      "category": "NEEDS_INFO",
+      "failed": [],
+      "missingInformation": [
+        {
+          "field": "occupation",
+          "question": "What kind of work do you do?",
+          "neededFor": "Street vendor vending in a city-region (statutory town, census town or peri-urban area)"
+        }
+      ],
+      "documentReadiness": "MISSING_DOCUMENTS",
+      "application": {
+        "windowOpen": null,
+        "deadline": null,
+        "windowStatus": "UNKNOWN"
+      }
+    },
+    {
+      "schemeId": "pm_vishwakarma",
+      "name": "PM Vishwakarma",
+      "status": "NEEDS_MORE_INFORMATION",
+      "category": "NEEDS_INFO",
+      "failed": [],
+      "missingInformation": [
+        {
+          "field": "engagedInTraditionalTrade",
+          "question": "Do you work in a traditional trade with your hands and tools, such as carpentry, pottery, smithy, tailoring or masonry?",
+          "neededFor": "Engaged in that trade on the date of registration"
+        },
+        {
+          "field": "hadPmegpLoanLast5Years",
+          "question": "In the last 5 years, did you take a loan under PMEGP (Prime Minister's Employment Generation Programme)?",
+          "neededFor": "No PMEGP loan in the past 5 years"
+        },
+        {
+          "field": "hadMudraOrSvanidhiLoanLast5Years",
+          "question": "In the last 5 years, did you take a MUDRA or PM SVANidhi loan?",
+          "neededFor": "No MUDRA / PM SVANidhi loan in the past 5 years"
+        },
+        {
+          "field": "mudraOrSvanidhiLoanFullyRepaid",
+          "question": "Have you fully repaid that MUDRA or PM SVANidhi loan?",
+          "neededFor": "Any MUDRA / PM SVANidhi loan has been fully repaid"
+        },
+        {
+          "field": "familyMemberRegisteredVishwakarma",
+          "question": "Is anyone else in your family already registered under PM Vishwakarma?",
+          "neededFor": "No other family member already registered (one member per family)"
+        },
+        {
+          "field": "isGovtEmployeeFamily",
+          "question": "Are you or anyone in your family (spouse, unmarried children) in government service?",
+          "neededFor": "Neither you nor your family members are in government service"
+        }
+      ],
+      "documentReadiness": "MISSING_DOCUMENTS",
+      "application": {
+        "windowOpen": null,
+        "deadline": null,
+        "windowStatus": "UNKNOWN"
+      }
+    },
+    {
+      "schemeId": "pmay_u",
+      "name": "Pradhan Mantri Awas Yojana – Urban 2.0 (PMAY-U 2.0)",
+      "status": "NOT_ELIGIBLE",
+      "category": "NOT_ELIGIBLE",
+      "failed": [
+        {
+          "label": "Family lives in an urban area",
+          "citation": {
+            "url": "https://pmay-urban.gov.in/uploads/guidelines/Operational-Guidelines-of-PMAY-U-2.pdf",
+            "quote": "Families belonging to EWS/LIG/MIG category, living in urban areas, having no pucca house anywhere in the country, are eligible to purchase or construct a house under PMAY-U 2.0."
+          }
+        }
+      ],
+      "missingInformation": [],
+      "documentReadiness": "MISSING_DOCUMENTS",
+      "application": {
+        "windowOpen": null,
+        "deadline": null,
+        "windowStatus": "UNKNOWN"
+      }
+    },
+    {
+      "schemeId": "pmjdy",
+      "name": "Pradhan Mantri Jan Dhan Yojana (PMJDY)",
+      "status": "NEEDS_MORE_INFORMATION",
+      "category": "NEEDS_INFO",
+      "failed": [],
+      "missingInformation": [
+        {
+          "field": "hasBankAccount",
+          "question": "Do you have a bank account in your own name?",
+          "neededFor": "Does not already have a bank account"
+        }
+      ],
+      "documentReadiness": "READY",
+      "application": {
+        "windowOpen": null,
+        "deadline": null,
+        "windowStatus": "UNKNOWN"
+      }
+    },
+    {
+      "schemeId": "pmjjby",
+      "name": "Pradhan Mantri Jeevan Jyoti Bima Yojana (PMJJBY)",
+      "status": "NEEDS_MORE_INFORMATION",
+      "category": "NEEDS_INFO",
+      "failed": [],
+      "missingInformation": [
+        {
+          "field": "hasBankAccount",
+          "question": "Do you have a bank account in your own name?",
+          "neededFor": "Has a bank account"
+        }
+      ],
+      "documentReadiness": "MISSING_DOCUMENTS",
+      "application": {
+        "windowOpen": null,
+        "deadline": null,
+        "windowStatus": "UNKNOWN"
+      }
+    },
+    {
+      "schemeId": "pmmvy",
+      "name": "Pradhan Mantri Matru Vandana Yojana (PMMVY)",
+      "status": "NEEDS_MORE_INFORMATION",
+      "category": "NEEDS_INFO",
+      "failed": [],
+      "missingInformation": [
+        {
+          "field": "isPregnantOrLactating",
+          "question": "Are you currently pregnant or breastfeeding?",
+          "neededFor": "Pregnant woman or lactating mother"
+        },
+        {
+          "field": "isRegularGovtOrPsuEmployee",
+          "question": "Are you in regular employment with the Central or State Government or a Public Sector Undertaking?",
+          "neededFor": "Not in regular Central/State Government or PSU employment"
+        },
+        {
+          "field": "receivesSimilarMaternityBenefit",
+          "question": "Do you already receive maternity benefits (such as paid maternity leave) under any law or employer scheme?",
+          "neededFor": "Not already receiving similar benefits under any law"
+        },
+        {
+          "field": "childOrder",
+          "question": "Is this (or your newborn) your first child, second child, or later?",
+          "neededFor": "Second child"
+        },
+        {
+          "field": "childIsGirl",
+          "question": "Is the second child a girl?",
+          "neededFor": "The second child is a girl"
+        },
+        {
+          "field": "socialCategory",
+          "question": "Which social category do you belong to (General, OBC, SC or ST)?",
+          "neededFor": "Belongs to a Scheduled Caste or Scheduled Tribe"
+        },
+        {
+          "field": "disabilityPercent",
+          "question": "What disability percentage is written on your disability certificate?",
+          "neededFor": "Partially (40%) or fully disabled"
+        },
+        {
+          "field": "rationCardType",
+          "question": "What type of ration card does your household have (AAY, Priority/PHH, BPL, APL or none)?",
+          "neededFor": "Holds a BPL ration card"
+        },
+        {
+          "field": "existingBenefits",
+          "question": "Which of these do you already have: e-Shram card, MGNREGA job card, Ayushman Bharat (PM-JAY) card, PM-KISAN benefit?",
+          "neededFor": "Holds an MGNREGA job card"
+        },
+        {
+          "field": "annualFamilyIncome",
+          "question": "What is your household's total annual income in rupees?",
+          "neededFor": "Net family income less than ₹8 lakh per year"
+        },
+        {
+          "field": "isAnganwadiOrAshaWorker",
+          "question": "Are you an Anganwadi worker, Anganwadi helper or ASHA?",
+          "neededFor": "Pregnant/lactating Anganwadi worker, helper or ASHA"
+        }
+      ],
+      "documentReadiness": "MISSING_DOCUMENTS",
+      "application": {
+        "windowOpen": null,
+        "deadline": null,
+        "windowStatus": "UNKNOWN"
+      }
+    },
+    {
+      "schemeId": "pmmy",
+      "name": "Pradhan Mantri MUDRA Yojana (PMMY)",
+      "status": "NEEDS_MORE_INFORMATION",
+      "category": "NEEDS_INFO",
+      "failed": [],
+      "missingInformation": [
+        {
+          "field": "plansMicroEnterprise",
+          "question": "Do you run or plan to start a small non-farm business (shop, service, dairy, poultry, etc.)?",
+          "neededFor": "Runs or plans a non-agricultural micro enterprise (incl. allied activities like poultry, dairy, beekeeping)"
+        }
+      ],
+      "documentReadiness": "READY",
+      "application": {
+        "windowOpen": null,
+        "deadline": null,
+        "windowStatus": "UNKNOWN"
+      }
+    },
+    {
+      "schemeId": "pmsby",
+      "name": "Pradhan Mantri Suraksha Bima Yojana (PMSBY)",
+      "status": "NEEDS_MORE_INFORMATION",
+      "category": "NEEDS_INFO",
+      "failed": [],
+      "missingInformation": [
+        {
+          "field": "hasBankAccount",
+          "question": "Do you have a bank account in your own name?",
+          "neededFor": "Has a bank account"
+        }
+      ],
+      "documentReadiness": "MISSING_DOCUMENTS",
+      "application": {
+        "windowOpen": null,
+        "deadline": null,
+        "windowStatus": "UNKNOWN"
+      }
+    },
+    {
+      "schemeId": "pmuy",
+      "name": "Pradhan Mantri Ujjwala Yojana (PMUY)",
+      "status": "NEEDS_MORE_INFORMATION",
+      "category": "NEEDS_INFO",
+      "failed": [],
+      "missingInformation": [
+        {
+          "field": "socialCategory",
+          "question": "Which social category do you belong to (General, OBC, SC or ST)?",
+          "neededFor": "Belongs to an SC or ST household"
+        },
+        {
+          "field": "rationCardType",
+          "question": "What type of ration card does your household have (AAY, Priority/PHH, BPL, APL or none)?",
+          "neededFor": "Antyodaya Anna Yojana (AAY) household"
+        },
+        {
+          "field": "poorHouseholdDeclaration",
+          "question": "Would your household qualify as poor under the Ujjwala 14-point deprivation declaration (self-declaration form available from the LPG distributor)?",
+          "neededFor": "Poor household as per the 14-point declaration"
+        },
+        {
+          "field": "pmuyOtherCategory",
+          "question": "Does your household belong to any of these: PMAY-Gramin beneficiary, Most Backward Classes, tea or ex-tea garden tribe, forest dwellers, island/river-island residents, or SECC-listed household?",
+          "neededFor": "PMAY-Gramin beneficiary, Most Backward Classes, tea/ex-tea garden tribe, forest dweller, island/river-island resident or SECC household"
+        }
+      ],
+      "documentReadiness": "MISSING_DOCUMENTS",
+      "application": {
+        "windowOpen": null,
+        "deadline": null,
+        "windowStatus": "UNKNOWN"
+      }
+    },
+    {
+      "schemeId": "stand_up_india",
+      "name": "Stand-Up India",
+      "status": "NEEDS_MORE_INFORMATION",
+      "category": "NEEDS_INFO",
+      "failed": [],
+      "missingInformation": [
+        {
+          "field": "plansGreenfieldEnterprise",
+          "question": "Are you planning to start a new business (manufacturing, services, trading or agri-allied)?",
+          "neededFor": "Setting up a new (greenfield) enterprise in manufacturing, services, trading or agri-allied activities"
+        }
+      ],
+      "documentReadiness": "READY",
+      "application": {
+        "windowOpen": null,
+        "deadline": null,
+        "windowStatus": "UNKNOWN"
+      }
+    }
+  ],
+  "disclaimer": "Policy eligibility from official rules for this family member only. Final approval is decided by the government office."
+}

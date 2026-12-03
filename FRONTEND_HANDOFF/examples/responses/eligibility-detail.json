@@ -1,0 +1,198 @@
+{
+  "scheme": {
+    "id": "pmuy",
+    "name": "Pradhan Mantri Ujjwala Yojana (PMUY)",
+    "sourceUrl": "https://www.pmuy.gov.in/about.html",
+    "lastVerifiedAt": "2026-11-28T00:00:00.000Z",
+    "ruleVersion": 3
+  },
+  "schemeId": "pmuy",
+  "ruleVersionId": "e9c4c66d-f33c-421e-9b39-673f86e341b8",
+  "status": "ELIGIBLE",
+  "rules": [
+    {
+      "id": "pmuy-woman",
+      "field": "gender",
+      "op": "eq",
+      "value": "female",
+      "label": "Applicant is an adult woman",
+      "result": "PASS",
+      "reason": "Meets requirement: Applicant is an adult woman (your answer: female).",
+      "actual": "female",
+      "askField": "gender",
+      "correctable": false,
+      "citation": {
+        "url": "https://www.pmuy.gov.in/about.html",
+        "quote": "Adult woman belonging to any of the following categories."
+      }
+    },
+    {
+      "id": "pmuy-age",
+      "field": "age",
+      "op": "gte",
+      "value": 18,
+      "label": "18 years of age or older",
+      "result": "PASS",
+      "reason": "Meets requirement: 18 years of age or older (your answer: 31).",
+      "actual": 31,
+      "askField": "dateOfBirth",
+      "correctable": false,
+      "citation": {
+        "url": "https://www.pmuy.gov.in/about.html",
+        "quote": "Applicant must have attained 18 years of age."
+      }
+    },
+    {
+      "id": "pmuy-no-lpg",
+      "field": "householdHasLpgConnection",
+      "op": "isFalse",
+      "label": "No other LPG connection in the same household",
+      "result": "PASS",
+      "reason": "Meets requirement: No other LPG connection in the same household (your answer: no).",
+      "actual": false,
+      "askField": "householdHasLpgConnection",
+      "correctable": false,
+      "citation": {
+        "url": "https://www.pmuy.gov.in/about.html",
+        "quote": "There should not be any other LPG connections in the same household."
+      }
+    },
+    {
+      "id": "pmuy-scst",
+      "field": "socialCategory",
+      "op": "in",
+      "value": [
+        "sc",
+        "st"
+      ],
+      "label": "Belongs to an SC or ST household",
+      "result": "PASS",
+      "reason": "Meets requirement: Belongs to an SC or ST household (your answer: sc).",
+      "actual": "sc",
+      "askField": "socialCategory",
+      "correctable": false,
+      "citation": {
+        "url": "https://www.pmuy.gov.in/about.html",
+        "quote": "SC Households ST Households"
+      }
+    },
+    {
+      "id": "pmuy-aay",
+      "field": "rationCardType",
+      "op": "eq",
+      "value": "aay",
+      "label": "Antyodaya Anna Yojana (AAY) household",
+      "result": "UNKNOWN",
+      "reason": "Not enough information to check: Antyodaya Anna Yojana (AAY) household. Please answer: \"What type of ration card does your household have (AAY, Priority/PHH, BPL, APL or none)?\"",
+      "actual": null,
+      "askField": "rationCardType",
+      "correctable": false,
+      "citation": {
+        "url": "https://www.pmuy.gov.in/about.html",
+        "quote": "Antyodaya Anna Yojana (AAY)"
+      }
+    },
+    {
+      "id": "pmuy-poor",
+      "field": "poorHouseholdDeclaration",
+      "op": "isTrue",
+      "label": "Poor household as per the 14-point declaration",
+      "result": "UNKNOWN",
+      "reason": "Not enough information to check: Poor household as per the 14-point declaration. Please answer: \"Would your household qualify as poor under the Ujjwala 14-point deprivation declaration (self-declaration form available from the LPG distributor)?\"",
+      "actual": null,
+      "askField": "poorHouseholdDeclaration",
+      "correctable": false,
+      "citation": {
+        "url": "https://www.pmuy.gov.in/about.html",
+        "quote": "Poor Household as per 14-point declaration"
+      }
+    },
+    {
+      "id": "pmuy-other",
+      "field": "pmuyOtherCategory",
+      "op": "isTrue",
+      "label": "PMAY-Gramin beneficiary, Most Backward Classes, tea/ex-tea garden tribe, forest dweller, island/river-island resident or SECC household",
+      "result": "UNKNOWN",
+      "reason": "Not enough information to check: PMAY-Gramin beneficiary, Most Backward Classes, tea/ex-tea garden tribe, forest dweller, island/river-island resident or SECC household. Please answer: \"Does your household belong to any of these: PMAY-Gramin beneficiary, Most Backward Classes, tea or ex-tea garden tribe, forest dwellers, island/river-island residents, or SECC-listed household?\"",
+      "actual": null,
+      "askField": "pmuyOtherCategory",
+      "correctable": false,
+      "citation": {
+        "url": "https://www.pmuy.gov.in/about.html",
+        "quote": "Pradhan Mantri Awas Yojana (Gramin) Most Backward Classes Antyodaya Anna Yojana (AAY) Tea and Ex- Tea Garden tribes Forest Dwellers People residing in Islands and River Islands SECC Households (AHL TIN)"
+      }
+    }
+  ],
+  "failed": [],
+  "missingInformation": [],
+  "correctableBlockers": [],
+  "becomesEligibleOn": null,
+  "documentReadiness": {
+    "status": "MISSING_DOCUMENTS",
+    "items": [
+      {
+        "docType": "ration_card",
+        "purpose": "Proof of family composition",
+        "citation": {
+          "url": "https://www.pmuy.gov.in/about.html",
+          "quote": "Ration Card issued by the State from which application is being made/ other State Govt. document certifying family composition/ Self-Declaration as per Annexure I (for migrant applicants)"
+        },
+        "required": true,
+        "alternatives": [
+          "family_composition_certificate",
+          "migrant_self_declaration"
+        ],
+        "satisfiedBy": null,
+        "status": "MISSING"
+      },
+      {
+        "docType": "aadhaar",
+        "purpose": "Aadhaar of applicant and adult family members",
+        "citation": {
+          "url": "https://www.pmuy.gov.in/about.html",
+          "quote": "Aadhaar of beneficiary and adult family members appearing in document at Sl. 2"
+        },
+        "required": true,
+        "satisfiedBy": "aadhaar",
+        "status": "AVAILABLE"
+      },
+      {
+        "docType": "bank_account_details",
+        "purpose": "Bank account number and IFSC",
+        "citation": {
+          "url": "https://www.pmuy.gov.in/about.html",
+          "quote": "Bank Account Number and IFSC"
+        },
+        "required": true,
+        "satisfiedBy": null,
+        "status": "MISSING"
+      }
+    ],
+    "missing": [
+      {
+        "docType": "ration_card",
+        "alternatives": [
+          "family_composition_certificate",
+          "migrant_self_declaration"
+        ]
+      },
+      {
+        "docType": "bank_account_details",
+        "alternatives": []
+      }
+    ]
+  },
+  "application": {
+    "windowOpen": null,
+    "deadline": null,
+    "windowStatus": "UNKNOWN"
+  },
+  "assurance": {
+    "completeness": "COMPLETE",
+    "knownGaps": [],
+    "humanVerified": false,
+    "confidence": "MODELLED_RULES_ALL_PASS"
+  },
+  "disclaimer": "Policy eligibility based on official rules only. Final approval is decided by the implementing government authority after verification.",
+  "caveats": []
+}

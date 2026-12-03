@@ -1,0 +1,509 @@
+{
+  "enrolments": [],
+  "enrolmentConflicts": [
+    {
+      "schemeId": "pmuy",
+      "schemeName": "Pradhan Mantri Ujjwala Yojana (PMUY)",
+      "status": "CONFIRMED_CONFLICT",
+      "causedBy": {
+        "schemeId": "pmuy",
+        "holder": "HOUSEHOLD_MEMBER",
+        "memberRef": "ec4f5707-009d-46dc-a3bb-6249d6ab007c"
+      },
+      "restriction": {
+        "ruleId": "pmuy-no-lpg",
+        "label": "No other LPG connection in the same household",
+        "citation": {
+          "url": "https://www.pmuy.gov.in/about.html",
+          "quote": "There should not be any other LPG connections in the same household."
+        }
+      },
+      "explanation": "An Ujjwala (PMUY) enrolment is an LPG connection for the household. Pradhan Mantri Ujjwala Yojana (PMUY) requires: \"No other LPG connection in the same household\".",
+      "certainty": "CERTAIN",
+      "needsClarification": false,
+      "clarification": null,
+      "withdrawalAdvice": "Do not leave or cancel an existing scheme because of this result. Ask the implementing office first; withdrawing may not restore eligibility and can lose benefits you already have."
+    }
+  ],
+  "pairwise": [
+    {
+      "schemes": [
+        "apy",
+        "igndps"
+      ],
+      "status": "UNKNOWN",
+      "reason": "No reviewed official rule states whether these benefits can be combined. Confirm with the implementing office.",
+      "citations": [],
+      "documented": false
+    },
+    {
+      "schemes": [
+        "apy",
+        "pm_svanidhi"
+      ],
+      "status": "UNKNOWN",
+      "reason": "No reviewed official rule states whether these benefits can be combined. Confirm with the implementing office.",
+      "citations": [],
+      "documented": false
+    },
+    {
+      "schemes": [
+        "apy",
+        "pm_vishwakarma"
+      ],
+      "status": "UNKNOWN",
+      "reason": "No reviewed official rule states whether these benefits can be combined. Confirm with the implementing office.",
+      "citations": [],
+      "documented": false
+    },
+    {
+      "schemes": [
+        "apy",
+        "pmjjby"
+      ],
+      "status": "UNKNOWN",
+      "reason": "No reviewed official rule states whether these benefits can be combined. Confirm with the implementing office.",
+      "citations": [],
+      "documented": false
+    },
+    {
+      "schemes": [
+        "apy",
+        "pmmvy"
+      ],
+      "status": "UNKNOWN",
+      "reason": "No reviewed official rule states whether these benefits can be combined. Confirm with the implementing office.",
+      "citations": [],
+      "documented": false
+    },
+    {
+      "schemes": [
+        "apy",
+        "pmmy"
+      ],
+      "status": "UNKNOWN",
+      "reason": "No reviewed official rule states whether these benefits can be combined. Confirm with the implementing office.",
+      "citations": [],
+      "documented": false
+    },
+    {
+      "schemes": [
+        "apy",
+        "pmsby"
+      ],
+      "status": "UNKNOWN",
+      "reason": "No reviewed official rule states whether these benefits can be combined. Confirm with the implementing office.",
+      "citations": [],
+      "documented": false
+    },
+    {
+      "schemes": [
+        "apy",
+        "pmuy"
+      ],
+      "status": "UNKNOWN",
+      "reason": "No reviewed official rule states whether these benefits can be combined. Confirm with the implementing office.",
+      "citations": [],
+      "documented": false
+    },
+    {
+      "schemes": [
+        "apy",
+        "stand_up_india"
+      ],
+      "status": "UNKNOWN",
+      "reason": "No reviewed official rule states whether these benefits can be combined. Confirm with the implementing office.",
+      "citations": [],
+      "documented": false
+    },
+    {
+      "schemes": [
+        "igndps",
+        "pm_svanidhi"
+      ],
+      "status": "UNKNOWN",
+      "reason": "No reviewed official rule states whether these benefits can be combined. Confirm with the implementing office.",
+      "citations": [],
+      "documented": false
+    },
+    {
+      "schemes": [
+        "igndps",
+        "pm_vishwakarma"
+      ],
+      "status": "UNKNOWN",
+      "reason": "No reviewed official rule states whether these benefits can be combined. Confirm with the implementing office.",
+      "citations": [],
+      "documented": false
+    },
+    {
+      "schemes": [
+        "igndps",
+        "pmjjby"
+      ],
+      "status": "UNKNOWN",
+      "reason": "No reviewed official rule states whether these benefits can be combined. Confirm with the implementing office.",
+      "citations": [],
+      "documented": false
+    },
+    {
+      "schemes": [
+        "igndps",
+        "pmmvy"
+      ],
+      "status": "UNKNOWN",
+      "reason": "No reviewed official rule states whether these benefits can be combined. Confirm with the implementing office.",
+      "citations": [],
+      "documented": false
+    },
+    {
+      "schemes": [
+        "igndps",
+        "pmmy"
+      ],
+      "status": "UNKNOWN",
+      "reason": "No reviewed official rule states whether these benefits can be combined. Confirm with the implementing office.",
+      "citations": [],
+      "documented": false
+    },
+    {
+      "schemes": [
+        "igndps",
+        "pmsby"
+      ],
+      "status": "UNKNOWN",
+      "reason": "No reviewed official rule states whether these benefits can be combined. Confirm with the implementing office.",
+      "citations": [],
+      "documented": false
+    },
+    {
+      "schemes": [
+        "igndps",
+        "pmuy"
+      ],
+      "status": "UNKNOWN",
+      "reason": "No reviewed official rule states whether these benefits can be combined. Confirm with the implementing office.",
+      "citations": [],
+      "documented": false
+    },
+    {
+      "schemes": [
+        "igndps",
+        "stand_up_india"
+      ],
+      "status": "UNKNOWN",
+      "reason": "No reviewed official rule states whether these benefits can be combined. Confirm with the implementing office.",
+      "citations": [],
+      "documented": false
+    },
+    {
+      "schemes": [
+        "pm_svanidhi",
+        "pm_vishwakarma"
+      ],
+      "status": "CONDITIONAL",
+      "reason": "A PM SVANidhi loan taken in the past 5 years blocks PM Vishwakarma unless it has been fully repaid.",
+      "citations": [
+        {
+          "url": "https://pmvishwakarma.gov.in/cdn/MiscFiles/eng_v30.0_PM_Vishwakarma_Guidelines_final.pdf",
+          "quote": "However, the beneficiaries of MUDRA and SVANidhi who have fully repaid their loan, will be eligible under PM Vishwakarma."
+        }
+      ],
+      "documented": true
+    },
+    {
+      "schemes": [
+        "pm_svanidhi",
+        "pmjjby"
+      ],
+      "status": "UNKNOWN",
+      "reason": "No reviewed official rule states whether these benefits can be combined. Confirm with the implementing office.",
+      "citations": [],
+      "documented": false
+    },
+    {
+      "schemes": [
+        "pm_svanidhi",
+        "pmmvy"
+      ],
+      "status": "UNKNOWN",
+      "reason": "No reviewed official rule states whether these benefits can be combined. Confirm with the implementing office.",
+      "citations": [],
+      "documented": false
+    },
+    {
+      "schemes": [
+        "pm_svanidhi",
+        "pmmy"
+      ],
+      "status": "UNKNOWN",
+      "reason": "No reviewed official rule states whether these benefits can be combined. Confirm with the implementing office.",
+      "citations": [],
+      "documented": false
+    },
+    {
+      "schemes": [
+        "pm_svanidhi",
+        "pmsby"
+      ],
+      "status": "UNKNOWN",
+      "reason": "No reviewed official rule states whether these benefits can be combined. Confirm with the implementing office.",
+      "citations": [],
+      "documented": false
+    },
+    {
+      "schemes": [
+        "pm_svanidhi",
+        "pmuy"
+      ],
+      "status": "UNKNOWN",
+      "reason": "No reviewed official rule states whether these benefits can be combined. Confirm with the implementing office.",
+      "citations": [],
+      "documented": false
+    },
+    {
+      "schemes": [
+        "pm_svanidhi",
+        "stand_up_india"
+      ],
+      "status": "UNKNOWN",
+      "reason": "No reviewed official rule states whether these benefits can be combined. Confirm with the implementing office.",
+      "citations": [],
+      "documented": false
+    },
+    {
+      "schemes": [
+        "pm_vishwakarma",
+        "pmjjby"
+      ],
+      "status": "UNKNOWN",
+      "reason": "No reviewed official rule states whether these benefits can be combined. Confirm with the implementing office.",
+      "citations": [],
+      "documented": false
+    },
+    {
+      "schemes": [
+        "pm_vishwakarma",
+        "pmmvy"
+      ],
+      "status": "UNKNOWN",
+      "reason": "No reviewed official rule states whether these benefits can be combined. Confirm with the implementing office.",
+      "citations": [],
+      "documented": false
+    },
+    {
+      "schemes": [
+        "pm_vishwakarma",
+        "pmmy"
+      ],
+      "status": "CONDITIONAL",
+      "reason": "A MUDRA loan taken in the past 5 years blocks PM Vishwakarma unless it has been fully repaid.",
+      "citations": [
+        {
+          "url": "https://pmvishwakarma.gov.in/cdn/MiscFiles/eng_v30.0_PM_Vishwakarma_Guidelines_final.pdf",
+          "quote": "However, the beneficiaries of MUDRA and SVANidhi who have fully repaid their loan, will be eligible under PM Vishwakarma."
+        }
+      ],
+      "documented": true
+    },
+    {
+      "schemes": [
+        "pm_vishwakarma",
+        "pmsby"
+      ],
+      "status": "UNKNOWN",
+      "reason": "No reviewed official rule states whether these benefits can be combined. Confirm with the implementing office.",
+      "citations": [],
+      "documented": false
+    },
+    {
+      "schemes": [
+        "pm_vishwakarma",
+        "pmuy"
+      ],
+      "status": "UNKNOWN",
+      "reason": "No reviewed official rule states whether these benefits can be combined. Confirm with the implementing office.",
+      "citations": [],
+      "documented": false
+    },
+    {
+      "schemes": [
+        "pm_vishwakarma",
+        "stand_up_india"
+      ],
+      "status": "UNKNOWN",
+      "reason": "No reviewed official rule states whether these benefits can be combined. Confirm with the implementing office.",
+      "citations": [],
+      "documented": false
+    },
+    {
+      "schemes": [
+        "pmjjby",
+        "pmmvy"
+      ],
+      "status": "UNKNOWN",
+      "reason": "No reviewed official rule states whether these benefits can be combined. Confirm with the implementing office.",
+      "citations": [],
+      "documented": false
+    },
+    {
+      "schemes": [
+        "pmjjby",
+        "pmmy"
+      ],
+      "status": "UNKNOWN",
+      "reason": "No reviewed official rule states whether these benefits can be combined. Confirm with the implementing office.",
+      "citations": [],
+      "documented": false
+    },
+    {
+      "schemes": [
+        "pmjjby",
+        "pmsby"
+      ],
+      "status": "UNKNOWN",
+      "reason": "No reviewed official rule states whether these benefits can be combined. Confirm with the implementing office.",
+      "citations": [],
+      "documented": false
+    },
+    {
+      "schemes": [
+        "pmjjby",
+        "pmuy"
+      ],
+      "status": "UNKNOWN",
+      "reason": "No reviewed official rule states whether these benefits can be combined. Confirm with the implementing office.",
+      "citations": [],
+      "documented": false
+    },
+    {
+      "schemes": [
+        "pmjjby",
+        "stand_up_india"
+      ],
+      "status": "UNKNOWN",
+      "reason": "No reviewed official rule states whether these benefits can be combined. Confirm with the implementing office.",
+      "citations": [],
+      "documented": false
+    },
+    {
+      "schemes": [
+        "pmmvy",
+        "pmmy"
+      ],
+      "status": "UNKNOWN",
+      "reason": "No reviewed official rule states whether these benefits can be combined. Confirm with the implementing office.",
+      "citations": [],
+      "documented": false
+    },
+    {
+      "schemes": [
+        "pmmvy",
+        "pmsby"
+      ],
+      "status": "UNKNOWN",
+      "reason": "No reviewed official rule states whether these benefits can be combined. Confirm with the implementing office.",
+      "citations": [],
+      "documented": false
+    },
+    {
+      "schemes": [
+        "pmmvy",
+        "pmuy"
+      ],
+      "status": "UNKNOWN",
+      "reason": "No reviewed official rule states whether these benefits can be combined. Confirm with the implementing office.",
+      "citations": [],
+      "documented": false
+    },
+    {
+      "schemes": [
+        "pmmvy",
+        "stand_up_india"
+      ],
+      "status": "UNKNOWN",
+      "reason": "No reviewed official rule states whether these benefits can be combined. Confirm with the implementing office.",
+      "citations": [],
+      "documented": false
+    },
+    {
+      "schemes": [
+        "pmmy",
+        "pmsby"
+      ],
+      "status": "UNKNOWN",
+      "reason": "No reviewed official rule states whether these benefits can be combined. Confirm with the implementing office.",
+      "citations": [],
+      "documented": false
+    },
+    {
+      "schemes": [
+        "pmmy",
+        "pmuy"
+      ],
+      "status": "UNKNOWN",
+      "reason": "No reviewed official rule states whether these benefits can be combined. Confirm with the implementing office.",
+      "citations": [],
+      "documented": false
+    },
+    {
+      "schemes": [
+        "pmmy",
+        "stand_up_india"
+      ],
+      "status": "UNKNOWN",
+      "reason": "No reviewed official rule states whether these benefits can be combined. Confirm with the implementing office.",
+      "citations": [],
+      "documented": false
+    },
+    {
+      "schemes": [
+        "pmsby",
+        "pmuy"
+      ],
+      "status": "UNKNOWN",
+      "reason": "No reviewed official rule states whether these benefits can be combined. Confirm with the implementing office.",
+      "citations": [],
+      "documented": false
+    },
+    {
+      "schemes": [
+        "pmsby",
+        "stand_up_india"
+      ],
+      "status": "UNKNOWN",
+      "reason": "No reviewed official rule states whether these benefits can be combined. Confirm with the implementing office.",
+      "citations": [],
+      "documented": false
+    },
+    {
+      "schemes": [
+        "pmuy",
+        "stand_up_india"
+      ],
+      "status": "UNKNOWN",
+      "reason": "No reviewed official rule states whether these benefits can be combined. Confirm with the implementing office.",
+      "citations": [],
+      "documented": false
+    }
+  ],
+  "prerequisites": [],
+  "contradictions": [
+    {
+      "field": "householdHasLpgConnection",
+      "profileValue": false,
+      "impliedValue": true,
+      "causedBy": "pmuy",
+      "holder": "HOUSEHOLD_MEMBER",
+      "message": "Your profile says \"householdHasLpgConnection\" is false, but An Ujjwala (PMUY) enrolment is an LPG connection for the household. Please check and correct whichever is wrong."
+    }
+  ],
+  "summary": {
+    "confirmedConflicts": 1,
+    "potentialConflicts": 0,
+    "conditionalPairs": 2,
+    "documentedCompatiblePairs": 0,
+    "unknownPairs": 43
+  },
+  "note": "Conflicts come only from reviewed official rules. UNKNOWN means no official statement was found — not that the combination is allowed or forbidden. FairShare never advises leaving an existing scheme."
+}

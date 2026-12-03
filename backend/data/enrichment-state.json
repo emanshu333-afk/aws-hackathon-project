@@ -1,0 +1,283 @@
+{
+  "items": {
+    "pmfby": {
+      "key": "pmfby",
+      "name": "Pradhan Mantri Fasal Bima Yojana",
+      "category": "farmers",
+      "url": "https://www.pib.gov.in/PressReleasePage.aspx?PRID=2304549&lang=1&reg=48",
+      "attempts": [
+        {
+          "url": "https://www.pib.gov.in/PressReleasePage.aspx?PRID=2304549&lang=1&reg=48",
+          "outcome": "PROPOSED_FOR_REVIEW",
+          "error": null
+        }
+      ],
+      "outcome": "PROPOSED_FOR_REVIEW",
+      "schemeId": "pradhan_mantri_fasal_bima_yojana_pmfby",
+      "versionId": "0125a9d7-1ce3-4e8b-b783-c143d064c887",
+      "confidence": 0.3,
+      "problems": null,
+      "error": null,
+      "ms": 2861,
+      "at": "2026-11-29T06:45:04.655Z"
+    },
+    "soil_health_card": {
+      "key": "soil_health_card",
+      "name": "Soil Health Card Scheme",
+      "category": "farmers",
+      "url": "https://static.pib.gov.in/WriteReadData/specificdocs/documents/2025/feb/doc2025218505001.pdf",
+      "attempts": [
+        {
+          "url": "https://static.pib.gov.in/WriteReadData/specificdocs/documents/2025/feb/doc2025218505001.pdf",
+          "outcome": "PROPOSED_FOR_REVIEW",
+          "error": null
+        }
+      ],
+      "outcome": "PROPOSED_FOR_REVIEW",
+      "schemeId": "soil_health_card_scheme",
+      "versionId": "7cc1399e-f006-4b03-a673-bb250db28b25",
+      "confidence": 0.8,
+      "problems": null,
+      "error": null,
+      "ms": 3311,
+      "at": "2026-11-29T06:54:29.710Z"
+    },
+    "pm_jay": {
+      "key": "pm_jay",
+      "name": "Ayushman Bharat Pradhan Mantri Jan Arogya Yojana",
+      "category": "healthcare",
+      "url": "https://www.pib.gov.in/PressReleasePage.aspx?PRID=2110780&lang=2&reg=48",
+      "attempts": [
+        {
+          "url": "https://www.pib.gov.in/PressReleasePage.aspx?PRID=2110780&lang=2&reg=48",
+          "outcome": "PROPOSED_FOR_REVIEW",
+          "error": null
+        }
+      ],
+      "outcome": "PROPOSED_FOR_REVIEW",
+      "schemeId": "ayushman_bharat_pradhan_mantri_jan_arogya_yojana_ab_pm_jay_f",
+      "versionId": "cd02644e-9ca1-4727-bc80-f9aa156c3c2f",
+      "confidence": 1,
+      "problems": null,
+      "error": null,
+      "ms": 2754,
+      "at": "2026-11-29T06:44:47.691Z"
+    },
+    "nsp": {
+      "key": "nsp",
+      "name": "National Scholarship Portal schemes",
+      "category": "education",
+      "url": "https://scholarships.gov.in/",
+      "attempts": [
+        {
+          "url": "https://scholarships.gov.in/",
+          "outcome": "NOT_A_SCHEME_PAGE",
+          "error": null
+        }
+      ],
+      "outcome": "NOT_A_SCHEME_PAGE",
+      "schemeId": null,
+      "versionId": null,
+      "confidence": null,
+      "problems": null,
+      "error": null,
+      "ms": 4363,
+      "at": "2026-11-29T07:08:12.961Z"
+    },
+    "pm_internship": {
+      "key": "pm_internship",
+      "name": "Prime Minister Internship Scheme",
+      "category": "employment",
+      "url": "https://www.pib.gov.in/PressReleasePage.aspx?PRID=2254498&lang=2&reg=3",
+      "attempts": [
+        {
+          "url": "https://www.pib.gov.in/PressReleasePage.aspx?PRID=2254498&lang=2&reg=3",
+          "outcome": "PROPOSED_FOR_REVIEW",
+          "error": null
+        }
+      ],
+      "outcome": "PROPOSED_FOR_REVIEW",
+      "schemeId": "prime_minister_internship_scheme_pmis",
+      "versionId": "590adec0-8be0-4a8a-9c32-ce01f07d00cf",
+      "confidence": 0.7,
+      "problems": null,
+      "error": null,
+      "ms": 3880,
+      "at": "2026-11-29T06:51:19.776Z"
+    },
+    "naps": {
+      "key": "naps",
+      "name": "National Apprenticeship Promotion Scheme",
+      "category": "employment",
+      "url": "https://www.apprenticeshipindia.gov.in/",
+      "attempts": [
+        {
+          "url": "https://www.pib.gov.in/PressReleasePage.aspx?PRID=2238227&lang=1&reg=3",
+          "outcome": "EXTRACTION_REJECTED",
+          "error": null
+        },
+        {
+          "url": "https://www.apprenticeshipindia.gov.in/",
+          "outcome": "FAILED",
+          "error": "NO_CONTENT"
+        }
+      ],
+      "outcome": "FAILED",
+      "schemeId": null,
+      "versionId": null,
+      "confidence": null,
+      "problems": null,
+      "error": "NO_CONTENT",
+      "ms": 3129,
+      "at": "2026-11-29T07:08:11.731Z"
+    },
+    "eshram": {
+      "key": "eshram",
+      "name": "e-Shram (unorganised workers registration)",
+      "category": "employment",
+      "url": "https://www.pib.gov.in/PressReleasePage.aspx?PRID=2303053&lang=1&reg=48",
+      "attempts": [
+        {
+          "url": "https://www.pib.gov.in/PressReleasePage.aspx?PRID=2303053&lang=1&reg=48",
+          "outcome": "PROPOSED_FOR_REVIEW",
+          "error": null
+        }
+      ],
+      "outcome": "PROPOSED_FOR_REVIEW",
+      "schemeId": "e_shram_portal",
+      "versionId": "168b29aa-c590-4500-9608-4c27027dd2ca",
+      "confidence": 0.57,
+      "problems": null,
+      "error": null,
+      "ms": 2843,
+      "at": "2026-11-29T06:54:32.557Z"
+    },
+    "pm_sym": {
+      "key": "pm_sym",
+      "name": "Pradhan Mantri Shram Yogi Maan-dhan",
+      "category": "pensions",
+      "url": "https://www.pib.gov.in/PressReleasePage.aspx?PRID=2108082&lang=2&reg=3",
+      "attempts": [
+        {
+          "url": "https://www.pib.gov.in/PressReleasePage.aspx?PRID=2108082&lang=2&reg=3",
+          "outcome": "PROPOSED_FOR_REVIEW",
+          "error": null
+        }
+      ],
+      "outcome": "PROPOSED_FOR_REVIEW",
+      "schemeId": "pradhan_mantri_shram_yogi_maandhan_pm_sym",
+      "versionId": "fce32981-efdc-4dde-8616-e6038fa908bc",
+      "confidence": 0.5,
+      "problems": null,
+      "error": null,
+      "ms": 4185,
+      "at": "2026-11-29T06:44:49.125Z"
+    },
+    "pm_surya_ghar": {
+      "key": "pm_surya_ghar",
+      "name": "PM Surya Ghar Muft Bijli Yojana",
+      "category": "housing",
+      "url": "https://pmsuryaghar.gov.in/",
+      "attempts": [
+        {
+          "url": "https://www.pib.gov.in/PressReleasePage.aspx?PRID=2290402&lang=2&reg=48",
+          "outcome": "EXTRACTION_REJECTED",
+          "error": null
+        },
+        {
+          "url": "https://pmsuryaghar.gov.in/",
+          "outcome": "FAILED",
+          "error": "NO_CONTENT"
+        }
+      ],
+      "outcome": "FAILED",
+      "schemeId": null,
+      "versionId": null,
+      "confidence": null,
+      "problems": null,
+      "error": "NO_CONTENT",
+      "ms": 4530,
+      "at": "2026-11-29T07:08:16.266Z"
+    },
+    "jsy": {
+      "key": "jsy",
+      "name": "Janani Suraksha Yojana",
+      "category": "healthcare",
+      "url": "https://nhm.gov.in/index1.php?lang=1&level=3&sublinkid=841&lid=309",
+      "outcome": "PROPOSED_FOR_REVIEW",
+      "schemeId": "janani_suraksha_yojana",
+      "versionId": "73c6b050-2b95-4416-8bbe-b9e96fd1c81f",
+      "confidence": 0.8,
+      "problems": null,
+      "error": null,
+      "ms": 12867,
+      "at": "2026-11-29T06:31:17.902Z"
+    },
+    "nmmss": {
+      "key": "nmmss",
+      "name": "National Means-cum-Merit Scholarship Scheme",
+      "category": "education",
+      "url": "https://www.pib.gov.in/PressReleasePage.aspx?PRID=2330936&lang=1&reg=3",
+      "attempts": [
+        {
+          "url": "https://www.pib.gov.in/PressReleasePage.aspx?PRID=2330936&lang=1&reg=3",
+          "outcome": "PROPOSED_FOR_REVIEW",
+          "error": null
+        }
+      ],
+      "outcome": "PROPOSED_FOR_REVIEW",
+      "schemeId": "national_means_cum_merit_scholarship_scheme",
+      "versionId": "3c82fe49-71fb-45de-a90a-2b0f76ac87bc",
+      "confidence": 0.7,
+      "problems": null,
+      "error": null,
+      "ms": 12448,
+      "at": "2026-11-29T06:45:00.143Z"
+    },
+    "pm_kisan": {
+      "key": "pm_kisan",
+      "name": "Pradhan Mantri Kisan Samman Nidhi",
+      "category": "farmers",
+      "url": "https://www.pib.gov.in/PressReleaseIframePage.aspx?PRID=2146932&lang=2&reg=3",
+      "attempts": [
+        {
+          "url": "https://www.pib.gov.in/PressReleaseIframePage.aspx?PRID=2146932&lang=2&reg=3",
+          "outcome": "EXTRACTION_REJECTED",
+          "error": null
+        }
+      ],
+      "outcome": "EXTRACTION_REJECTED",
+      "schemeId": null,
+      "versionId": null,
+      "confidence": null,
+      "problems": [
+        "No verifiable conditions extracted"
+      ],
+      "error": null,
+      "ms": 2557,
+      "at": "2026-11-29T07:08:15.521Z"
+    },
+    "pm_kusum": {
+      "key": "pm_kusum",
+      "name": "Pradhan Mantri Kisan Urja Suraksha evam Utthaan Mahabhiyan",
+      "category": "farmers",
+      "url": "https://static.pib.gov.in/WriteReadData/specificdocs/documents/2022/jun/doc202261766501.pdf",
+      "attempts": [
+        {
+          "url": "https://static.pib.gov.in/WriteReadData/specificdocs/documents/2022/jun/doc202261766501.pdf",
+          "outcome": "PROPOSED_FOR_REVIEW",
+          "error": null
+        }
+      ],
+      "outcome": "PROPOSED_FOR_REVIEW",
+      "schemeId": "pm_kusum_pradhan_mantri_kisan_urja_suraksha_evam_utthaan_mah",
+      "versionId": "a825cae3-2cf7-4e36-9940-404703bf3996",
+      "confidence": 0.7,
+      "problems": null,
+      "error": null,
+      "ms": 14154,
+      "at": "2026-11-29T06:45:27.686Z"
+    }
+  },
+  "updatedAt": "2026-11-29T07:08:16.267Z"
+}

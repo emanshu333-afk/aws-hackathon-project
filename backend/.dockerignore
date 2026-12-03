@@ -1,0 +1,15 @@
+**
+!package.json
+!package-lock.json
+!prisma.config.ts
+!prisma/
+!prisma/**
+!src/
+!src/**
+!docs/
+!docs/**
+!data/
+!data/enrichment-state.json
+!aws/
+!aws/Dockerfile
+!aws/handler.js

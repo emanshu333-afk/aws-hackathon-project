@@ -1,0 +1,35 @@
+[
+  {
+    "id": "21260180-1c1b-4d76-a3e8-b00e70e0ce98",
+    "userId": "88e6ace8-7b61-4601-a1b6-74e76ce390d2",
+    "type": "SUBSCRIPTION",
+    "schemeId": null,
+    "title": "FairShare Plus is active (sandbox)",
+    "body": "Your simulated payment succeeded. Plus is active until 2027-11-28.",
+    "readAt": null,
+    "dedupeKey": "sub-active:abdb04b5-11f4-4791-bf7f-c97249cada2f",
+    "createdAt": "2026-11-28T18:04:55.538Z"
+  },
+  {
+    "id": "e7bb68ee-b587-49e6-b4f7-9b42fc720a86",
+    "userId": "88e6ace8-7b61-4601-a1b6-74e76ce390d2",
+    "type": "NEWLY_ELIGIBLE",
+    "schemeId": "pmsby",
+    "title": "You are now eligible for Pradhan Mantri Suraksha Bima Yojana (PMSBY)",
+    "body": "Based on the official rules (last verified 2026-11-28), you now meet the eligibility conditions for Pradhan Mantri Suraksha Bima Yojana (PMSBY). Final approval is decided by the government office after verification.",
+    "readAt": null,
+    "dedupeKey": "eligible:pmsby:9c9ec3fd-3127-445a-8671-7ea37583187f",
+    "createdAt": "2026-11-28T18:04:55.005Z"
+  },
+  {
+    "id": "a5a8aee8-cb9d-49b6-a83f-7ca08f1078d1",
+    "userId": "88e6ace8-7b61-4601-a1b6-74e76ce390d2",
+    "type": "NEWLY_ELIGIBLE",
+    "schemeId": "pmjjby",
+    "title": "You are now eligible for Pradhan Mantri Jeevan Jyoti Bima Yojana (PMJJBY)",
+    "body": "Based on the official rules (last verified 2026-11-28), you now meet the eligibility conditions for Pradhan Mantri Jeevan Jyoti Bima Yojana (PMJJBY). Final approval is decided by the government office after verification.",
+    "readAt": null,
+    "dedupeKey": "eligible:pmjjby:91c018d5-f214-4223-be7b-131d394d022c",
+    "createdAt": "2026-11-28T18:04:54.999Z"
+  }
+]

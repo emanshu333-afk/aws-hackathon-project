@@ -1,0 +1,48 @@
+{
+  "result": "SUSPICIOUS",
+  "schemeMatch": "MATCHED",
+  "matchedSchemes": [
+    {
+      "id": "pmuy",
+      "name": "Pradhan Mantri Ujjwala Yojana (PMUY)",
+      "approved": true,
+      "availableForChecks": true,
+      "reviewStatus": "APPROVED",
+      "humanVerified": false,
+      "lastVerifiedAt": "2026-11-28T00:00:00.000Z"
+    }
+  ],
+  "claims": [
+    {
+      "type": "REGISTRATION_FEE",
+      "outcome": "UNVERIFIED"
+    },
+    {
+      "type": "FINANCIAL",
+      "outcome": "UNVERIFIED"
+    }
+  ],
+  "links": [
+    {
+      "classification": "SUSPICIOUS",
+      "reasons": [
+        "NON_HTTPS",
+        "GOVERNMENT_LOOKALIKE"
+      ],
+      "outcome": "UNVERIFIED"
+    }
+  ],
+  "riskIndicators": [
+    "CREDENTIAL_DISCLOSURE",
+    "ADVANCE_PAYMENT",
+    "SUSPICIOUS_LINK"
+  ],
+  "safeActions": [
+    "Use an official channel found independently.",
+    "Keep OTPs, PINs and banking passwords private."
+  ],
+  "ruleVersion": "fairshare-scam-v1",
+  "lastVerifiedAt": "2026-11-28T00:00:00.000Z",
+  "coverage": "Limited to available approved catalog evidence. A match does not authenticate a sender or message.",
+  "stored": false
+}

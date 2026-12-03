@@ -1,0 +1,672 @@
+{
+  "profileStatus": {
+    "exists": true,
+    "completeness": 17,
+    "onboardingCompleted": false,
+    "language": "en"
+  },
+  "summary": {
+    "eligible": 3,
+    "eligibleToConfirm": 1,
+    "staleReview": 0,
+    "windowClosed": 0,
+    "notEligible": 3,
+    "needsMoreInformation": 6,
+    "correctable": 1,
+    "savedCount": 0,
+    "unreadNotifications": 2,
+    "schemesEvaluated": 14
+  },
+  "eligible": [
+    {
+      "id": "pmjjby",
+      "name": "Pradhan Mantri Jeevan Jyoti Bima Yojana (PMJJBY)",
+      "description": "One-year life insurance, renewable every year, covering death due to any reason.",
+      "categories": [
+        "insurance"
+      ],
+      "status": "ELIGIBLE",
+      "documentReadiness": "MISSING_DOCUMENTS",
+      "missingDocuments": [
+        "bank_account_details"
+      ],
+      "applicationOpen": null,
+      "deadline": null,
+      "lastVerifiedAt": "2026-11-28T00:00:00.000Z",
+      "sourceUrl": "https://financialservices.gov.in/pradhan-mantri-jeevan-jyoti-bima-yojana-pmjjby",
+      "sourceStatus": "UNCHECKED",
+      "benefits": [
+        "₹2 lakh life cover for death due to any reason.",
+        "Premium ₹436 per year."
+      ],
+      "level": "CENTRAL",
+      "state": null,
+      "category": "ELIGIBLE_CONFIRMED",
+      "ruleCompleteness": "COMPLETE",
+      "knownGaps": [],
+      "humanVerified": false,
+      "relevance": {
+        "score": 37,
+        "reasons": [
+          "Benefit value"
+        ],
+        "note": "Relevance for sorting only — not a chance of approval."
+      }
+    },
+    {
+      "id": "pmsby",
+      "name": "Pradhan Mantri Suraksha Bima Yojana (PMSBY)",
+      "description": "One-year accident insurance, renewable every year, for death or disability due to an accident.",
+      "categories": [
+        "insurance"
+      ],
+      "status": "ELIGIBLE",
+      "documentReadiness": "MISSING_DOCUMENTS",
+      "missingDocuments": [
+        "bank_account_details"
+      ],
+      "applicationOpen": null,
+      "deadline": null,
+      "lastVerifiedAt": "2026-11-28T18:02:24.542Z",
+      "sourceUrl": "https://financialservices.gov.in/pradhan-mantri-suraksha-bima-yojana-pmsby",
+      "sourceStatus": "UNCHECKED",
+      "benefits": [
+        "₹2 lakh on accidental death or permanent total disability; ₹1 lakh on partial disability.",
+        "Premium ₹20 per year."
+      ],
+      "level": "CENTRAL",
+      "state": null,
+      "category": "ELIGIBLE_CONFIRMED",
+      "ruleCompleteness": "COMPLETE",
+      "knownGaps": [],
+      "humanVerified": false,
+      "relevance": {
+        "score": 37,
+        "reasons": [
+          "Benefit value"
+        ],
+        "note": "Relevance for sorting only — not a chance of approval."
+      }
+    },
+    {
+      "id": "pmuy",
+      "name": "Pradhan Mantri Ujjwala Yojana (PMUY)",
+      "description": "Deposit-free LPG connection with free first refill and stove for adult women from poor households.",
+      "categories": [
+        "women",
+        "household"
+      ],
+      "status": "ELIGIBLE",
+      "documentReadiness": "MISSING_DOCUMENTS",
+      "missingDocuments": [
+        "ration_card",
+        "bank_account_details"
+      ],
+      "applicationOpen": null,
+      "deadline": null,
+      "lastVerifiedAt": "2026-11-28T00:00:00.000Z",
+      "sourceUrl": "https://www.pmuy.gov.in/about.html",
+      "sourceStatus": "UNCHECKED",
+      "benefits": [
+        "Security-deposit-free LPG connection with no installation charges.",
+        "Free LPG stove and first refill."
+      ],
+      "level": "CENTRAL",
+      "state": null,
+      "category": "ELIGIBLE_CONFIRMED",
+      "ruleCompleteness": "COMPLETE",
+      "knownGaps": [],
+      "humanVerified": false,
+      "relevance": {
+        "score": 0,
+        "reasons": [],
+        "note": "Relevance for sorting only — not a chance of approval."
+      }
+    }
+  ],
+  "eligibleToConfirm": [
+    {
+      "id": "apy",
+      "name": "Atal Pension Yojana (APY)",
+      "description": "Guaranteed minimum monthly pension from age 60 for workers who save regularly, mainly in the unorganised sector.",
+      "categories": [
+        "pension"
+      ],
+      "status": "ELIGIBLE",
+      "documentReadiness": "READY",
+      "missingDocuments": [],
+      "applicationOpen": null,
+      "deadline": null,
+      "lastVerifiedAt": "2026-11-28T00:00:00.000Z",
+      "sourceUrl": "https://financialservices.gov.in/atal-pension-yojana-apy",
+      "sourceStatus": "UNCHECKED",
+      "benefits": [
+        "Fixed minimum pension of ₹1,000 to ₹5,000 per month from age 60, depending on contributions.",
+        "Minimum pension is guaranteed by the Government."
+      ],
+      "level": "CENTRAL",
+      "state": null,
+      "category": "ELIGIBLE_TO_CONFIRM",
+      "ruleCompleteness": "PARTIAL",
+      "knownGaps": [
+        "Only the age limits are stated on the cited DFS page; any other exclusion (for example for income-tax payers) could not be confirmed from an allowlisted source."
+      ],
+      "humanVerified": false,
+      "relevance": {
+        "score": 63,
+        "reasons": [
+          "All listed documents available",
+          "Benefit value"
+        ],
+        "note": "Relevance for sorting only — not a chance of approval."
+      },
+      "note": "All modelled rules pass, but some official conditions are not modelled — confirm them with the office before applying."
+    }
+  ],
+  "staleReview": [],
+  "windowClosed": [],
+  "notEligible": [
+    {
+      "id": "ignwps",
+      "name": "Indira Gandhi National Widow Pension Scheme (IGNWPS)",
+      "failed": [
+        "40 years of age or above"
+      ]
+    },
+    {
+      "id": "pmay_u",
+      "name": "Pradhan Mantri Awas Yojana – Urban 2.0 (PMAY-U 2.0)",
+      "failed": [
+        "Family lives in an urban area"
+      ]
+    },
+    {
+      "id": "pmjdy",
+      "name": "Pradhan Mantri Jan Dhan Yojana (PMJDY)",
+      "failed": [
+        "Does not already have a bank account"
+      ]
+    }
+  ],
+  "needsMoreInformation": [
+    {
+      "id": "igndps",
+      "name": "Indira Gandhi National Disability Pension Scheme (IGNDPS)",
+      "description": "Monthly pension for persons aged 18+ with 80% disability (or dwarfism) from BPL households.",
+      "categories": [
+        "pension",
+        "disability"
+      ],
+      "status": "NEEDS_MORE_INFORMATION",
+      "documentReadiness": "MISSING_DOCUMENTS",
+      "missingDocuments": [
+        "disability_certificate",
+        "bpl_certificate"
+      ],
+      "applicationOpen": null,
+      "deadline": null,
+      "lastVerifiedAt": "2026-11-28T00:00:00.000Z",
+      "sourceUrl": "https://nsap.dord.gov.in/Guidelines/nsap_guidelines_oct2014.pdf",
+      "sourceStatus": "UNCHECKED",
+      "benefits": [
+        "₹300/month; ₹500/month after reaching 80 years (central assistance; States may add more)."
+      ],
+      "level": "CENTRAL",
+      "state": null,
+      "category": "NEEDS_INFO",
+      "ruleCompleteness": "PARTIAL",
+      "knownGaps": [
+        "The undated NSAP FAQ states 18-59 years and 'severe or multiple disabilities'; the October 2014 guidelines (encoded here) state 18+ and 80% disability."
+      ],
+      "humanVerified": false,
+      "questions": [
+        {
+          "field": "disabilityPercent",
+          "question": "What disability percentage is written on your disability certificate?",
+          "neededFor": "Disability level of 80% or more"
+        },
+        {
+          "field": "hasDwarfism",
+          "question": "Do you have dwarfism?",
+          "neededFor": "Person with dwarfism"
+        }
+      ]
+    },
+    {
+      "id": "pm_svanidhi",
+      "name": "PM Street Vendor's AtmaNirbhar Nidhi (PM SVANidhi)",
+      "description": "Collateral-free working-capital loans (₹15,000 → ₹25,000 → ₹50,000) with 7% interest subsidy for street vendors.",
+      "categories": [
+        "credit",
+        "employment"
+      ],
+      "status": "NEEDS_MORE_INFORMATION",
+      "documentReadiness": "MISSING_DOCUMENTS",
+      "missingDocuments": [
+        "vending_certificate"
+      ],
+      "applicationOpen": null,
+      "deadline": null,
+      "lastVerifiedAt": "2026-11-28T00:00:00.000Z",
+      "sourceUrl": "https://pmsvanidhi.mohua.gov.in/Default/ViewFile/?id=Scheme+Guidelines.pdf&path=MiscFiles",
+      "sourceStatus": "UNCHECKED",
+      "benefits": [
+        "Working capital loans in three tranches: up to ₹15,000, then ₹25,000, then ₹50,000 on timely repayment.",
+        "Interest subsidy at 7% per annum."
+      ],
+      "level": "CENTRAL",
+      "state": null,
+      "category": "NEEDS_INFO",
+      "ruleCompleteness": "PARTIAL",
+      "knownGaps": [
+        "States/UTs decide the methodology for identifying eligible vendors."
+      ],
+      "humanVerified": false,
+      "questions": [
+        {
+          "field": "occupation",
+          "question": "What kind of work do you do?",
+          "neededFor": "Street vendor vending in a city-region (statutory town, census town or peri-urban area)"
+        }
+      ]
+    },
+    {
+      "id": "pm_vishwakarma",
+      "name": "PM Vishwakarma",
+      "description": "Recognition, training with stipend, toolkit incentive and collateral-free credit for traditional artisans and craftspeople.",
+      "categories": [
+        "employment",
+        "skills",
+        "entrepreneurship"
+      ],
+      "status": "NEEDS_MORE_INFORMATION",
+      "documentReadiness": "READY",
+      "missingDocuments": [],
+      "applicationOpen": null,
+      "deadline": null,
+      "lastVerifiedAt": "2026-11-28T00:00:00.000Z",
+      "sourceUrl": "https://pmvishwakarma.gov.in/cdn/MiscFiles/eng_v30.0_PM_Vishwakarma_Guidelines_final.pdf",
+      "sourceStatus": "UNCHECKED",
+      "benefits": [
+        "Training stipend of ₹500 per day during Basic and Advanced Training.",
+        "Toolkit incentive of up to ₹15,000 (e-voucher)."
+      ],
+      "level": "CENTRAL",
+      "state": null,
+      "category": "NEEDS_INFO",
+      "ruleCompleteness": "PARTIAL",
+      "knownGaps": [
+        "Eligibility criterion (v) in the guideline PDF could not be extracted as text (page break/image) and is not modelled.",
+        "The applicant's trade must be one of the 18 listed trades; the specific trade is not checked."
+      ],
+      "humanVerified": false,
+      "questions": [
+        {
+          "field": "engagedInTraditionalTrade",
+          "question": "Do you work in a traditional trade with your hands and tools, such as carpentry, pottery, smithy, tailoring or masonry?",
+          "neededFor": "Engaged in that trade on the date of registration"
+        },
+        {
+          "field": "hadPmegpLoanLast5Years",
+          "question": "In the last 5 years, did you take a loan under PMEGP (Prime Minister's Employment Generation Programme)?",
+          "neededFor": "No PMEGP loan in the past 5 years"
+        },
+        {
+          "field": "hadMudraOrSvanidhiLoanLast5Years",
+          "question": "In the last 5 years, did you take a MUDRA or PM SVANidhi loan?",
+          "neededFor": "No MUDRA / PM SVANidhi loan in the past 5 years"
+        },
+        {
+          "field": "mudraOrSvanidhiLoanFullyRepaid",
+          "question": "Have you fully repaid that MUDRA or PM SVANidhi loan?",
+          "neededFor": "Any MUDRA / PM SVANidhi loan has been fully repaid"
+        },
+        {
+          "field": "familyMemberRegisteredVishwakarma",
+          "question": "Is anyone else in your family already registered under PM Vishwakarma?",
+          "neededFor": "No other family member already registered (one member per family)"
+        },
+        {
+          "field": "isGovtEmployeeFamily",
+          "question": "Are you or anyone in your family (spouse, unmarried children) in government service?",
+          "neededFor": "Neither you nor your family members are in government service"
+        }
+      ]
+    },
+    {
+      "id": "pmmvy",
+      "name": "Pradhan Mantri Matru Vandana Yojana (PMMVY)",
+      "description": "Cash incentive for pregnant women and lactating mothers: ₹5,000 for the first child and ₹6,000 if the second child is a girl.",
+      "categories": [
+        "women",
+        "health",
+        "maternity"
+      ],
+      "status": "NEEDS_MORE_INFORMATION",
+      "documentReadiness": "MISSING_DOCUMENTS",
+      "missingDocuments": [
+        "mcp_card",
+        "bank_account_details"
+      ],
+      "applicationOpen": null,
+      "deadline": null,
+      "lastVerifiedAt": "2026-11-28T00:00:00.000Z",
+      "sourceUrl": "https://pmmvy.wcd.gov.in/Content/assets/PDF/MissionShaktiGuidelines.pdf",
+      "sourceStatus": "UNCHECKED",
+      "benefits": [
+        "₹5,000 in two instalments for the first child; ₹6,000 in one instalment after birth if the second child is a girl."
+      ],
+      "level": "CENTRAL",
+      "state": null,
+      "category": "NEEDS_INFO",
+      "ruleCompleteness": "COMPLETE",
+      "knownGaps": [
+        "'Any other category as may be prescribed by the Central Government' is not modelled."
+      ],
+      "humanVerified": false,
+      "questions": [
+        {
+          "field": "isPregnantOrLactating",
+          "question": "Are you currently pregnant or breastfeeding?",
+          "neededFor": "Pregnant woman or lactating mother"
+        },
+        {
+          "field": "isRegularGovtOrPsuEmployee",
+          "question": "Are you in regular employment with the Central or State Government or a Public Sector Undertaking?",
+          "neededFor": "Not in regular Central/State Government or PSU employment"
+        },
+        {
+          "field": "receivesSimilarMaternityBenefit",
+          "question": "Do you already receive maternity benefits (such as paid maternity leave) under any law or employer scheme?",
+          "neededFor": "Not already receiving similar benefits under any law"
+        },
+        {
+          "field": "childOrder",
+          "question": "Is this (or your newborn) your first child, second child, or later?",
+          "neededFor": "Second child"
+        },
+        {
+          "field": "childIsGirl",
+          "question": "Is the second child a girl?",
+          "neededFor": "The second child is a girl"
+        }
+      ]
+    },
+    {
+      "id": "pmmy",
+      "name": "Pradhan Mantri MUDRA Yojana (PMMY)",
+      "description": "Collateral-free loans up to ₹20 lakh for non-farm micro enterprises and allied agricultural activities.",
+      "categories": [
+        "entrepreneurship",
+        "credit"
+      ],
+      "status": "NEEDS_MORE_INFORMATION",
+      "documentReadiness": "READY",
+      "missingDocuments": [],
+      "applicationOpen": null,
+      "deadline": null,
+      "lastVerifiedAt": "2026-11-28T00:00:00.000Z",
+      "sourceUrl": "https://financialservices.gov.in/pradhan-mantri-mudra-yojana-pmmy",
+      "sourceStatus": "UNCHECKED",
+      "benefits": [
+        "Shishu up to ₹50,000; Kishore up to ₹5 lakh; Tarun up to ₹10 lakh; Tarun Plus up to ₹20 lakh (after repaying a Tarun loan).",
+        "No collateral required."
+      ],
+      "level": "CENTRAL",
+      "state": null,
+      "category": "NEEDS_INFO",
+      "ruleCompleteness": "PARTIAL",
+      "knownGaps": [
+        "Loans are sanctioned by lending institutions after their own appraisal; those conditions are not modelled."
+      ],
+      "humanVerified": false,
+      "questions": [
+        {
+          "field": "plansMicroEnterprise",
+          "question": "Do you run or plan to start a small non-farm business (shop, service, dairy, poultry, etc.)?",
+          "neededFor": "Runs or plans a non-agricultural micro enterprise (incl. allied activities like poultry, dairy, beekeeping)"
+        }
+      ]
+    },
+    {
+      "id": "stand_up_india",
+      "name": "Stand-Up India",
+      "description": "Bank loans from ₹10 lakh to ₹1 crore for SC/ST and women entrepreneurs setting up a new enterprise.",
+      "categories": [
+        "entrepreneurship",
+        "women"
+      ],
+      "status": "NEEDS_MORE_INFORMATION",
+      "documentReadiness": "READY",
+      "missingDocuments": [],
+      "applicationOpen": null,
+      "deadline": null,
+      "lastVerifiedAt": "2026-11-28T00:00:00.000Z",
+      "sourceUrl": "https://financialservices.gov.in/stand-india-scheme-supi",
+      "sourceStatus": "UNCHECKED",
+      "benefits": [
+        "Composite loan between ₹10 lakh and ₹1 crore from Scheduled Commercial Banks.",
+        "Repayment over up to seven years including an 18-month moratorium."
+      ],
+      "level": "CENTRAL",
+      "state": null,
+      "category": "NEEDS_INFO",
+      "ruleCompleteness": "PARTIAL",
+      "knownGaps": [
+        "Bank appraisal conditions (e.g. credit history, project viability, shareholding for non-individual enterprises) are not stated on the cited page and are not modelled."
+      ],
+      "humanVerified": false,
+      "questions": [
+        {
+          "field": "plansGreenfieldEnterprise",
+          "question": "Are you planning to start a new business (manufacturing, services, trading or agri-allied)?",
+          "neededFor": "Setting up a new (greenfield) enterprise in manufacturing, services, trading or agri-allied activities"
+        }
+      ]
+    }
+  ],
+  "correctableBlockers": [
+    {
+      "id": "pmjdy",
+      "name": "Pradhan Mantri Jan Dhan Yojana (PMJDY)",
+      "description": "Zero-balance basic savings bank account with RuPay card, accident cover and overdraft facility.",
+      "categories": [
+        "banking",
+        "financial-inclusion"
+      ],
+      "status": "NOT_ELIGIBLE",
+      "documentReadiness": "READY",
+      "missingDocuments": [],
+      "applicationOpen": null,
+      "deadline": null,
+      "lastVerifiedAt": "2026-11-28T00:00:00.000Z",
+      "sourceUrl": "https://pmjdy.gov.in/scheme",
+      "sourceStatus": "UNCHECKED",
+      "benefits": [
+        "No minimum balance required.",
+        "RuPay debit card with accident insurance cover (₹2 lakh for accounts opened after 28.8.2018)."
+      ],
+      "level": "CENTRAL",
+      "state": null,
+      "category": "NOT_ELIGIBLE",
+      "ruleCompleteness": "COMPLETE",
+      "knownGaps": [],
+      "humanVerified": false,
+      "blockers": [
+        {
+          "label": "Does not already have a bank account",
+          "field": "hasBankAccount"
+        }
+      ]
+    }
+  ],
+  "comingSoon": [],
+  "recentlyUnlocked": [
+    {
+      "id": "apy",
+      "name": "Atal Pension Yojana (APY)",
+      "description": "Guaranteed minimum monthly pension from age 60 for workers who save regularly, mainly in the unorganised sector.",
+      "categories": [
+        "pension"
+      ],
+      "status": "ELIGIBLE",
+      "documentReadiness": "READY",
+      "missingDocuments": [],
+      "applicationOpen": null,
+      "deadline": null,
+      "lastVerifiedAt": "2026-11-28T00:00:00.000Z",
+      "sourceUrl": "https://financialservices.gov.in/atal-pension-yojana-apy",
+      "sourceStatus": "UNCHECKED",
+      "benefits": [
+        "Fixed minimum pension of ₹1,000 to ₹5,000 per month from age 60, depending on contributions.",
+        "Minimum pension is guaranteed by the Government."
+      ],
+      "level": "CENTRAL",
+      "state": null,
+      "category": "ELIGIBLE_TO_CONFIRM",
+      "ruleCompleteness": "PARTIAL",
+      "knownGaps": [
+        "Only the age limits are stated on the cited DFS page; any other exclusion (for example for income-tax payers) could not be confirmed from an allowlisted source."
+      ],
+      "humanVerified": false,
+      "unlockedAt": "2026-11-28T18:04:54.876Z"
+    },
+    {
+      "id": "pmjjby",
+      "name": "Pradhan Mantri Jeevan Jyoti Bima Yojana (PMJJBY)",
+      "description": "One-year life insurance, renewable every year, covering death due to any reason.",
+      "categories": [
+        "insurance"
+      ],
+      "status": "ELIGIBLE",
+      "documentReadiness": "MISSING_DOCUMENTS",
+      "missingDocuments": [
+        "bank_account_details"
+      ],
+      "applicationOpen": null,
+      "deadline": null,
+      "lastVerifiedAt": "2026-11-28T00:00:00.000Z",
+      "sourceUrl": "https://financialservices.gov.in/pradhan-mantri-jeevan-jyoti-bima-yojana-pmjjby",
+      "sourceStatus": "UNCHECKED",
+      "benefits": [
+        "₹2 lakh life cover for death due to any reason.",
+        "Premium ₹436 per year."
+      ],
+      "level": "CENTRAL",
+      "state": null,
+      "category": "ELIGIBLE_CONFIRMED",
+      "ruleCompleteness": "COMPLETE",
+      "knownGaps": [],
+      "humanVerified": false,
+      "unlockedAt": "2026-11-28T18:04:54.980Z"
+    },
+    {
+      "id": "pmsby",
+      "name": "Pradhan Mantri Suraksha Bima Yojana (PMSBY)",
+      "description": "One-year accident insurance, renewable every year, for death or disability due to an accident.",
+      "categories": [
+        "insurance"
+      ],
+      "status": "ELIGIBLE",
+      "documentReadiness": "MISSING_DOCUMENTS",
+      "missingDocuments": [
+        "bank_account_details"
+      ],
+      "applicationOpen": null,
+      "deadline": null,
+      "lastVerifiedAt": "2026-11-28T18:02:24.542Z",
+      "sourceUrl": "https://financialservices.gov.in/pradhan-mantri-suraksha-bima-yojana-pmsby",
+      "sourceStatus": "UNCHECKED",
+      "benefits": [
+        "₹2 lakh on accidental death or permanent total disability; ₹1 lakh on partial disability.",
+        "Premium ₹20 per year."
+      ],
+      "level": "CENTRAL",
+      "state": null,
+      "category": "ELIGIBLE_CONFIRMED",
+      "ruleCompleteness": "COMPLETE",
+      "knownGaps": [],
+      "humanVerified": false,
+      "unlockedAt": "2026-11-28T18:04:54.980Z"
+    },
+    {
+      "id": "pmuy",
+      "name": "Pradhan Mantri Ujjwala Yojana (PMUY)",
+      "description": "Deposit-free LPG connection with free first refill and stove for adult women from poor households.",
+      "categories": [
+        "women",
+        "household"
+      ],
+      "status": "ELIGIBLE",
+      "documentReadiness": "MISSING_DOCUMENTS",
+      "missingDocuments": [
+        "ration_card",
+        "bank_account_details"
+      ],
+      "applicationOpen": null,
+      "deadline": null,
+      "lastVerifiedAt": "2026-11-28T00:00:00.000Z",
+      "sourceUrl": "https://www.pmuy.gov.in/about.html",
+      "sourceStatus": "UNCHECKED",
+      "benefits": [
+        "Security-deposit-free LPG connection with no installation charges.",
+        "Free LPG stove and first refill."
+      ],
+      "level": "CENTRAL",
+      "state": null,
+      "category": "ELIGIBLE_CONFIRMED",
+      "ruleCompleteness": "COMPLETE",
+      "knownGaps": [],
+      "humanVerified": false,
+      "unlockedAt": "2026-11-28T18:04:54.876Z"
+    }
+  ],
+  "saved": [],
+  "applications": [],
+  "topActions": [
+    {
+      "priority": 1,
+      "label": "Missing document: Bank account (passbook / account number and IFSC)",
+      "sharedAcross": 4,
+      "wouldBecomeEligible": []
+    },
+    {
+      "priority": 2,
+      "label": "Does not already have a bank account",
+      "sharedAcross": 1,
+      "wouldBecomeEligible": [
+        "pmjdy"
+      ]
+    },
+    {
+      "priority": 3,
+      "label": "Missing document: Certificate of Vending / street vendor Identity Card",
+      "sharedAcross": 1,
+      "wouldBecomeEligible": []
+    }
+  ],
+  "nextQuestions": [
+    {
+      "field": "disabilityPercent",
+      "question": "What disability percentage is written on your disability certificate?",
+      "schemes": [
+        "igndps"
+      ]
+    },
+    {
+      "field": "hasDwarfism",
+      "question": "Do you have dwarfism?",
+      "schemes": [
+        "igndps"
+      ]
+    },
+    {
+      "field": "occupation",
+      "question": "What kind of work do you do?",
+      "schemes": [
+        "pm_svanidhi"
+      ]
+    }
+  ],
+  "disclaimer": "Eligibility is computed from official rules by a deterministic engine. It is not a guarantee of approval; the implementing office decides after verification."
+}

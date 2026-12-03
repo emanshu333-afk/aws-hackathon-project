@@ -1,0 +1,42 @@
+{
+  "schemesDiscussed": [
+    {
+      "id": "pmuy",
+      "status": "ELIGIBLE"
+    }
+  ],
+  "intent": "HOW_TO_APPLY",
+  "language": "en",
+  "translationReview": "ORIGINAL",
+  "answer": "How to apply for Pradhan Mantri Ujjwala Yojana (PMUY):\n1. Customers can apply online through the application form available at https://pmuy.gov.in or visit the nearest CSC Centre for assistance in submitting the application. There is no fee for self-submission. However, a charge of ₹20 will be applicable if the application is submitted through CSC Centres. [1]\n2. Offline – Customers can directly submit the application at preferably nearest LPG distributorship of OMCs. [2]\nFinal approval is decided by the government office.",
+  "citations": [
+    {
+      "n": 1,
+      "url": "https://www.pmuy.gov.in/faq.html",
+      "quote": "Customers can apply online through the application form available at https://pmuy.gov.in or visit the nearest CSC Centre for assistance in submitting the application. There is no fee for self-submission. However, a charge of ₹20 will be applicable if the application is submitted through CSC Centres."
+    },
+    {
+      "n": 2,
+      "url": "https://www.pmuy.gov.in/faq.html",
+      "quote": "Offline – Customers can directly submit the application at preferably nearest LPG distributorship of OMCs."
+    }
+  ],
+  "grounded": true,
+  "groundingNote": null,
+  "navigateTo": {
+    "route": "applications",
+    "description": "Track your applications"
+  },
+  "askField": null,
+  "mode": "verified_template",
+  "schemeTextTranslated": true,
+  "timings": {
+    "schemesMs": 0,
+    "evaluationMs": 1,
+    "templateMs": 0,
+    "totalMs": 1
+  },
+  "subject": {
+    "type": "SELF"
+  }
+}

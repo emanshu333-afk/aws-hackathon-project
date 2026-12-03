@@ -1,0 +1,9 @@
+{
+  "name": "FairShare API",
+  "version": "v1",
+  "health": "/api/v1/health",
+  "readiness": "/ready",
+  "meta": "/api/v1/meta",
+  "docs": null,
+  "systemLab": null
+}

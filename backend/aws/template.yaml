@@ -1,0 +1,101 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Parameters:
+  EnableAi:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+  EnableCatalogueSchedule:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+  AppSecret:
+    Type: String
+    Description: Name of the existing staging Secrets Manager JSON secret
+  FrontendOrigin:
+    Type: String
+    AllowedPattern: 'https://[^/]+'
+Conditions:
+  RunCatalogueSchedule: !Equals [!Ref EnableCatalogueSchedule, "true"]
+Globals:
+  Function:
+    MemorySize: 512
+    Environment:
+      Variables:
+        NODE_ENV: production
+        AI_ENABLED: !Ref EnableAi
+        DOCUMENT_RETENTION_DAYS: "7"
+        CORS_ORIGINS: !Ref FrontendOrigin
+        UPLOAD_MAX_MB: '4'
+        DATABASE_URL: !Sub '{{resolve:secretsmanager:${AppSecret}:SecretString:DATABASE_URL}}'
+        JWT_SECRET: !Sub '{{resolve:secretsmanager:${AppSecret}:SecretString:JWT_SECRET}}'
+        FIELD_ENCRYPTION_KEY: !Sub '{{resolve:secretsmanager:${AppSecret}:SecretString:FIELD_ENCRYPTION_KEY}}'
+        HASH_PEPPER: !Sub '{{resolve:secretsmanager:${AppSecret}:SecretString:HASH_PEPPER}}'
+Resources:
+  Api:
+    Type: AWS::Serverless::Function
+    Metadata: {DockerContext: .., Dockerfile: aws/Dockerfile, DockerTag: discovery}
+    Properties:
+      PackageType: Image
+      Timeout: 29
+      ReservedConcurrentExecutions: 3
+      Environment:
+        Variables:
+          GEMINI_API_KEY: !Sub '{{resolve:secretsmanager:${AppSecret}:SecretString:GEMINI_API_KEY}}'
+          GROQ_API_KEY: !Sub '{{resolve:secretsmanager:${AppSecret}:SecretString:GROQ_API_KEY}}'
+          GEMINI_MODEL: gemini-3.1-flash-lite
+          GEMINI_CHAT_MODEL: gemini-3.1-flash-lite
+          GROQ_MODEL: openai/gpt-oss-20b
+          DOCUMENT_STORAGE_PROVIDER: s3
+          DOCUMENT_S3_BUCKET: !Ref PrivateDocumentBucket
+          DOCUMENT_S3_REGION: !Ref AWS::Region
+          DOCUMENT_S3_PREFIX: private-documents/
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [s3:PutObject, s3:GetObject, s3:DeleteObject]
+              Resource: !Sub '${PrivateDocumentBucket.Arn}/private-documents/*'
+      Events:
+        Routes: {Type: HttpApi}
+  PrivateDocumentBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      # Confirmed files keep their original object key. Never expire the pending/
+      # prefix blindly: the database-aware cleanup job owns file retention.
+  CatalogueSync:
+    Type: AWS::Serverless::Function
+    Metadata: {DockerContext: .., Dockerfile: aws/Dockerfile, DockerTag: discovery-sync}
+    Properties:
+      PackageType: Image
+      ImageConfig: {Command: [aws/handler.sync]}
+      Timeout: 300
+      ReservedConcurrentExecutions: 1
+      Environment:
+        Variables:
+          DOCUMENT_STORAGE_PROVIDER: s3
+          DOCUMENT_S3_BUCKET: !Ref PrivateDocumentBucket
+          DOCUMENT_S3_REGION: !Ref AWS::Region
+          DATA_GOV_API_KEY: !Sub '{{resolve:secretsmanager:${AppSecret}:SecretString:DATA_GOV_API_KEY}}'
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [s3:PutObject, s3:GetObject, s3:DeleteObject]
+              Resource: !Sub '${PrivateDocumentBucket.Arn}/private-documents/*'
+      Events:
+        Refresh:
+          Type: Schedule
+          Properties: {Schedule: 'rate(6 hours)', Enabled: !If [RunCatalogueSchedule, true, false]}
+
+Outputs:
+  ApiBaseUrl:
+    Description: Configure the frontend with this API root after deployment
+    Value: !Sub 'https://${ServerlessHttpApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/api/v1'

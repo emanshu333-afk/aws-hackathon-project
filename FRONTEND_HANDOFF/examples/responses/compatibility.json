@@ -1,0 +1,29 @@
+{
+  "pairs": [
+    {
+      "schemes": [
+        "pmjdy",
+        "pmsby"
+      ],
+      "status": "COMPATIBLE",
+      "reason": "A PMJDY account can be used to join PMSBY.",
+      "citations": [
+        {
+          "url": "https://pmjdy.gov.in/scheme",
+          "quote": "PMJDY accounts are eligible for Direct Benefit Transfer (DBT), Pradhan Mantri Jeevan Jyoti Bima Yojana (PMJJBY), Pradhan Mantri Suraksha Bima Yojana (PMSBY), Atal Pension Yojana (APY), Micro Units Development & Refinance Agency Bank (MUDRA) scheme."
+        }
+      ]
+    }
+  ],
+  "dependencies": [],
+  "recommendedCombination": {
+    "schemes": [
+      "pmsby",
+      "pmjdy"
+    ],
+    "excluded": [],
+    "verifiedCompatiblePairs": 1,
+    "pairsNeedingConfirmation": [],
+    "note": "Only combinations backed by reviewed official rules are marked COMPATIBLE. UNKNOWN means no official statement was found — not that the combination is allowed."
+  }
+}

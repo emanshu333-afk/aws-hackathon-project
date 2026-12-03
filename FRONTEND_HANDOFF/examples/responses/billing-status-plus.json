@@ -1,0 +1,86 @@
+{
+  "planId": "plus",
+  "planName": "FairShare Plus",
+  "entitlements": {
+    "aiAssistantDaily": 100,
+    "familyMembers": 6,
+    "advancedPortfolio": true,
+    "householdPlanning": true,
+    "reportExport": true
+  },
+  "subscription": {
+    "status": "ACTIVE",
+    "planId": "plus",
+    "interval": "yearly",
+    "currentPeriodEnd": "2027-11-28T18:04:55.523Z",
+    "cancelAtPeriodEnd": false,
+    "provider": "sandbox"
+  },
+  "usage": {
+    "planId": "plus",
+    "period": "2026-11-28",
+    "resetsAt": "2026-11-28T18:30:00.000Z",
+    "features": {
+      "aiAssistant": {
+        "used": 2,
+        "limit": 100,
+        "remaining": 98,
+        "unit": "AI explanations per day",
+        "note": "Verified answers do not count against this limit."
+      }
+    }
+  },
+  "plans": {
+    "plans": [
+      {
+        "id": "free",
+        "name": "FairShare Free",
+        "priceInr": 0,
+        "periodDays": null,
+        "entitlements": {
+          "aiAssistantDaily": 2,
+          "familyMembers": 1,
+          "advancedPortfolio": false,
+          "householdPlanning": false,
+          "reportExport": false
+        }
+      },
+      {
+        "id": "plus",
+        "name": "FairShare Plus",
+        "priceInr": 49,
+        "periodDays": 30,
+        "prices": [
+          {
+            "interval": "monthly",
+            "priceInr": 49,
+            "periodDays": 30
+          },
+          {
+            "interval": "yearly",
+            "priceInr": 499,
+            "periodDays": 365
+          }
+        ],
+        "entitlements": {
+          "aiAssistantDaily": 100,
+          "familyMembers": 6,
+          "advancedPortfolio": true,
+          "householdPlanning": true,
+          "reportExport": true
+        },
+        "fairUse": "Up to 100 AI explanations per day (fair use). Verified answers stay unlimited."
+      }
+    ],
+    "alwaysFree": [
+      "Scheme discovery, official information and government application links",
+      "Eligibility results with reasons and citations",
+      "Scam and fake-scheme message checker",
+      "Scheme conflict warnings",
+      "Document checklist and document planner",
+      "Unlimited verified (deterministic) assistant answers"
+    ],
+    "currency": "INR",
+    "pricingNote": "Prices are configurable product hypotheses, not validated pricing."
+  }
+}

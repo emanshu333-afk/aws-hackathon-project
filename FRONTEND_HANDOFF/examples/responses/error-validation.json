@@ -1,0 +1,12 @@
+{
+  "status": 400,
+  "code": "VALIDATION_ERROR",
+  "message": "Validation failed",
+  "errors": [
+    {
+      "field": "relationship",
+      "message": "Invalid option: expected one of \"SPOUSE\"|\"CHILD\"|\"PARENT\"|\"GRANDPARENT\"|\"SIBLING\"|\"GRANDCHILD\"|\"OTHER_RELATIVE\""
+    }
+  ],
+  "requestId": "<request-id>"
+}
