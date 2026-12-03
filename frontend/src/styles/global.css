@@ -3158,3 +3158,78 @@ body::after { background: rgba(236, 232, 223, 0.6); }
     transition: margin-right 180ms ease;
   }
 }
+
+/* ---------------- Design System Finish: Selection, Focus, Tabular Nums & 320px Reflow ---------------- */
+::selection {
+  background: var(--selection-bg);
+  color: var(--selection-text);
+}
+
+[id],
+button,
+a,
+input,
+select,
+textarea {
+  scroll-margin-top: calc(var(--header-h) + var(--space-4));
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.btn,
+.need-chip,
+.nav-pill-btn,
+.mobile-bottom-nav button,
+.field-input,
+.field-select {
+  min-height: 44px;
+}
+
+.saathi-inline-chip {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.lookup-group-count,
+.nav-count,
+.tracker-count {
+  font-variant-numeric: tabular-nums;
+}
+
+.content-stage {
+  width: 100%;
+  max-width: var(--container-max);
+  margin-inline: auto;
+  padding-inline: clamp(var(--space-4), 3vw, var(--space-8));
+  overflow-x: clip;
+}
+
+.panel,
+.surface-panel,
+.lookup-row,
+.discovery-card {
+  min-width: 0;
+  border-radius: var(--radius-card);
+}
+
+@media (max-width: 380px) {
+  .discovery-card {
+    padding: var(--space-4);
+  }
+  .need-chip {
+    flex: 1 1 calc(50% - 0.55rem);
+    justify-content: center;
+  }
+  .saathi-ask-bar .btn {
+    width: 100%;
+  }
+}
