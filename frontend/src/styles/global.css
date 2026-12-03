@@ -4456,22 +4456,105 @@ textarea:focus-visible,
 }
 
 /* Centered vertical composition for SignInScreen */
+.signin-hero-page {
+  height: 100dvh;
+  min-height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  max-width: 100%;
+}
+
+.signin-header--hero {
+  padding-top: clamp(6px, 1.2dvh, 12px);
+  padding-bottom: 2px;
+  flex-shrink: 0;
+}
+
 .signin-main--centered {
+  flex: 1 1 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: flex-start;
   text-align: center;
-  gap: clamp(18px, 3vw, 28px);
-  padding-top: clamp(20px, 4vw, 52px);
-  padding-inline: clamp(14px, 4vw, 32px);
-  padding-bottom: clamp(260px, 34dvh, 340px);
+  gap: clamp(10px, 1.6dvh, 18px);
+  padding-top: clamp(4px, 1dvh, 14px);
+  padding-inline: clamp(12px, 3.5vw, 28px);
+  padding-bottom: clamp(10px, 1.8dvh, 20px);
   width: 100%;
   box-sizing: border-box;
+  position: relative;
+  z-index: 5;
+}
+
+.signin-hero-copy--centered {
+  align-items: center;
+  gap: clamp(5px, 0.9dvh, 10px);
+  max-width: 720px;
+  flex-shrink: 0;
+}
+
+.signin-hero-copy--centered .signin-brand-pill {
+  padding: 4px 12px 4px 6px;
+  font-size: 0.8rem;
+}
+
+.signin-hero-copy--centered .signin-hero-title {
+  font-size: clamp(1.55rem, 3.2vw, 2.7rem);
+  line-height: 1.06;
+}
+
+.signin-hero-copy--centered .signin-hero-sub {
+  margin: 0;
+  max-width: 56ch;
+  font-size: clamp(0.82rem, 1.2vw, 0.95rem);
+  line-height: 1.38;
+}
+
+.signin-hero-copy--centered .signin-typing-pill {
+  align-self: center;
+  padding: 4px 12px;
+  font-size: 0.82rem;
 }
 
 .signin-panel--centered {
-  width: min(100%, 460px);
+  width: min(100%, 440px);
   min-width: 0;
+  padding: clamp(14px, 2dvh, 22px) clamp(16px, 2.5vw, 26px);
+  background: rgba(255, 255, 255, 0.97);
+}
+
+.signin-panel--centered .field-group {
+  margin-bottom: clamp(0.45rem, 1dvh, 0.85rem) !important;
+}
+
+.signin-panel--centered .field-input {
+  min-height: clamp(38px, 5dvh, 44px);
+}
+
+.signin-panel--centered .signin-submit-hero,
+.signin-panel--centered .btn-google-dedicated {
+  min-height: clamp(40px, 5.2dvh, 48px) !important;
+}
+
+.signin-hero-page .signin-hero-crowd {
+  height: clamp(170px, 34dvh, 285px);
+  bottom: 0;
+  z-index: 2;
+}
+
+@media (max-width: 640px) {
+  .signin-hero-copy--centered .signin-hero-sub {
+    display: none;
+  }
+
+  .signin-hero-page .signin-hero-crowd {
+    height: clamp(145px, 28dvh, 220px);
+  }
 }
 
 .signin-hero-copy--centered {
@@ -4552,6 +4635,36 @@ textarea:focus-visible,
   .btn-google-dedicated:active:not(:disabled) {
     transform: none;
   }
+}
+
+/* App-wide fixed viewport shell: sidebar, top bar, and mobile nav stay pinned; only .app-scroll-region scrolls */
+.app-shell {
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.app-main {
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.top-bar {
+  flex-shrink: 0;
+}
+
+.app-scroll-region {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: clip;
+  display: flex;
+  flex-direction: column;
+  overscroll-behavior-y: contain;
+}
+
+.app-scroll-region--locked {
+  overflow: hidden;
 }
 
 .app-shell,
@@ -4648,13 +4761,5 @@ textarea:focus-visible,
     flex-direction: column;
     align-items: flex-start;
     gap: 0.6rem;
-  }
-
-  .signin-hero-crowd {
-    height: clamp(190px, 26dvh, 240px);
-  }
-
-  .signin-main--centered {
-    padding-bottom: clamp(220px, 28dvh, 270px);
   }
 }

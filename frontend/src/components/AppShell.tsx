@@ -419,52 +419,54 @@ export function AppShell({
           </div>
         </header>
 
-        <main
-          id="main-content"
-          className={activeRoute === 'saathi' ? 'content-stage content-stage--saathi' : 'content-stage'}
-          tabIndex={-1}
-        >
-          {activeRoute !== 'saathi' && (
-            <SaathiCompanion
-              lang={lang}
-              activeRoute={activeRoute}
-              hasActiveScheme={hasActiveScheme}
-              selectedState={selectedState}
-              hasUnconfirmedCondition={hasUnconfirmedCondition}
-              onOpenSaathi={onOpenSaathi}
-            />
-          )}
-          {children}
-        </main>
+        <div className={activeRoute === 'saathi' ? 'app-scroll-region app-scroll-region--locked' : 'app-scroll-region'}>
+          <main
+            id="main-content"
+            className={activeRoute === 'saathi' ? 'content-stage content-stage--saathi' : 'content-stage'}
+            tabIndex={-1}
+          >
+            {activeRoute !== 'saathi' && (
+              <SaathiCompanion
+                lang={lang}
+                activeRoute={activeRoute}
+                hasActiveScheme={hasActiveScheme}
+                selectedState={selectedState}
+                hasUnconfirmedCondition={hasUnconfirmedCondition}
+                onOpenSaathi={onOpenSaathi}
+              />
+            )}
+            {children}
+          </main>
 
-        {activeRoute !== 'saathi' && (
-          <footer className="app-footer">
-            <div className="app-footer-meta">
-              <span>© {new Date().getFullYear()} FairShare</span>
-              <span aria-hidden="true">·</span>
-              <span>
-                {mode === 'demo' ? `${t(lang, 'demoProfileTag')}, ${t(lang, 'modeDemo')}` : `${planName || t(lang, 'modeApi')}`}
-              </span>
-            </div>
-            <nav className="app-footer-links" aria-label="Footer navigation">
-              <button type="button" className="btn-quiet-link" onClick={() => go('lookup')}>
-                {lang === 'hi' ? 'योजनाएँ' : lang === 'pa' ? 'ਸਕੀਮਾਂ' : 'Schemes'}
-              </button>
-              <button type="button" className="btn-quiet-link" onClick={() => go('saathi')}>
-                {lang === 'hi' ? 'साथी AI' : lang === 'pa' ? 'ਸਾਥੀ AI' : 'Saathi AI'}
-              </button>
-              <button type="button" className="btn-quiet-link" onClick={() => go('scam-detector')}>
-                {lang === 'hi' ? 'धोखाधड़ी जाँच' : lang === 'pa' ? 'ਧੋਖਾਧੜੀ ਜਾਂਚ' : 'Scam check'}
-              </button>
-              <button type="button" className="btn-quiet-link" onClick={() => go('pricing')}>
-                {lang === 'hi' ? 'प्लान' : lang === 'pa' ? 'ਪਲਾਨ' : 'Plans'}
-              </button>
-              <button type="button" className="btn-quiet-link" onClick={() => go('settings')}>
-                {lang === 'hi' ? 'डेटा व स्रोत विवरण' : lang === 'pa' ? 'ਡਾਟਾ ਅਤੇ ਸਰੋਤ ਵੇਰਵਾ' : 'About data & sources'}
-              </button>
-            </nav>
-          </footer>
-        )}
+          {activeRoute !== 'saathi' && (
+            <footer className="app-footer">
+              <div className="app-footer-meta">
+                <span>© {new Date().getFullYear()} FairShare</span>
+                <span aria-hidden="true">·</span>
+                <span>
+                  {mode === 'demo' ? `${t(lang, 'demoProfileTag')}, ${t(lang, 'modeDemo')}` : `${planName || t(lang, 'modeApi')}`}
+                </span>
+              </div>
+              <nav className="app-footer-links" aria-label="Footer navigation">
+                <button type="button" className="btn-quiet-link" onClick={() => go('lookup')}>
+                  {lang === 'hi' ? 'योजनाएँ' : lang === 'pa' ? 'ਸਕੀਮਾਂ' : 'Schemes'}
+                </button>
+                <button type="button" className="btn-quiet-link" onClick={() => go('saathi')}>
+                  {lang === 'hi' ? 'साथी AI' : lang === 'pa' ? 'ਸਾਥੀ AI' : 'Saathi AI'}
+                </button>
+                <button type="button" className="btn-quiet-link" onClick={() => go('scam-detector')}>
+                  {lang === 'hi' ? 'धोखाधड़ी जाँच' : lang === 'pa' ? 'ਧੋਖਾਧੜੀ ਜਾਂਚ' : 'Scam check'}
+                </button>
+                <button type="button" className="btn-quiet-link" onClick={() => go('pricing')}>
+                  {lang === 'hi' ? 'प्लान' : lang === 'pa' ? 'ਪਲਾਨ' : 'Plans'}
+                </button>
+                <button type="button" className="btn-quiet-link" onClick={() => go('settings')}>
+                  {lang === 'hi' ? 'डेटा व स्रोत विवरण' : lang === 'pa' ? 'ਡਾਟਾ ਅਤੇ ਸਰੋਤ ਵੇਰਵਾ' : 'About data & sources'}
+                </button>
+              </nav>
+            </footer>
+          )}
+        </div>
       </div>
 
       {/* Saathi shortcut: the same place on every page except the dedicated Saathi page */}
