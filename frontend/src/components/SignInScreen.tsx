@@ -89,6 +89,7 @@ export function SignInScreen({
   const [identifier, setIdentifier] = useState('');
   const [passcode, setPasscode] = useState('');
   const [showPasscode, setShowPasscode] = useState(false);
+  const [googleNotice, setGoogleNotice] = useState<string | null>(null);
   const [wordIndex, setWordIndex] = useState(0);
 
   const crowdRef = useRef<HTMLDivElement | null>(null);
@@ -106,11 +107,11 @@ export function SignInScreen({
   const pick = (en: string, hi: string, pa: string) => (lang === 'hi' ? hi : lang === 'pa' ? pa : en);
 
   const things = [
-    pick('housing support', 'आवास सहायता', 'ਰਿਹਾਇਸ਼ ਸਹਾਇਤਾ'),
-    pick('farmer grant', 'किसान सहायता', 'ਕਿਸਾਨ ਸਹਾਇਤਾ'),
-    pick('scholarship', 'छात्रवृत्ति', 'ਵਜ਼ੀਫ਼ਾ'),
-    pick('health cover', 'स्वास्थ्य बीमा', 'ਸਿਹਤ ਬੀਮਾ'),
+    pick('scheme eligibility', 'योजना पात्रता', 'ਸਕੀਮ ਯੋਗਤਾ'),
     pick('document checklist', 'दस्तावेज़ सूची', 'ਦਸਤਾਵੇਜ਼ ਸੂਚੀ'),
+    pick('official citations', 'आधिकारिक प्रमाण', 'ਅਧਿਕਾਰਤ ਹਵਾਲੇ'),
+    pick('benefit conflicts', 'लाभ टकराव', 'ਲਾਭ ਟਕਰਾਅ'),
+    pick('scam scheme safety', 'फ़र्ज़ी योजना जाँच', 'ਨਕਲੀ ਸਕੀਮ ਜਾਂਚ'),
   ];
 
   useEffect(() => {
@@ -293,10 +294,19 @@ export function SignInScreen({
       >
         {/* Top: Centered Hero Headline + Brand Pill + Smooth Rolling Prompt */}
         <div className="signin-hero-copy signin-hero-copy--centered">
-          <div className="signin-brand-pill">
+          <button
+            type="button"
+            className="signin-brand-pill"
+            onClick={() => {
+              setAuthTab('login');
+              setGoogleNotice(null);
+              window.scrollTo({ top: 0, behavior: shouldReduceMotion ? 'auto' : 'smooth' });
+            }}
+            aria-label="FairShare home"
+          >
             <FairShareEmblem size={22} />
             <span>FairShare</span>
-          </div>
+          </button>
 
           <h1 className="signin-hero-title">
             {pick('Find support that', 'सरकारी सहायता जो', 'ਸਰਕਾਰੀ ਸਹਾਇਤਾ ਜੋ')}{' '}
@@ -545,7 +555,24 @@ export function SignInScreen({
                   lang={lang}
                   disabled={isSubmitting}
                   configOverride={googleConfigOverride}
+                  showFallback
+                  onUnavailableClick={() =>
+                    setGoogleNotice(
+                      backendReachable === false
+                        ? pick(
+                            'Start the backend server (port 5000) with GOOGLE_CLIENT_ID configured to sign in with Google.',
+                            'Google से साइन इन करने के लिए बैकएंड सर्वर (पोर्ट 5000) और GOOGLE_CLIENT_ID चालू करें।',
+                            'Google ਨਾਲ ਸਾਈਨ ਇਨ ਕਰਨ ਲਈ ਬੈਕਐਂਡ ਸਰਵਰ (ਪੋਰਟ 5000) ਅਤੇ GOOGLE_CLIENT_ID ਚਾਲੂ ਕਰੋ।'
+                          )
+                        : pick(
+                            'Google Sign-In needs GOOGLE_CLIENT_ID configured in backend/.env.',
+                            'Google साइन-इन के लिए backend/.env में GOOGLE_CLIENT_ID सेट होना ज़रूरी है।',
+                            'Google ਸਾਈਨ-ਇਨ ਲਈ backend/.env ਵਿੱਚ GOOGLE_CLIENT_ID ਸੈੱਟ ਹੋਣਾ ਜ਼ਰੂਰੀ ਹੈ।'
+                          )
+                    )
+                  }
                   onCredential={async (credential) => {
+                    setGoogleNotice(null);
                     try {
                       await onAttemptGoogleSignIn(credential);
                     } catch {
@@ -556,6 +583,26 @@ export function SignInScreen({
                     }
                   }}
                 />
+              )}
+              {googleNotice && (
+                <div
+                  role="status"
+                  className="badge"
+                  style={{
+                    display: 'block',
+                    marginTop: '0.75rem',
+                    padding: '0.6rem 0.75rem',
+                    fontSize: '0.82rem',
+                    lineHeight: 1.4,
+                    color: 'var(--ink-secondary)',
+                    background: 'var(--sheet-sunk)',
+                    border: '1px solid var(--border-card)',
+                    borderRadius: '10px',
+                    textAlign: 'center',
+                  }}
+                >
+                  {googleNotice}
+                </div>
               )}
             </form>
           </section>

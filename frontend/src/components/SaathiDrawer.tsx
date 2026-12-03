@@ -8,10 +8,12 @@ import {
   ExternalLink,
   FileCheck2,
   Layers,
+  Plus,
   Send,
   ShieldCheck,
   X,
 } from 'lucide-react';
+import { CanvasRevealEffect } from './ui/canvas-effect';
 import type {
   CitizenProfile,
   Language,
@@ -69,6 +71,7 @@ interface SaathiMessage {
 
 interface SaathiDrawerProps {
   open: boolean;
+  variant?: 'drawer' | 'page';
   lang: Language;
   mode?: DataMode;
   authenticated?: boolean;
@@ -514,6 +517,7 @@ const prompts = {
 
 export function SaathiDrawer({
   open,
+  variant = 'drawer',
   lang,
   mode = 'demo',
   authenticated = false,
@@ -543,6 +547,7 @@ export function SaathiDrawer({
   const [upgradePopupReason, setUpgradePopupReason] = useState<'limit' | 'voluntary'>('limit');
   const [upgradeBusy, setUpgradeBusy] = useState(false);
   const [upgradeError, setUpgradeError] = useState<string | null>(null);
+  const [pageHovered, setPageHovered] = useState(false);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
   const streamEndRef = useRef<HTMLDivElement>(null);
 
@@ -832,148 +837,171 @@ export function SaathiDrawer({
     }
   };
 
-  return (
-    <AnimatePresence>
-      {open && (
-        <motion.div
-          className="saathi-drawer-backdrop"
-          initial={shouldReduceMotion ? false : { opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0 }}
-          transition={{ duration: shouldReduceMotion ? 0 : 0.18 }}
-          onClick={(e) => {
-            if (e.target === e.currentTarget) onClose();
-          }}
-        >
-          <motion.aside ref={dialog}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="saathi-drawer-title"
-            className="saathi-drawer-panel"
-            initial={shouldReduceMotion ? false : { x: '100%' }}
-            animate={{ x: 0 }}
-            exit={
-              shouldReduceMotion
-                ? { x: 0 }
-                : { x: '100%', transition: { duration: 0.17, ease: [0.4, 0, 1, 1] } }
-            }
-            transition={{
-              duration: shouldReduceMotion ? 0 : 0.24,
-              ease: [0.2, 0.8, 0.2, 1],
+  const headerBlock =
+    variant === 'page' ? (
+      <div className="saathi-page-header saathi-page-header--minimal">
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+          <motion.div
+            className="saathi-page-bot-orb"
+            initial={!shouldReduceMotion ? { scale: 0.65, rotate: -10, opacity: 0 } : false}
+            animate={{ scale: 1, rotate: 0, opacity: 1 }}
+            transition={{ type: 'spring', stiffness: 320, damping: 22, delay: 0.04 }}
+            style={{
+              position: 'relative',
+              width: '36px',
+              height: '36px',
+              borderRadius: '11px',
+              background: 'linear-gradient(135deg, #2b3af5 0%, var(--neel) 100%)',
+              color: 'var(--ink-on-primary)',
+              display: 'grid',
+              placeItems: 'center',
+              flexShrink: 0,
             }}
           >
-            {/* Header */}
-            <div
-              style={{
-                padding: '1rem 1.2rem',
-                borderBottom: '1px solid var(--border-rule)',
-                background: 'var(--bg-surface)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '0.75rem',
-              }}
+            {!shouldReduceMotion && <span className="saathi-bot-pulse" aria-hidden="true" />}
+            <Bot size={18} aria-hidden="true" />
+          </motion.div>
+          <span
+            id="saathi-drawer-title"
+            style={{ fontWeight: 600, fontSize: '0.96rem', color: 'var(--ink-primary)' }}
+          >
+            {lang === 'hi' ? 'साथी सहायक' : lang === 'pa' ? 'ਸਾਥੀ ਸਹਾਇਕ' : 'Saathi Assistant'}
+          </span>
+        </div>
+
+        <button
+          ref={closeBtnRef}
+          type="button"
+          className="btn btn-ghost"
+          style={{ minHeight: '36px', padding: '0.3rem 0.55rem' }}
+          onClick={onClose}
+          aria-label="Close Saathi"
+        >
+          <X size={18} aria-hidden="true" />
+        </button>
+      </div>
+    ) : (
+      <div
+        style={{
+          padding: '1rem 1.2rem',
+          borderBottom: '1px solid var(--border-rule)',
+          background: 'var(--bg-surface)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '0.75rem',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+          <div
+            style={{
+              width: '36px',
+              height: '36px',
+              borderRadius: '10px',
+              background: 'var(--ink-primary)',
+              color: 'var(--ink-on-primary)',
+              display: 'grid',
+              placeItems: 'center',
+            }}
+          >
+            <Bot size={19} aria-hidden="true" />
+          </div>
+          <div>
+            <h2
+              id="saathi-drawer-title"
+              className="editorial-heading"
+              style={{ fontSize: '1.15rem', marginBottom: 0 }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                <div
-                  style={{
-                    width: '36px',
-                    height: '36px',
-                    borderRadius: '10px',
-                    background: 'var(--ink-primary)',
-                    color: 'var(--ink-on-primary)',
-                    display: 'grid',
-                    placeItems: 'center',
-                  }}
+              {lang === 'hi'
+                ? 'साथी सहायक'
+                : lang === 'pa'
+                  ? 'ਸਾਥੀ ਸਹਾਇਕ'
+                  : 'Saathi Assistant'}
+            </h2>
+            <div style={{ fontSize: '0.78rem', color: 'var(--ink-muted)' }}>
+              {lang === 'hi'
+                ? 'सरकारी योजनाओं में मदद: कौन पात्र है, कौन से काग़ज़ चाहिए और आवेदन कैसे करें। हर जवाब के साथ आधिकारिक स्रोत।'
+                : lang === 'pa'
+                  ? 'ਸਰਕਾਰੀ ਯੋਜਨਾਵਾਂ ਵਿੱਚ ਮਦਦ: ਕੌਣ ਯੋਗ ਹੈ, ਕਿਹੜੇ ਕਾਗ਼ਜ਼ ਚਾਹੀਦੇ ਹਨ ਅਤੇ ਅਰਜ਼ੀ ਕਿਵੇਂ ਦੇਣੀ ਹੈ। ਹਰ ਜਵਾਬ ਨਾਲ ਅਧਿਕਾਰਤ ਸਰੋਤ।'
+                  : 'Help with government schemes: who qualifies, which papers you need and how to apply. Each answer shows its official source.'}
+            </div>
+          </div>
+        </div>
+
+        <button
+          ref={closeBtnRef}
+          type="button"
+          className="btn btn-ghost"
+          style={{ minHeight: '36px', padding: '0.3rem 0.55rem' }}
+          onClick={onClose}
+          aria-label="Close Saathi"
+        >
+          <X size={18} aria-hidden="true" />
+        </button>
+      </div>
+    );
+
+  const bodyContent = (
+    <>
+            {/* Mode Switcher: Drawer only (page stays minimal) */}
+            {variant === 'drawer' && (
+              <div
+                style={{
+                  padding: '0.65rem 1.2rem',
+                  background: 'var(--paper-2)',
+                  borderBottom: '1px solid var(--border-rule)',
+                  display: 'flex',
+                  gap: '0.5rem',
+                }}
+              >
+                <button
+                  type="button"
+                  className={activeMode === 'qa' ? 'btn btn-primary' : 'btn btn-secondary'}
+                  style={{ flex: 1, minHeight: '36px', fontSize: '0.84rem' }}
+                  onClick={() => setActiveMode('qa')}
                 >
-                  <Bot size={19} aria-hidden="true" />
-                </div>
-                <div>
-                  <h2
-                    id="saathi-drawer-title"
-                    className="editorial-heading"
-                    style={{ fontSize: '1.15rem', marginBottom: 0 }}
-                  >
+                  <ShieldCheck size={15} aria-hidden="true" />
+                  <span>
                     {lang === 'hi'
-                      ? 'साथी सहायक'
+                      ? 'योजना व आवेदन पूछें'
                       : lang === 'pa'
-                        ? 'ਸਾਥੀ ਸਹਾਇਕ'
-                        : 'Saathi Assistant'}
-                  </h2>
-                  <div style={{ fontSize: '0.78rem', color: 'var(--ink-muted)' }}>
+                        ? 'ਯੋਜਨਾ ਅਤੇ ਅਰਜ਼ੀ ਪੁੱਛੋ'
+                        : 'Ask about schemes'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className={activeMode === 'ui_guide' ? 'btn btn-primary' : 'btn btn-secondary'}
+                  style={{ flex: 1, minHeight: '36px', fontSize: '0.84rem' }}
+                  onClick={() => setActiveMode('ui_guide')}
+                >
+                  <Compass size={15} aria-hidden="true" />
+                  <span>
                     {lang === 'hi'
-                      ? 'सरकारी योजनाओं में मदद: कौन पात्र है, कौन से काग़ज़ चाहिए और आवेदन कैसे करें। हर जवाब के साथ आधिकारिक स्रोत।'
+                      ? 'हर बटन का अर्थ जानें'
                       : lang === 'pa'
-                        ? 'ਸਰਕਾਰੀ ਯੋਜਨਾਵਾਂ ਵਿੱਚ ਮਦਦ: ਕੌਣ ਯੋਗ ਹੈ, ਕਿਹੜੇ ਕਾਗ਼ਜ਼ ਚਾਹੀਦੇ ਹਨ ਅਤੇ ਅਰਜ਼ੀ ਕਿਵੇਂ ਦੇਣੀ ਹੈ। ਹਰ ਜਵਾਬ ਨਾਲ ਅਧਿਕਾਰਤ ਸਰੋਤ।'
-                        : 'Help with government schemes: who qualifies, which papers you need and how to apply. Each answer shows its official source.'}
-                  </div>
-                </div>
+                        ? 'ਹਰ ਬਟਨ ਦਾ ਮਤਲਬ ਜਾਣੋ'
+                        : 'Help using this site'}
+                  </span>
+                </button>
               </div>
-
-              <button
-                ref={closeBtnRef}
-                type="button"
-                className="btn btn-ghost"
-                style={{ minHeight: '36px', padding: '0.3rem 0.55rem' }}
-                onClick={onClose}
-                aria-label="Close Saathi"
-              >
-                <X size={18} aria-hidden="true" />
-              </button>
-            </div>
-
-            {/* Mode Switcher: Scheme Q&A vs First-Login Button Guide */}
-            <div
-              style={{
-                padding: '0.65rem 1.2rem',
-                background: 'var(--paper-2)',
-                borderBottom: '1px solid var(--border-rule)',
-                display: 'flex',
-                gap: '0.5rem',
-              }}
-            >
-              <button
-                type="button"
-                className={activeMode === 'qa' ? 'btn btn-primary' : 'btn btn-secondary'}
-                style={{ flex: 1, minHeight: '36px', fontSize: '0.84rem' }}
-                onClick={() => setActiveMode('qa')}
-              >
-                <ShieldCheck size={15} aria-hidden="true" />
-                <span>
-                  {lang === 'hi'
-                    ? 'योजना व आवेदन पूछें'
-                    : lang === 'pa'
-                      ? 'ਯੋਜਨਾ ਅਤੇ ਅਰਜ਼ੀ ਪੁੱਛੋ'
-                      : 'Ask about schemes'}
-                </span>
-              </button>
-              <button
-                type="button"
-                className={activeMode === 'ui_guide' ? 'btn btn-primary' : 'btn btn-secondary'}
-                style={{ flex: 1, minHeight: '36px', fontSize: '0.84rem' }}
-                onClick={() => setActiveMode('ui_guide')}
-              >
-                <Compass size={15} aria-hidden="true" />
-                <span>
-                  {lang === 'hi'
-                    ? 'हर बटन का अर्थ जानें'
-                    : lang === 'pa'
-                      ? 'ਹਰ ਬਟਨ ਦਾ ਮਤਲਬ ਜਾਣੋ'
-                      : 'Help using this site'}
-                </span>
-              </button>
-            </div>
+            )}
 
             {/* Scrollable Body */}
             <div
-              style={{
-                flex: 1,
-                overflowY: 'auto',
-                padding: '1rem 1.2rem',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '0.9rem',
-              }}
+              className={variant === 'page' ? 'saathi-page-scroll' : undefined}
+              style={
+                variant === 'page'
+                  ? undefined
+                  : {
+                      flex: 1,
+                      overflowY: 'auto',
+                      padding: '1rem 1.2rem',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '0.9rem',
+                    }
+              }
             >
               {activeMode === 'ui_guide' ? (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
@@ -1041,6 +1069,27 @@ export function SaathiDrawer({
                 </div>
               ) : (
                 <>
+                  {variant === 'page' && messages.length === 0 && (
+                    <motion.div
+                      className="saathi-grad-hero"
+                      initial={shouldReduceMotion ? false : { opacity: 0, y: 12 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: shouldReduceMotion ? 0 : 0.35, ease: [0.22, 1, 0.36, 1] }}
+                    >
+                      <div className="saathi-grad-title" aria-hidden="true">
+                        <span className="saathi-grad-word saathi-grad-word--1">
+                          {lang === 'hi' ? 'पूछें.' : lang === 'pa' ? 'ਪੁੱਛੋ.' : 'Ask.'}
+                        </span>
+                        <span className="saathi-grad-word saathi-grad-word--2">
+                          {lang === 'hi' ? 'जाँचें.' : lang === 'pa' ? 'ਜਾਂਚੋ.' : 'Verify.'}
+                        </span>
+                        <span className="saathi-grad-word saathi-grad-word--3">
+                          {lang === 'hi' ? 'आवेदन करें.' : lang === 'pa' ? 'ਅਰਜ਼ੀ ਦਿਓ.' : 'Apply.'}
+                        </span>
+                      </div>
+                    </motion.div>
+                  )}
+
                   {/* AI Usage Meter & Subject Selector when live backend connected */}
                   {isLiveCitizen && (
                     <div
@@ -1140,57 +1189,75 @@ export function SaathiDrawer({
                     </div>
                   )}
 
-                  {/* Context banner */}
-                  <div
-                    style={{
-                      padding: '0.85rem 0.95rem',
-                      background: 'var(--bg-surface)',
-                      border: '1px solid var(--border-strong)',
-                      borderRadius: 'var(--radius-sm)',
-                      fontSize: '0.86rem',
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontWeight: 700 }}>
-                      <Layers size={15} aria-hidden="true" color="var(--eligible)" />
-                      <span>
-                        {focusedScheme
-                          ? getText(focusedScheme.title, lang)
-                          : recommendations?.matches[0]
-                            ? getText(recommendations.matches[0].title, lang)
-                            : 'FairShare Catalogue'}
-                      </span>
+                  {/* Context banner (drawer only) */}
+                  {variant === 'drawer' && (
+                    <div
+                      style={{
+                        padding: '0.85rem 0.95rem',
+                        background: 'var(--bg-surface)',
+                        border: '1px solid var(--border-strong)',
+                        borderRadius: 'var(--radius-sm)',
+                        fontSize: '0.86rem',
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontWeight: 700 }}>
+                        <Layers size={15} aria-hidden="true" color="var(--eligible)" />
+                        <span>
+                          {focusedScheme
+                            ? getText(focusedScheme.title, lang)
+                            : recommendations?.matches[0]
+                              ? getText(recommendations.matches[0].title, lang)
+                              : 'FairShare Catalogue'}
+                        </span>
+                      </div>
+                      <p style={{ margin: '0.3rem 0 0', color: 'var(--ink-secondary)' }}>
+                        {lang === 'hi'
+                          ? 'कोई प्रश्न चुनें या टाइप करें। प्रत्येक तथ्य के साथ .gov.in लिंक मिलेगा—अन्यथा "आधिकारिक स्रोतों में नहीं मिला" दिखेगा।'
+                          : lang === 'pa'
+                            ? 'ਕੋਈ ਸਵਾਲ ਚੁਣੋ ਜਾਂ ਲਿਖੋ। ਹਰ ਤੱਥ ਨਾਲ .gov.in ਲਿੰਕ ਹੋਵੇਗਾ—ਨਹੀਂ ਤਾਂ "ਅਧਿਕਾਰਤ ਸਰੋਤਾਂ ਵਿੱਚ ਨਹੀਂ ਮਿਲਿਆ" ਦਿਖੇਗਾ।'
+                            : 'Pick a prompt or ask anything below. Every factual answer carries a .gov.in citation—otherwise Saathi stays silent.'}
+                      </p>
                     </div>
-                    <p style={{ margin: '0.3rem 0 0', color: 'var(--ink-secondary)' }}>
-                      {lang === 'hi'
-                        ? 'कोई प्रश्न चुनें या टाइप करें। प्रत्येक तथ्य के साथ .gov.in लिंक मिलेगा—अन्यथा "आधिकारिक स्रोतों में नहीं मिला" दिखेगा।'
-                        : lang === 'pa'
-                          ? 'ਕੋਈ ਸਵਾਲ ਚੁਣੋ ਜਾਂ ਲਿਖੋ। ਹਰ ਤੱਥ ਨਾਲ .gov.in ਲਿੰਕ ਹੋਵੇਗਾ—ਨਹੀਂ ਤਾਂ "ਅਧਿਕਾਰਤ ਸਰੋਤਾਂ ਵਿੱਚ ਨਹੀਂ ਮਿਲਿਆ" ਦਿਖੇਗਾ।'
-                          : 'Pick a prompt or ask anything below. Every factual answer carries a .gov.in citation—otherwise Saathi stays silent.'}
-                    </p>
-                  </div>
+                  )}
 
-                  {/* Starter quick prompts */}
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
-                    {starterPrompts
-                      .filter((p) => !messages.some((m) => m.followUp && m.followUp === p.label))
-                      .map((p, i) => (
-                      <button
-                        key={i}
-                        type="button"
-                        className="btn btn-secondary"
-                        style={{
-                          minHeight: '34px',
-                          padding: '0.3rem 0.7rem',
-                          fontSize: '0.8rem',
-                          textAlign: 'left',
-                        }}
-                        disabled={sending || cooldownLeft > 0}
-                        onClick={() => handleAsk(p.query)}
-                      >
-                        {p.label}
-                      </button>
-                    ))}
-                  </div>
+                  {/* Starter quick prompts (3 concise recommendations on dedicated page when empty) */}
+                  {(variant === 'drawer' || messages.length === 0) && (
+                    <div
+                      className={variant === 'page' ? 'saathi-page-prompts' : undefined}
+                      style={
+                        variant === 'page'
+                          ? undefined
+                          : { display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }
+                      }
+                    >
+                      {(variant === 'page'
+                        ? [...starterPrompts.slice(0, 2), ...starterPrompts.slice(-1)]
+                        : starterPrompts
+                      )
+                        .filter((p) => !messages.some((m) => m.followUp && m.followUp === p.label))
+                        .map((p, i) => (
+                        <button
+                          key={i}
+                          type="button"
+                          className={variant === 'page' ? 'saathi-page-prompt-card' : 'btn btn-secondary'}
+                          style={
+                            variant === 'page'
+                              ? undefined
+                              : {
+                                  minHeight: '34px',
+                                  padding: '0.3rem 0.7rem',
+                                  fontSize: '0.8rem',
+                                  textAlign: 'left',
+                                }
+                          }
+                          disabled={sending || cooldownLeft > 0}
+                          onClick={() => handleAsk(p.query)}
+                        >
+                          {p.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
 
                   {/* Conversation stream */}
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
@@ -1440,43 +1507,50 @@ export function SaathiDrawer({
                   e.preventDefault();
                   void handleAsk(input);
                 }}
-                style={{
-                  padding: '0.85rem 1.2rem',
-                  borderTop: '1px solid var(--border-rule)',
-                  background: 'var(--bg-surface)',
-                  display: 'flex',
-                  gap: '0.5rem',
-                }}
+                className="saathi-composer-form"
               >
-                <label htmlFor="saathi-chat-input" className="visually-hidden">
-                  Ask Saathi a question
-                </label>
-                <input
-                  id="saathi-chat-input"
-                  type="text"
-                  className="field-input"
-                  style={{ flex: 1, minHeight: '42px' }}
-                  placeholder={
-                    lang === 'hi'
-                      ? 'कहाँ जाएँ, क्या ले जाएँ, या संगतता पूछें…'
-                      : lang === 'pa'
-                        ? 'ਕਿੱਥੇ ਜਾਈਏ, ਕੀ ਲੈ ਜਾਈਏ, ਜਾਂ ਸਵਾਲ ਪੁੱਛੋ…'
-                        : 'Ask where to go, what to take, stacking…'
-                  }
-                  value={input}
-                  onChange={(e) => setInput(e.target.value)}
-                  disabled={sending}
-                  maxLength={500}
-                />
-                <button
-                  type="submit"
-                  className="btn btn-primary"
-                  style={{ minHeight: '42px', padding: '0 0.9rem' }}
-                  aria-label="Send question to Saathi"
-                  disabled={sending || cooldownLeft > 0}
-                >
-                  <Send size={16} aria-hidden="true" />
-                </button>
+                <div className="saathi-composer-shell">
+                  <button
+                    type="button"
+                    className="saathi-composer-new-btn"
+                    title={lang === 'hi' ? 'नई चैट' : lang === 'pa' ? 'ਨਵੀਂ ਚੈਟ' : 'New chat'}
+                    aria-label="New chat"
+                    disabled={sending || messages.length === 0}
+                    onClick={() => {
+                      setMessages([]);
+                      setInput('');
+                    }}
+                  >
+                    <Plus size={17} aria-hidden="true" />
+                  </button>
+                  <label htmlFor="saathi-chat-input" className="visually-hidden">
+                    Ask Saathi a question
+                  </label>
+                  <input
+                    id="saathi-chat-input"
+                    type="text"
+                    className="saathi-composer-input"
+                    placeholder={
+                      lang === 'hi'
+                        ? 'कहाँ जाएँ, क्या ले जाएँ, या संगतता पूछें…'
+                        : lang === 'pa'
+                          ? 'ਕਿੱਥੇ ਜਾਈਏ, ਕੀ ਲੈ ਜਾਈਏ, ਜਾਂ ਸਵਾਲ ਪੁੱਛੋ…'
+                          : 'Ask where to go, what to take, stacking…'
+                    }
+                    value={input}
+                    onChange={(e) => setInput(e.target.value)}
+                    disabled={sending}
+                    maxLength={500}
+                  />
+                  <button
+                    type="submit"
+                    className="btn btn-primary saathi-composer-send-btn"
+                    aria-label="Send question to Saathi"
+                    disabled={sending || cooldownLeft > 0}
+                  >
+                    <Send size={16} aria-hidden="true" />
+                  </button>
+                </div>
               </form>
             )}
 
@@ -1625,6 +1699,87 @@ export function SaathiDrawer({
                 </div>
               </div>
             )}
+    </>
+  );
+
+  if (variant === 'page') {
+    return (
+      <motion.section
+        ref={dialog}
+        aria-labelledby="saathi-drawer-title"
+        className="saathi-page-shell"
+        initial={shouldReduceMotion ? false : { opacity: 0, y: 20, scale: 0.985 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ duration: shouldReduceMotion ? 0 : 0.36, ease: [0.22, 1, 0.36, 1] }}
+      >
+        <div
+          className="saathi-page-card"
+          onMouseEnter={() => setPageHovered(true)}
+          onMouseLeave={() => setPageHovered(false)}
+        >
+          <div
+            className="saathi-page-canvas-bg"
+            style={{ opacity: pageHovered ? 0.32 : 0.16 }}
+            aria-hidden="true"
+          >
+            <CanvasRevealEffect
+              animationSpeed={pageHovered ? 1.4 : 0.65}
+              dotSize={2.4}
+              totalSize={11}
+              colors={[
+                [31, 45, 230],
+                [15, 118, 110],
+                [232, 121, 43],
+              ]}
+            />
+          </div>
+          {headerBlock}
+          <motion.div
+            className="saathi-page-body"
+            initial={shouldReduceMotion ? false : { opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: shouldReduceMotion ? 0 : 0.32, delay: shouldReduceMotion ? 0 : 0.1, ease: [0.22, 1, 0.36, 1] }}
+          >
+            {bodyContent}
+          </motion.div>
+        </div>
+      </motion.section>
+    );
+  }
+
+  return (
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          className="saathi-drawer-backdrop"
+          initial={shouldReduceMotion ? false : { opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0 }}
+          transition={{ duration: shouldReduceMotion ? 0 : 0.18 }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) onClose();
+          }}
+        >
+          <motion.aside
+            ref={dialog}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="saathi-drawer-title"
+            className="saathi-drawer-panel"
+            initial={shouldReduceMotion ? false : { x: '100%' }}
+            animate={{ x: 0 }}
+            exit={
+              shouldReduceMotion
+                ? { x: 0 }
+                : { x: '100%', transition: { duration: 0.17, ease: [0.4, 0, 1, 1] } }
+            }
+            transition={{
+              duration: shouldReduceMotion ? 0 : 0.24,
+              ease: [0.2, 0.8, 0.2, 1],
+            }}
+          >
+            {headerBlock}
+            {bodyContent}
           </motion.aside>
         </motion.div>
       )}

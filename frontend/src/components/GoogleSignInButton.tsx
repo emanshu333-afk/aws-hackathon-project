@@ -67,15 +67,42 @@ interface GoogleSignInButtonProps {
   lang?: 'en' | 'hi' | 'pa';
   disabled?: boolean;
   configOverride?: GoogleAuthConfigResponse | null;
+  showFallback?: boolean;
   onCredential: (credential: string) => Promise<void> | void;
+  onUnavailableClick?: () => void;
   onScriptError?: () => void;
+}
+
+function GoogleLogoMark() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        fill="#4285F4"
+        d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47a5.54 5.54 0 0 1-2.4 3.64v3.02h3.88c2.27-2.09 3.54-5.17 3.54-8.9z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.02c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.12A12 12 0 0 0 12 24z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.28 14.27A7.2 7.2 0 0 1 4.9 12c0-.79.14-1.56.38-2.27V6.61H1.29A12 12 0 0 0 0 12c0 1.94.46 3.77 1.29 5.39l3.99-3.12z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12 4.77c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.29 6.61l3.99 3.12c.95-2.85 3.6-4.96 6.72-4.96z"
+      />
+    </svg>
+  );
 }
 
 export function GoogleSignInButton({
   lang = 'en',
   disabled = false,
   configOverride,
+  showFallback = false,
   onCredential,
+  onUnavailableClick,
   onScriptError,
 }: GoogleSignInButtonProps) {
   const [config, setConfig] = useState<GoogleAuthConfigResponse | null>(configOverride ?? null);
@@ -124,7 +151,7 @@ export function GoogleSignInButton({
           },
         });
         gid.renderButton(containerRef.current, {
-          theme: 'filled_black',
+          theme: 'outline',
           size: 'large',
           text: 'signin_with',
           shape: 'pill',
@@ -141,7 +168,7 @@ export function GoogleSignInButton({
     };
   }, [config?.enabled, config?.clientId, onScriptError]);
 
-  if (!config?.enabled || !config.clientId) {
+  if ((!config?.enabled || !config.clientId) && !showFallback) {
     return null;
   }
 
@@ -151,6 +178,15 @@ export function GoogleSignInButton({
       : lang === 'pa'
         ? 'ਜਾਂ Google ਨਾਲ ਜਾਰੀ ਰੱਖੋ'
         : 'or continue with Google';
+
+  const buttonLabel =
+    lang === 'hi'
+      ? 'Google से जारी रखें'
+      : lang === 'pa'
+        ? 'Google ਨਾਲ ਜਾਰੀ ਰੱਖੋ'
+        : 'Continue with Google';
+
+  const gisActive = Boolean(config?.enabled && config.clientId && ready);
 
   return (
     <div
@@ -171,20 +207,35 @@ export function GoogleSignInButton({
           display: 'flex',
           alignItems: 'center',
           gap: '0.75rem',
-          color: 'rgba(255, 255, 255, 0.68)',
+          color: 'var(--ink-muted)',
           fontSize: '0.82rem',
           fontWeight: 500,
         }}
       >
-        <span style={{ flex: 1, height: '1px', background: 'rgba(255, 255, 255, 0.16)' }} aria-hidden="true" />
+        <span style={{ flex: 1, height: '1px', background: 'var(--border-card)' }} aria-hidden="true" />
         <span>{orLabel}</span>
-        <span style={{ flex: 1, height: '1px', background: 'rgba(255, 255, 255, 0.16)' }} aria-hidden="true" />
+        <span style={{ flex: 1, height: '1px', background: 'var(--border-card)' }} aria-hidden="true" />
       </div>
       <div
         ref={containerRef}
         aria-label="Sign in with Google"
-        style={{ display: 'flex', justifyContent: 'center', width: '100%' }}
+        style={{
+          display: gisActive ? 'flex' : 'none',
+          justifyContent: 'center',
+          width: '100%',
+        }}
       />
+      {!gisActive && (
+        <button
+          type="button"
+          className="btn-google-dedicated"
+          disabled={disabled}
+          onClick={() => onUnavailableClick?.()}
+        >
+          <GoogleLogoMark />
+          <span>{buttonLabel}</span>
+        </button>
+      )}
     </div>
   );
 }
