@@ -1237,12 +1237,12 @@ export function PortfolioView({
                           if (!a || !b) return null;
                           const stroke =
                             p.status === 'CONFIRMED_CONFLICT'
-                              ? '#b42318'
+                              ? 'var(--error)'
                               : p.status === 'COMPATIBLE'
-                                ? '#17703a'
+                                ? 'var(--eligible)'
                                 : p.status === 'CONDITIONAL'
-                                  ? '#8a4f00'
-                                  : '#9aa2b1';
+                                  ? 'var(--needs-info)'
+                                  : 'var(--border-strong)';
                           const dash =
                             p.status === 'CONFIRMED_CONFLICT'
                               ? '6 4'
@@ -1266,9 +1266,9 @@ export function PortfolioView({
                         {items.map(({ entry, tone }) => {
                           const pos = coords.get(entry.schemeId)!;
                           const fill =
-                            tone === 'green' ? '#eaf5ee' : tone === 'red' ? '#fdeeec' : '#fdf3e4';
+                            tone === 'green' ? 'var(--bg-positive-tint)' : tone === 'red' ? 'var(--bg-danger-tint)' : 'var(--bg-attention-tint)';
                           const stroke =
-                            tone === 'green' ? '#17703a' : tone === 'red' ? '#b42318' : '#8a4f00';
+                            tone === 'green' ? 'var(--eligible)' : tone === 'red' ? 'var(--error)' : 'var(--needs-info)';
                           const mark = tone === 'green' ? '✓' : tone === 'red' ? '✕' : '?';
                           return (
                             <g
@@ -1293,7 +1293,7 @@ export function PortfolioView({
                                 textAnchor="middle"
                                 fontSize="11"
                                 fontWeight="600"
-                                fill="#0b0c0e"
+                                fill="var(--ink-primary)"
                               >
                                 {shortSchemeLabel(entry.name, entry.schemeId)}
                               </text>

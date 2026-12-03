@@ -1,36 +1,36 @@
 :root {
-  /* FairShare palette, dealt by taste-skill (start.mjs deal --page software --trade saas --light):
-     "cool-grey-cobalt". Cool off-white ground, white work areas, one cobalt action colour.
-     The thin tricolour line is the only other colour. One light theme everywhere. */
-  --p-bg: #eef0f3;
-  --p-surface: #e2e5ea;
-  --p-ink: #0b0c0e;
-  --p-muted: #5d6470;
+  /* FairShare palette — Material 3 & Google public web inspired:
+     luminous cool-white canvas, crisp pure-white cards, tonal container (#f0f4f9),
+     and one cobalt action colour (#1f2de6). */
+  --p-bg: #f8f9fa;
+  --p-surface: #e8edf5;
+  --p-ink: #0f1419;
+  --p-muted: #525b66;
   --p-accent: #1f2de6;
   --paper: var(--p-bg);
-  --sheet: #fbfaf7; /* warm off-white: less glare than pure white */
-  --sheet-sunk: #f3f1ec;
+  --sheet: #ffffff;
+  --sheet-sunk: #f0f4f9;
   /* --neel is the action colour (name kept so every component follows the palette) */
   --neel: var(--p-accent);
-  --neel-hover: #1c28c8; /* the fill stepped 14% toward the ink */
-  --neel-edge: #1622a6;
-  --neel-tint: #e8eafd;
-  --neel-tint-strong: #d3d7fb;
+  --neel-hover: #1723b8;
+  --neel-edge: #131c96;
+  --neel-tint: #e8f0fe;
+  --neel-tint-strong: #d2e3fc;
   --saffron: #e8792b;
   --tri-saffron: #f2913d;
   --tri-green: #1f8a3b;
 
   /* Ink */
   --ink-primary: var(--p-ink);
-  --ink-secondary: #3b414b;
+  --ink-secondary: #374151;
   --ink-muted: var(--p-muted);
   --ink-on-primary: #ffffff;
 
   /* Lines */
-  --border-rule: #e2e5ea;
-  --border-card: #d9dde4;
-  --border-strong: #b6bcc7;
-  --border-ink: #0b0c0e;
+  --border-rule: #e4e8ef;
+  --border-card: #d8dee8;
+  --border-strong: #b4becb;
+  --border-ink: #0f1419;
 
   /* Status (AA on white and on their tints) */
   --eligible: #17703a;
@@ -117,25 +117,25 @@
   --container-max: 1200px;
   --prose-max: 68ch;
 
-  /* Geometry — radius follows hierarchy: controls (10px) < cards (16px) < media (24px) */
-  --radius-xs: 6px;
-  --radius-sm: 8px;
-  --radius-btn: 10px;
-  --radius-control: 10px;
-  --radius-md: 16px;
-  --radius-card: 16px;
-  --radius-featured: 20px;
+  /* Geometry — radius follows hierarchy: controls (12px / pill) < cards (20px) < media (24px) */
+  --radius-xs: 8px;
+  --radius-sm: 10px;
+  --radius-btn: 999px;
+  --radius-control: 12px;
+  --radius-md: 20px;
+  --radius-card: 20px;
+  --radius-featured: 24px;
   --radius-media: 24px;
 
-  --elevation-0: none;
-  --elevation-1: 0 2px 8px -2px rgba(11, 12, 14, 0.08), 0 1px 2px rgba(11, 12, 14, 0.04);
-  --elevation-2: 0 24px 48px -24px rgba(11, 12, 14, 0.28), 0 2px 6px rgba(11, 12, 14, 0.06);
+  --elevation-0: 0 1px 2px rgba(15, 23, 42, 0.03);
+  --elevation-1: 0 2px 6px rgba(15, 23, 42, 0.05), 0 8px 20px -4px rgba(15, 23, 42, 0.07);
+  --elevation-2: 0 12px 36px -8px rgba(15, 23, 42, 0.14), 0 2px 8px rgba(15, 23, 42, 0.05);
   --shadow-elevated: var(--elevation-2);
   --shadow-sheet: var(--elevation-0);
   --shadow-hover: var(--elevation-1);
 
-  /* Motion tokens */
-  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* Motion tokens (Material 3 standard easing) */
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
   --ease-enter: cubic-bezier(0.22, 1, 0.36, 1);
   --m-in: 150ms;
   --m-out: 120ms;

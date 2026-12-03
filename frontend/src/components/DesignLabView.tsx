@@ -60,10 +60,11 @@ const SAMPLE_CONDITIONS: EligibilityCondition[] = [
 ];
 
 const SWATCHES = [
-  { name: 'Paper (--paper)', hex: '#F3F5F8', ink: '#16213E', ratio: '14.6:1 with Ink' },
-  { name: 'Sheet (--sheet)', hex: '#FFFFFF', ink: '#16213E', ratio: '15.9:1 with Ink' },
-  { name: 'Neel tint (--neel-tint)', hex: '#E9EDF8', ink: '#22397D', ratio: '9.2:1 with Neel' },
-  { name: 'Neel (--neel)', hex: '#22397D', ink: '#FFFFFF', ratio: '10.8:1 White on Neel' },
+  { name: 'Paper (--paper)', hex: '#F8F9FA', ink: '#0F1419', ratio: '17.4:1 with Ink' },
+  { name: 'Sheet (--sheet)', hex: '#FFFFFF', ink: '#0F1419', ratio: '18.4:1 with Ink' },
+  { name: 'Subtle (--surface-subtle)', hex: '#F0F4F9', ink: '#0F1419', ratio: '16.8:1 with Ink' },
+  { name: 'Neel tint (--neel-tint)', hex: '#E8F0FE', ink: '#1F2DE6', ratio: '7.4:1 with Neel' },
+  { name: 'Neel (--neel)', hex: '#1F2DE6', ink: '#FFFFFF', ratio: '7.9:1 White on Neel' },
   { name: 'Eligible (--eligible)', hex: '#17703A', ink: '#FFFFFF', ratio: '6.1:1 with White' },
   { name: 'Needs information (--needs-info)', hex: '#8A4F00', ink: '#FFFFFF', ratio: '6.6:1 with White' },
   { name: 'Error (--error)', hex: '#B42318', ink: '#FFFFFF', ratio: '6.6:1 with White' },

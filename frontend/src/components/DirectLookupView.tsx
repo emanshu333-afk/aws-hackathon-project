@@ -97,14 +97,30 @@ export function DirectLookupView({
 }: DirectLookupViewProps) {
   const [query, setQuery] = useState(() => {
     try {
+      const urlQ = new URLSearchParams(window.location.search).get('q');
+      if (urlQ !== null) return urlQ;
       return window.sessionStorage.getItem('fairshare_lookup_query') ?? '';
     } catch {
       return '';
     }
   });
   const [debouncedQuery, setDebouncedQuery] = useState(query);
-  const [filter, setFilter] = useState<'all' | 'eligible' | 'needs_info' | 'excluded'>('all');
-  const [category, setCategory] = useState<string>('all');
+  const [filter, setFilter] = useState<'all' | 'eligible' | 'needs_info' | 'excluded'>(() => {
+    try {
+      const s = new URLSearchParams(window.location.search).get('status');
+      if (s === 'eligible' || s === 'needs_info' || s === 'excluded') return s;
+    } catch {
+      // Ignore URL read failures
+    }
+    return 'all';
+  });
+  const [category, setCategory] = useState<string>(() => {
+    try {
+      return new URLSearchParams(window.location.search).get('cat') || 'all';
+    } catch {
+      return 'all';
+    }
+  });
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 20;
 
@@ -119,11 +135,45 @@ export function DirectLookupView({
 
   useEffect(() => {
     try {
+      const savedScroll = window.sessionStorage.getItem('fairshare_lookup_scroll');
+      if (savedScroll) {
+        const y = Number(savedScroll);
+        if (Number.isFinite(y) && y > 0) {
+          window.requestAnimationFrame(() => window.scrollTo({ top: y, behavior: 'auto' }));
+        }
+        window.sessionStorage.removeItem('fairshare_lookup_scroll');
+      }
+    } catch {
+      // Ignore scroll restore failures
+    }
+  }, []);
+
+  useEffect(() => {
+    try {
       window.sessionStorage.setItem('fairshare_lookup_query', query);
+      const params = new URLSearchParams(window.location.search);
+      if (query.trim()) params.set('q', query.trim());
+      else params.delete('q');
+      if (filter !== 'all') params.set('status', filter);
+      else params.delete('status');
+      if (category !== 'all') params.set('cat', category);
+      else params.delete('cat');
+      const nextSearch = params.toString();
+      const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`;
+      window.history.replaceState(null, '', nextUrl);
+    } catch {
+      // Ignore storage or history failures
+    }
+  }, [query, filter, category]);
+
+  const openSchemeWithScroll = (schemeId: string, tab?: EvidenceTab) => {
+    try {
+      window.sessionStorage.setItem('fairshare_lookup_scroll', String(window.scrollY));
     } catch {
       // Ignore storage failures
     }
-  }, [query]);
+    onOpenScheme(schemeId, tab);
+  };
 
   if (!recommendations) {
     return (
@@ -372,7 +422,7 @@ export function DirectLookupView({
                     {item.reason}
                   </p>
                 </div>
-                <button type="button" className="btn btn-secondary" onClick={() => onOpenScheme(item.id, 'apply')}>
+                <button type="button" className="btn btn-secondary" onClick={() => openSchemeWithScroll(item.id, 'apply')}>
                   {pick('Open scheme', 'योजना खोलें', 'ਸਕੀਮ ਖੋਲ੍ਹੋ')}
                 </button>
               </li>
@@ -619,7 +669,7 @@ export function DirectLookupView({
                 <button
                   type="button"
                   className={scheme.eligible ? 'btn btn-primary' : 'btn btn-secondary'}
-                  onClick={() => onOpenScheme(scheme.schemeId, nextAction.tab)}
+                  onClick={() => openSchemeWithScroll(scheme.schemeId, nextAction.tab)}
                 >
                   {groupId === 'public' && !isNeedsInfo
                     ? bankEnrolled && selectedBank

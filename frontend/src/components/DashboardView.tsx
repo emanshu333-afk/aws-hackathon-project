@@ -554,6 +554,40 @@ export function DashboardView({
 
       <div className="dash-layout">
         <div className="dash-main">
+          {/* For returning users with matches, lead immediately with their results & next step */}
+          {!isGuestPublic && matches.length > 0 && (
+            <section className="panel dash-intro" aria-label={t(lang, 'govSchemesHeading')}>
+              <div className="dash-intro-text">
+                <p className="dash-household">
+                  {pick('Results for', 'परिणाम:', 'ਨਤੀਜੇ:')} <strong>{profile.fullName}</strong>
+                  <button type="button" className="btn-quiet-link" onClick={onEditProfile}>
+                    {t(lang, 'editProfileLink')}
+                  </button>
+                </p>
+                <EnterHeadline text={headline} play={playEntrance} />
+                <motion.p
+                  className="dash-lede"
+                  initial={playEntrance ? { opacity: 0, y: 12 } : false}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.52, delay: 0.36, ease: [0.22, 1, 0.36, 1] }}
+                >
+                  {lede}
+                </motion.p>
+              </div>
+              <ProgressTracker
+                lang={lang}
+                play={playEntrance}
+                matchCount={matchCount}
+                docsNeeded={docsNeededCount}
+                onEditProfile={onEditProfile}
+                onOpenDocuments={onOpenDocuments}
+                onOpenFirstScheme={() =>
+                  primaryExplorationScheme && onOpenScheme(primaryExplorationScheme.schemeId, 'apply')
+                }
+              />
+            </section>
+          )}
+
           {/* Mobile-first Starting Discovery Card */}
           <section className="panel discovery-card" aria-labelledby="discovery-heading">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '8px' }}>
@@ -809,41 +843,43 @@ export function DashboardView({
             </section>
           )}
 
-          {/* Plain-language summary */}
-          <section className="panel dash-intro" aria-label={t(lang, 'govSchemesHeading')}>
-            <div className="dash-intro-text">
+          {/* Plain-language summary (shown below discovery when guest or 0 matches) */}
+          {(isGuestPublic || matches.length === 0) && (
+            <section className="panel dash-intro" aria-label={t(lang, 'govSchemesHeading')}>
+              <div className="dash-intro-text">
+                {!isGuestPublic && (
+                  <p className="dash-household">
+                    {pick('Results for', 'परिणाम:', 'ਨਤੀਜੇ:')} <strong>{profile.fullName}</strong>
+                    <button type="button" className="btn-quiet-link" onClick={onEditProfile}>
+                      {t(lang, 'editProfileLink')}
+                    </button>
+                  </p>
+                )}
+                <EnterHeadline text={headline} play={playEntrance} />
+                <motion.p
+                  className="dash-lede"
+                  initial={playEntrance ? { opacity: 0, y: 12 } : false}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.52, delay: 0.36, ease: [0.22, 1, 0.36, 1] }}
+                >
+                  {lede}
+                </motion.p>
+              </div>
               {!isGuestPublic && (
-                <p className="dash-household">
-                  {pick('Results for', 'परिणाम:', 'ਨਤੀਜੇ:')} <strong>{profile.fullName}</strong>
-                  <button type="button" className="btn-quiet-link" onClick={onEditProfile}>
-                    {t(lang, 'editProfileLink')}
-                  </button>
-                </p>
+                <ProgressTracker
+                  lang={lang}
+                  play={playEntrance}
+                  matchCount={matchCount}
+                  docsNeeded={docsNeededCount}
+                  onEditProfile={onEditProfile}
+                  onOpenDocuments={onOpenDocuments}
+                  onOpenFirstScheme={() =>
+                    primaryExplorationScheme && onOpenScheme(primaryExplorationScheme.schemeId, 'apply')
+                  }
+                />
               )}
-              <EnterHeadline text={headline} play={playEntrance} />
-              <motion.p
-                className="dash-lede"
-                initial={playEntrance ? { opacity: 0, y: 12 } : false}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.52, delay: 0.36, ease: [0.22, 1, 0.36, 1] }}
-              >
-                {lede}
-              </motion.p>
-            </div>
-            {!isGuestPublic && (
-              <ProgressTracker
-                lang={lang}
-                play={playEntrance}
-                matchCount={matchCount}
-                docsNeeded={docsNeededCount}
-                onEditProfile={onEditProfile}
-                onOpenDocuments={onOpenDocuments}
-                onOpenFirstScheme={() =>
-                  primaryExplorationScheme && onOpenScheme(primaryExplorationScheme.schemeId, 'apply')
-                }
-              />
-            )}
-          </section>
+            </section>
+          )}
 
           {/* Focus mode: opening an item gives it the whole column and hides the other list */}
           <div className="dash-columns" data-stage-position={focusPosition}>
@@ -1184,25 +1220,6 @@ export function DashboardView({
               ))}
             </ul>
           </section>
-
-          <div className="help-line">
-            <p>
-              <strong>{pick('Have a question?', 'कोई सवाल है?', 'ਕੋਈ ਸਵਾਲ ਹੈ?')}</strong>{' '}
-              {pick(
-                'Saathi answers in English, Hindi or Punjabi and shows the official source with each answer.',
-                'साथी हिन्दी, अंग्रेज़ी या पंजाबी में जवाब देता है और हर जवाब के साथ आधिकारिक स्रोत दिखाता है।',
-                'ਸਾਥੀ ਪੰਜਾਬੀ, ਹਿੰਦੀ ਜਾਂ ਅੰਗਰੇਜ਼ੀ ਵਿੱਚ ਜਵਾਬ ਦਿੰਦਾ ਹੈ ਅਤੇ ਹਰ ਜਵਾਬ ਨਾਲ ਅਧਿਕਾਰਤ ਸਰੋਤ ਦਿਖਾਉਂਦਾ ਹੈ।'
-              )}
-            </p>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => onOpenSaathi(primaryExplorationScheme)}
-            >
-              <MessageCircle size={18} aria-hidden="true" />
-              <span>{t(lang, 'archOpenChatbot')}</span>
-            </button>
-          </div>
         </aside>
       </div>
     </div>
