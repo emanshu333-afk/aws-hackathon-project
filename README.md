@@ -43,4 +43,8 @@ UK entries are browse-only. Document format matching does not establish governme
 
 ## Verification
 
-The backend export passed all 364 tests across 19 files and ESLint before publication. The product frontend is maintained separately. Provider tests use simulated transports unless explicitly labelled live. No credentials, database files or document uploads are included.
+The backend export passed all 374 tests across 20 files and ESLint before publication. The product frontend is maintained separately. Provider tests use simulated transports unless explicitly labelled live. No credentials, database files or document uploads are included.
+
+## Google sign-in
+
+Optional Google sign-in is implemented using google-auth-library 11.3.4. Configure GOOGLE_CLIENT_ID and follow FRONTEND_HANDOFF/GOOGLE_LOGIN.md. Apply migration 0009 before starting. Password login remains available. Live Google consent and frontend integration have not yet been verified.

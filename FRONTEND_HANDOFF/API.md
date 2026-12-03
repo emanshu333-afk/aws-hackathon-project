@@ -176,3 +176,9 @@ Bodies: approve/reject/human-verify `{ "notes"? }`; ingestion `{ "urls"?: ["http
 ## System Lab (Lab — development/demo only, never in production)
 
 `GET /api/v1/lab/scenarios` · `POST /api/v1/lab/scenarios/{id}/run` · `POST /api/v1/lab/run-all` · `POST /api/v1/lab/reset` · `POST /api/v1/lab/session` — plus the static UI at `/lab/`. See `FRONTEND_INTEGRATION.md` § System Lab. The product frontend should **not** depend on these.
+
+## Google sign-in
+
+- `GET /api/v1/auth/google/config`: public `{enabled, clientId}` within the normal response envelope.
+- `POST /api/v1/auth/google`: JSON `{credential}` from Google Identity Services JavaScript callback. Requires an explicitly allowed Origin and `X-Requested-With: tech4society`. Send cookies with credentials include. Returns the existing login `{user, accessToken, expiresIn}` shape and rotating refresh-cookie session. This is not Google's direct form-post redirect endpoint.
+- Missing GOOGLE_CLIENT_ID: 503 GOOGLE_NOT_CONFIGURED. Invalid Google token: 401. Existing email with another identity: 409 ACCOUNT_LINK_REQUIRED; use the original login method. No automatic account linking.

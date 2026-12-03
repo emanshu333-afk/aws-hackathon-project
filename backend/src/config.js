@@ -80,6 +80,7 @@ export function settings(input = process.env) {
       CORS_ORIGINS: origins,
       FIELD_ENCRYPTION_KEY: key32,
       HASH_PEPPER: z.string().min(32),
+      GOOGLE_CLIENT_ID: optionalSecret,
       GROQ_API_KEY: optionalSecret,
       GROQ_MODEL: z.string().regex(/^[a-zA-Z0-9./_-]+$/).optional(),
       AI_ATTEMPT_MS:z.coerce.number().int().min(250).max(60000).default(9000),
@@ -126,7 +127,7 @@ export function settings(input = process.env) {
       // "sandbox" = clearly labelled simulated payments (refused in production); "none" = billing off.
       PAYMENTS_PROVIDER: z.enum(["sandbox", "none"]).default("sandbox"),
       PAYMENT_WEBHOOK_SECRET: optionalSecret,
-      // Development-only System Lab: admin-only fault injection on synthetic fixtures. Never in production.
+      // System Lab / Judge Demo Mode: admin-only fault injection on synthetic fixtures. Never in production.
       DEMO_LAB_ENABLED: flag("false"),
       NOTIFICATION_DAILY_CAP: z.coerce.number().int().min(1).max(100).default(10),
       // Live catalogue synchronisation (authorised data.gov.in OGD API registers).

@@ -13,6 +13,7 @@ model User {
   email String @unique @db.VarChar(254)
   name String @db.VarChar(100)
   passwordHash String
+  googleSubject String? @unique @db.VarChar(255)
   role Role @default(USER)
   isActive Boolean @default(true)
   createdAt DateTime @default(now()) @db.Timestamptz(3)

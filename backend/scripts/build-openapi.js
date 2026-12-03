@@ -7,6 +7,8 @@ const spec = JSON.parse(fs.readFileSync(file, "utf8"));
 const B = "bearer", A = "admin", P = "public";
 // [method, path, auth, tag, summary, example request body?]
 const E = [
+  ["get","/api/v1/auth/google/config",P,"Auth","Google sign-in availability and public OAuth client ID"],
+  ["post","/api/v1/auth/google",P,"Auth","Exchange a Google ID token for a FairShare session; requires allowed Origin and X-Requested-With",{credential:"<google-id-token>"}],
   ["get","/api/v1",P,"Meta","API entry point: name, version, health/readiness/meta links; docs links in development; System Lab link only in demo mode"],
   // Conflict engine, portfolio, family and notifications
   ["get","/api/v1/me/conflicts",B,"Conflicts","Documented pairwise compatibility, enrolment-derived conflicts (confirmed/potential, cited), prerequisites and profile contradictions"],

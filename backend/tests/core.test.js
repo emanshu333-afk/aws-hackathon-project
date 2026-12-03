@@ -94,7 +94,7 @@ describe("HTTP infrastructure (database unavailable stub)", () => {
     // Original foundation contract is preserved, platform endpoints are documented too.
     expect(paths).toEqual(expect.arrayContaining(["/health", "/ready", "/api/v1/health", "/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/logout", "/api/v1/users/me", "/api/v1/users/me/password"]));
     expect(paths).toEqual(expect.arrayContaining(["/api/v1/me/dashboard", "/api/v1/schemes/{id}/freshness", "/api/v1/admin/review-queue"]));
-    expect(paths).toHaveLength(101);
+    expect(paths).toHaveLength(103);
     const mounted=[];
     function collect(stack,base=""){
       for(const layer of stack){

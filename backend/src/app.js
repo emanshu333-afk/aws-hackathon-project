@@ -195,7 +195,7 @@ export function createApp(db, config, overrides = {}) {
       .set("Content-Security-Policy", `sandbox; frame-ancestors 'self' ${config.CORS_ORIGINS.join(" ")}`)
       .send(out.buffer);
   });
-  api.use("/auth", authRoutes(db, config, { originAllowed }));
+  api.use("/auth", authRoutes(db, config, { originAllowed, googleVerifier: overrides.googleVerifier }));
   const auth = authenticated(db, config);
   api.use("/users", userRoutes(db, auth));
   api.use("/schemes", schemeRoutes(services));
