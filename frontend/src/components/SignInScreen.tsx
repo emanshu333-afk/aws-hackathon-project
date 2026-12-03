@@ -542,6 +542,7 @@ export function SignInScreen({
               </button>
               {onAttemptGoogleSignIn && (
                 <GoogleSignInButton
+                  lang={lang}
                   disabled={isSubmitting}
                   configOverride={googleConfigOverride}
                   onCredential={async (credential) => {

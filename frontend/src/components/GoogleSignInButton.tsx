@@ -16,6 +16,7 @@ interface GoogleAccountsId {
       theme?: 'outline' | 'filled_blue' | 'filled_black';
       size?: 'large' | 'medium' | 'small';
       text?: 'signin_with' | 'signup_with' | 'continue_with' | 'signin';
+      shape?: 'rectangular' | 'pill' | 'circle' | 'square';
       width?: number;
     }
   ) => void;
@@ -63,6 +64,7 @@ function loadGoogleIdentityScript(): Promise<void> {
 }
 
 interface GoogleSignInButtonProps {
+  lang?: 'en' | 'hi' | 'pa';
   disabled?: boolean;
   configOverride?: GoogleAuthConfigResponse | null;
   onCredential: (credential: string) => Promise<void> | void;
@@ -70,6 +72,7 @@ interface GoogleSignInButtonProps {
 }
 
 export function GoogleSignInButton({
+  lang = 'en',
   disabled = false,
   configOverride,
   onCredential,
@@ -121,9 +124,10 @@ export function GoogleSignInButton({
           },
         });
         gid.renderButton(containerRef.current, {
-          theme: 'outline',
+          theme: 'filled_black',
           size: 'large',
           text: 'signin_with',
+          shape: 'pill',
           width: 320,
         });
         setReady(true);
@@ -141,22 +145,46 @@ export function GoogleSignInButton({
     return null;
   }
 
+  const orLabel =
+    lang === 'hi'
+      ? 'या Google से जारी रखें'
+      : lang === 'pa'
+        ? 'ਜਾਂ Google ਨਾਲ ਜਾਰੀ ਰੱਖੋ'
+        : 'or continue with Google';
+
   return (
     <div
       style={{
-        marginTop: '0.9rem',
-        paddingTop: '0.9rem',
-        borderTop: '1px solid rgba(255, 255, 255, 0.14)',
+        marginTop: '1rem',
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
-        gap: '0.5rem',
+        gap: '0.75rem',
         opacity: disabled ? 0.6 : 1,
         pointerEvents: disabled ? 'none' : 'auto',
       }}
       data-google-signin-ready={ready ? 'true' : 'false'}
     >
-      <div ref={containerRef} aria-label="Sign in with Google" />
+      <div
+        style={{
+          width: '100%',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '0.75rem',
+          color: 'rgba(255, 255, 255, 0.68)',
+          fontSize: '0.82rem',
+          fontWeight: 500,
+        }}
+      >
+        <span style={{ flex: 1, height: '1px', background: 'rgba(255, 255, 255, 0.16)' }} aria-hidden="true" />
+        <span>{orLabel}</span>
+        <span style={{ flex: 1, height: '1px', background: 'rgba(255, 255, 255, 0.16)' }} aria-hidden="true" />
+      </div>
+      <div
+        ref={containerRef}
+        aria-label="Sign in with Google"
+        style={{ display: 'flex', justifyContent: 'center', width: '100%' }}
+      />
     </div>
   );
 }
