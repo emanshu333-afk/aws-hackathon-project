@@ -678,10 +678,18 @@ export function DocumentPathView({
                             {provenanceLabel(lang, doc.provenance)}
                           </div>
                         </div>
-                        <span className={validity?.status === 'EXPIRING_SOON' ? 'badge badge-neutral' : 'badge badge-sage'}>
+                        <span
+                          className={
+                            doc.provenance === 'extracted_confirmed' || doc.provenance === 'officially_verified'
+                              ? 'doc-state-badge doc-state-badge--confirmed'
+                              : 'doc-state-badge doc-state-badge--declared'
+                          }
+                        >
                           {validity?.status && validity.status !== 'VALID'
                             ? `${validity.status}${validity.daysRemaining !== null ? ` (${validity.daysRemaining}d)` : ''}`
-                            : 'Declared available'}
+                            : doc.provenance === 'extracted_confirmed' || doc.provenance === 'officially_verified'
+                              ? 'Confirmed in FairShare'
+                              : 'You said you have it'}
                         </span>
                       </div>
                       <div style={{ display: 'flex', gap: '8px', marginTop: '12px', flexWrap: 'wrap' }}>

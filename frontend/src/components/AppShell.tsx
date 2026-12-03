@@ -63,6 +63,7 @@ interface AppShellProps {
   onReplayTour: (triggerEl: HTMLElement | null) => void;
   onOpenCommandPalette: () => void;
   onOpenSaathi: () => void;
+  saathiOpen?: boolean;
   onSignOut: () => void;
   children: ReactNode;
 }
@@ -103,7 +104,7 @@ const NAV: NavItem[] = [
   {
     id: 'documents',
     label: { en: 'My documents', hi: 'मेरे दस्तावेज़', pa: 'ਮੇਰੇ ਦਸਤਾਵੇਜ਼' },
-    short: { en: 'Papers', hi: 'काग़ज़', pa: 'ਕਾਗ਼ਜ਼' },
+    short: { en: 'Documents', hi: 'दस्तावेज़', pa: 'ਦਸਤਾਵੇਜ਼' },
     icon: <FileCheck2 size={20} aria-hidden="true" />,
     group: 'main',
     tourAnchor: 'documents',
@@ -161,6 +162,7 @@ export function AppShell({
   onReplayTour,
   onOpenCommandPalette,
   onOpenSaathi,
+  saathiOpen = false,
   onSignOut,
   children,
 }: AppShellProps) {
@@ -222,7 +224,7 @@ export function AppShell({
   const moreIsCurrent = !BOTTOM.includes(activeRoute) && NAV.some((n) => n.id === activeRoute);
 
   return (
-    <div className="app-shell">
+    <div className={saathiOpen ? 'app-shell app-shell--saathi-open' : 'app-shell'}>
       <a href="#main-content" className="skip-link">
         {t(lang, 'skipToContent')}
       </a>

@@ -19,6 +19,13 @@ export function DocumentUploadPanel({ uploadMaxMb, preferredDocType, onRefreshBa
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [rejectedByDoc, setRejectedByDoc] = useState<Record<string, string>>({});
+  const [localPreview, setLocalPreview] = useState<{ name: string; type: string; url: string } | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (localPreview?.url) URL.revokeObjectURL(localPreview.url);
+    };
+  }, [localPreview]);
 
   useEffect(() => {
     let active = true;
@@ -39,6 +46,8 @@ export function DocumentUploadPanel({ uploadMaxMb, preferredDocType, onRefreshBa
       setError(`Choose a file no larger than ${uploadMaxMb} MB.`);
       return;
     }
+    const objUrl = typeof URL.createObjectURL === 'function' ? URL.createObjectURL(selectedFile) : '';
+    setLocalPreview({ name: selectedFile.name, type: selectedFile.type, url: objUrl });
     setActiveDocType(docId);
     setBusy(true);
     try {
@@ -202,7 +211,7 @@ export function DocumentUploadPanel({ uploadMaxMb, preferredDocType, onRefreshBa
                         </div>
                       ) : up ? (
                         <div style={{ fontSize: '0.8rem', color: 'var(--ink-muted)', marginTop: '2px' }}>
-                          {up.expiresOn ? `Expiry: ${up.expiresOn.slice(0, 10)}` : 'Expiry unknown'}
+                          {up.expiresOn ? `Expiry: ${up.expiresOn.slice(0, 10)}` : 'Expiry unknown'} · Original file unavailable — upload again to enable preview.
                         </div>
                       ) : isHeld ? (
                         <div style={{ fontSize: '0.8rem', color: 'var(--ink-muted)', marginTop: '2px' }}>
@@ -213,9 +222,9 @@ export function DocumentUploadPanel({ uploadMaxMb, preferredDocType, onRefreshBa
                     <td style={{ padding: '12px 14px', verticalAlign: 'middle' }}>
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
                         {isPendingRow ? (
-                          <span className="badge badge-neutral">
+                          <span className="doc-state-badge doc-state-badge--uploaded">
                             <Clock size={13} aria-hidden="true" />
-                            <span>Submitted — review below</span>
+                            <span>File uploaded for review (Submitted)</span>
                           </span>
                         ) : isRejectedRow ? (
                           <span className="badge badge-danger">
@@ -223,9 +232,9 @@ export function DocumentUploadPanel({ uploadMaxMb, preferredDocType, onRefreshBa
                             <span>Rejected</span>
                           </span>
                         ) : up && !up.expired ? (
-                          <span className="badge badge-sage">
+                          <span className="doc-state-badge doc-state-badge--confirmed">
                             <CheckCircle2 size={13} aria-hidden="true" />
-                            <span>Verified</span>
+                            <span>Confirmed in FairShare (Verified)</span>
                           </span>
                         ) : up && up.expired ? (
                           <span className="badge badge-danger">
@@ -233,9 +242,9 @@ export function DocumentUploadPanel({ uploadMaxMb, preferredDocType, onRefreshBa
                             <span>Expired</span>
                           </span>
                         ) : isHeld ? (
-                          <span className="badge badge-neutral">
+                          <span className="doc-state-badge doc-state-badge--declared">
                             <Clock size={13} aria-hidden="true" />
-                            <span>Self-declared</span>
+                            <span>You said you have it</span>
                           </span>
                         ) : (
                           <span style={{ fontSize: '0.82rem', color: 'var(--ink-muted)' }}>Not uploaded</span>

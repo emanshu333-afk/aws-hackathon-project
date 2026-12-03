@@ -27,6 +27,7 @@ import type {
   ApplicationRecord,
   BackendUser,
   BillingStatusResponse,
+  CatalogEntry,
   DashboardResponse,
   DocumentChecklistResponse,
   DocumentValidityItem,
@@ -36,6 +37,7 @@ import type {
   ProfileQuestionItem,
   SchemesListResponse,
 } from './types/backend';
+import type { HelpNeedId } from './utils/discovery';
 import type {
   AuthSession,
   CitizenProfile,
@@ -171,7 +173,22 @@ export function App() {
   const [mode, setMode] = useState<DataMode>(readDefaultMode);
 
   const [loc, setLoc] = useState<HashLocationState>(() => parseLocation());
-  const [publicGuestBrowsing, setPublicGuestBrowsing] = useState(false);
+  const [publicGuestBrowsing, setPublicGuestBrowsing] = useState(true);
+  const [selectedCountry, setSelectedCountry] = useState<string>('IN');
+  const [unsupportedCountry, setUnsupportedCountry] = useState<string | null>(() => {
+    try {
+      const hash = window.location.hash.replace(/^#/, '');
+      const c = new URLSearchParams(hash).get('country');
+      return c && c.toUpperCase() !== 'IN' ? c : null;
+    } catch {
+      return null;
+    }
+  });
+  const [selectedState, setSelectedState] = useState<string>('');
+  const [selectedBank, setSelectedBank] = useState<string>('');
+  const [selectedNeed, setSelectedNeed] = useState<HelpNeedId>('all');
+  const [catalogItems, setCatalogItems] = useState<CatalogEntry[]>([]);
+  const [saathiPendingPrompt, setSaathiPendingPrompt] = useState<{ id: string; text: string } | null>(null);
 
   const [session, setSession] = useState<AuthSession>(() =>
     readDefaultMode() === 'demo'
@@ -441,6 +458,13 @@ export function App() {
         if (!cancelled) {
           setSchemesList(s);
           setBackendReachable(true);
+          // Load optional unverified catalog items after primary matches/schemes settle.
+          void fairshareApi.catalog
+            .list({ page: 1, pageSize: 20 })
+            .then((cat) => {
+              if (!cancelled) setCatalogItems(cat.items ?? []);
+            })
+            .catch(() => {});
         }
         return s;
       }),
@@ -944,8 +968,23 @@ export function App() {
     }
     setBackendUser(null);
     setBackendDashboard(null);
+    setBackendProfileFacts({});
+    setBackendClarifications([]);
+    setBackendDocValidity([]);
+    setNextQuestions([]);
+    setBackendChecklist(null);
+    setBackendApplications([]);
+    setNewlyEligiblePopupItems([]);
+    setAnonRecommendations(null);
     setBillingStatus(null);
     setUnreadNotifications(0);
+    setSelectedBank('');
+    setSelectedNeed('all');
+    try {
+      window.sessionStorage.removeItem('fairshare_lookup_query');
+    } catch {
+      // ignore storage errors
+    }
     setPublicGuestBrowsing(false);
     setSession({
       authenticated: false,
@@ -1179,6 +1218,7 @@ export function App() {
           setSaathiFocusedScheme(openScheme ?? recommendations?.matches[0] ?? null);
           setSaathiOpen(true);
         }}
+        saathiOpen={saathiOpen}
         onSignOut={() => void handleSignOut()}
       >
         <motion.div
@@ -1502,11 +1542,26 @@ export function App() {
               apiError={apiError}
               recommendations={recommendations}
               backendSchemes={schemesList?.items ?? []}
+              catalogItems={catalogItems}
+              worthCheckingNow={backendDashboard?.worthCheckingNow ?? schemesList?.worthCheckingNow ?? []}
+              meta={backendMeta}
+              selectedState={selectedState}
+              onChangeState={setSelectedState}
+              selectedBank={selectedBank}
+              onChangeBank={setSelectedBank}
+              selectedNeed={selectedNeed}
+              onChangeNeed={setSelectedNeed}
               needsInfoSchemeIds={needsInfoSchemeIds}
               eligibleToConfirmIds={eligibleToConfirmIds}
               likedSchemeIds={activeLikedIds}
               onToggleLikeScheme={(id) => void handleToggleLikeScheme(id)}
               onStartAnonymousCheck={handleStartSomeoneElse}
+              onAskSaathiText={(question, scheme) => {
+                setSaathiFocusedScheme(scheme ?? null);
+                setSaathiMemberId('');
+                setSaathiPendingPrompt({ id: `ask-${Date.now()}`, text: question });
+                setSaathiOpen(true);
+              }}
               onRetryApi={() => void fairshareApi.schemes.list().then((s) => { setSchemesList(s); setBackendReachable(true); setApiError(null); }).catch((e) => setApiError(describeApiError(e).text))}
               onSwitchToDemo={() => {
                 setMode('demo');
@@ -1604,6 +1659,33 @@ export function App() {
               hostelPromptDismissed={activeHostelDismissed}
               activePortalStep={portalTransition?.step ?? null}
               onStartTubeTransition={startTubeTransition}
+              meta={backendMeta}
+              selectedCountry={selectedCountry}
+              onChangeCountry={setSelectedCountry}
+              unsupportedCountry={unsupportedCountry}
+              onCheckUnsupportedCountry={setUnsupportedCountry}
+              selectedState={selectedState}
+              onChangeState={setSelectedState}
+              selectedBank={selectedBank}
+              onChangeBank={setSelectedBank}
+              selectedNeed={selectedNeed}
+              onSelectNeed={(need) => {
+                setSelectedNeed(need);
+                navigate({
+                  screen: 'app',
+                  route: 'lookup',
+                  schemeId: null,
+                  tab: 'why',
+                  docId: null,
+                });
+              }}
+              worthCheckingNow={backendDashboard?.worthCheckingNow ?? schemesList?.worthCheckingNow ?? []}
+              onAskSaathiText={(question, scheme) => {
+                setSaathiFocusedScheme(scheme ?? null);
+                setSaathiMemberId('');
+                setSaathiPendingPrompt({ id: `ask-${Date.now()}`, text: question });
+                setSaathiOpen(true);
+              }}
               onRetryApi={() =>
                 mode === 'api' && session.authenticated && !session.isDemoSession
                   ? void loadBackendSessionData()
@@ -1737,6 +1819,8 @@ export function App() {
         recommendations={recommendations}
         focusedScheme={saathiFocusedScheme}
         initialMemberId={saathiMemberId}
+        pendingPrompt={saathiPendingPrompt}
+        onPendingPromptConsumed={() => setSaathiPendingPrompt(null)}
         onOpenProfile={() => {
           setSaathiOpen(false);
           navigate({ screen: 'app', route: 'profile', schemeId: null, tab: 'why', docId: null });

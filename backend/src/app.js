@@ -34,6 +34,7 @@ import { buildPortfolioCompareService } from "./services/portfolio-compare.js";
 import { makeIngestion } from "./services/ingestion.js";
 import { makeReceiptService } from "./services/receipts.js";
 import { FIELDS, STATES } from "./engine/fields.js";
+import { COVERED_COUNTRIES, INSTITUTIONS } from "./data/locations-and-institutions.js";
 import { makeEconomicsService } from "./services/economics.js";
 import { makeNotificationService } from "./services/notifications.js";
 import { makeFamilyService } from "./services/family.js";
@@ -167,6 +168,8 @@ export function createApp(db, config, overrides = {}) {
       },
       billing: { provider: config.PAYMENTS_PROVIDER, sandbox: services.billing.sandboxAllowed(), currency: "INR" },
       uploadMaxMb: config.UPLOAD_MAX_MB,
+      countries: COVERED_COUNTRIES,
+      institutions: INSTITUTIONS,
       states: STATES,
       fields: Object.fromEntries(Object.entries(FIELDS).map(([k, d]) => [k, { type: d.type, label: d.label, question: d.question, values: d.values, correctable: Boolean(d.correctable) }])),
     }),

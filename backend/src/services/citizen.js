@@ -6,6 +6,7 @@ import { FIELDS,profileClarifications } from "../engine/fields.js";
 import { DOCUMENT_TYPES } from "../data/documents.js";
 import { enrolmentsOf } from "../engine/conflicts.js";
 import { effectiveProfile } from "./family.js";
+import { isBankEnrolledScheme, worthCheckingEntry } from "../data/locations-and-institutions.js";
 
 const aad = (userId) => `profile:${userId}`;
 
@@ -213,6 +214,7 @@ export function makeCitizenService(db, vault, store, { family = null, notificati
       lastVerifiedAt: scheme.lastVerifiedAt, sourceUrl: scheme.sourceUrl, sourceStatus: scheme.sourceStatus ?? "UNCHECKED",
       benefits: scheme.version.benefits.slice(0, 2).map((b) => b.text),
       level: scheme.level, state: scheme.state,
+      bankEnrolled: isBankEnrolledScheme(scheme),
       category: classify(scheme, result),
       ruleCompleteness: result.assurance.completeness, knownGaps: result.assurance.knownGaps, humanVerified: result.assurance.humanVerified,
       ...(relevance ? { relevance } : {}),
@@ -245,6 +247,7 @@ export function makeCitizenService(db, vault, store, { family = null, notificati
       applications: applications.map((a) => ({ ...a, schemeName: byId[a.schemeId]?.scheme.name ?? a.schemeId })),
       topActions: barriers.actionPlan.slice(0, 3).map((b) => ({ priority: b.priority, label: b.label, sharedAcross: b.sharedAcross, wouldBecomeEligible: b.hypothetical.wouldBecomeEligible })),
       nextQuestions: barriers.questionsToAnswer.slice(0, 3),
+      worthCheckingNow: schemes.map(worthCheckingEntry).filter(Boolean),
       disclaimer: "Eligibility is computed from official rules by a deterministic engine. It is not a guarantee of approval; the implementing office decides after verification.",
     };
   }

@@ -77,6 +77,8 @@ interface SaathiDrawerProps {
   recommendations: RecommendationsResponse | null;
   focusedScheme?: SchemeRecommendation | null;
   initialMemberId?: string;
+  pendingPrompt?: { id: string; text: string } | null;
+  onPendingPromptConsumed?: () => void;
   onOpenProfile?: () => void;
   onOpenPricing?: () => void;
   onBillingUpdated?: (billing: BillingStatusResponse) => void;
@@ -520,6 +522,8 @@ export function SaathiDrawer({
   recommendations,
   focusedScheme,
   initialMemberId = '',
+  pendingPrompt = null,
+  onPendingPromptConsumed,
   onOpenProfile,
   onOpenPricing,
   onBillingUpdated,
@@ -628,27 +632,46 @@ export function SaathiDrawer({
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onClose, upgradePopupOpen]);
 
-  const starterPrompts = prompts[lang].map(label => ({ label, query: label }));
+  const contextualPrompts: Array<{ label: string; query: string }> = [
+    {
+      label: lang === 'hi' ? 'मैं पात्र कैसे हूँ?' : lang === 'pa' ? 'ਮੈਂ ਯੋਗ ਕਿਵੇਂ ਹਾਂ?' : 'Why did I match?',
+      query: focusedScheme
+        ? `${lang === 'hi' ? 'मैं पात्र कैसे हूँ?' : lang === 'pa' ? 'ਮੈਂ ਯੋਗ ਕਿਵੇਂ ਹਾਂ?' : 'Why did I match?'} (${getText(focusedScheme.title, lang)})`
+        : lang === 'hi' ? 'मैं पात्र कैसे हूँ?' : lang === 'pa' ? 'ਮੈਂ ਯੋਗ ਕਿਵੇਂ ਹਾਂ?' : 'Why did I match?',
+    },
+    {
+      label: lang === 'hi' ? 'मुझमें क्या कमी है?' : lang === 'pa' ? 'ਮੇਰੇ ਵਿੱਚ ਕੀ ਕਮੀ ਹੈ?' : 'What am I missing?',
+      query: focusedScheme
+        ? `${lang === 'hi' ? 'मुझमें क्या कमी है?' : lang === 'pa' ? 'ਮੇਰੇ ਵਿੱਚ ਕੀ ਕਮੀ ਹੈ?' : 'What am I missing?'} (${getText(focusedScheme.title, lang)})`
+        : lang === 'hi' ? 'मुझमें क्या कमी है?' : lang === 'pa' ? 'ਮੇਰੇ ਵਿੱਚ ਕੀ ਕਮੀ है?' : 'What am I missing?',
+    },
+    {
+      label: lang === 'hi' ? 'मैं आवेदन कहाँ करूँ?' : lang === 'pa' ? 'ਮੈਂ ਅਰਜ਼ੀ ਕਿੱਥੇ ਦੇਵਾਂ?' : 'Where do I apply?',
+      query: focusedScheme
+        ? `${lang === 'hi' ? 'मैं आवेदन कहाँ करूँ?' : lang === 'pa' ? 'ਮੈਂ ਅਰਜ਼ੀ ਕਿੱਥੇ ਦੇਵਾਂ?' : 'Where do I apply?'} (${getText(focusedScheme.title, lang)})`
+        : lang === 'hi' ? 'मैं आवेदन कहाँ करूँ?' : lang === 'pa' ? 'ਮੈਂ ਅਰਜ਼ੀ ਕਿੱਥੇ ਦੇਵਾਂ?' : 'Where do I apply?',
+    },
+  ];
+  const seenLabels = new Set(contextualPrompts.map((p) => p.label.toLowerCase()));
+  const starterPrompts = [
+    ...contextualPrompts,
+    ...prompts[lang].filter((label) => !seenLabels.has(label.toLowerCase())).map((label) => ({ label, query: label })),
+  ];
   if (!isLiveCitizen && lang === 'en') starterPrompts.push({ label: 'Test unknown detail (hostel mess fee)', query: 'What is the exact hostel mess fee reimbursement?' });
+
+  const lastConsumedPromptId = useRef<string | null>(null);
+  useEffect(() => {
+    if (!open || !pendingPrompt || lastConsumedPromptId.current === pendingPrompt.id) return;
+    lastConsumedPromptId.current = pendingPrompt.id;
+    onPendingPromptConsumed?.();
+    void handleAsk(pendingPrompt.text);
+  });
 
   const handleAsk = async (queryText: string, retryFrom?: SaathiRetryPayload) => {
     const trimmed = (retryFrom?.message ?? queryText).trim();
     if (!trimmed || submitting.current) return;
 
     if (!isLiveCitizen) {
-      if (mode === 'api') {
-        const userMsg: SaathiMessage = { id: `u-${Date.now()}`, role: 'citizen', text: trimmed };
-        const botMsg: SaathiMessage = {
-          id: `s-${Date.now() + 1}`,
-          role: 'saathi',
-          text: 'Sign in with your citizen account to ask Saathi Assistant backed by live official rules and evidence.',
-          silenceNotice: 'Authentication required for /me/assistant/chat.',
-          isError: true,
-        };
-        setMessages((prev) => [...prev, userMsg, botMsg]);
-        setInput('');
-        return;
-      }
       const userMsg: SaathiMessage = {
         id: `u-${Date.now()}`,
         role: 'citizen',
@@ -1148,7 +1171,9 @@ export function SaathiDrawer({
 
                   {/* Starter quick prompts */}
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
-                    {starterPrompts.map((p, i) => (
+                    {starterPrompts
+                      .filter((p) => !messages.some((m) => m.followUp && m.followUp === p.label))
+                      .map((p, i) => (
                       <button
                         key={i}
                         type="button"

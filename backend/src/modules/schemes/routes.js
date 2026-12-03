@@ -8,6 +8,7 @@ import { NEEDS_INFO } from "../../engine/eligibility.js";
 import { DOCUMENTS } from "../../data/documents.js";
 import { limiter } from "../citizen/routes.js";
 import { applicationRoute, APPLICATION_LINKS } from "../../data/application-links.js";
+import { isBankEnrolledScheme, worthCheckingEntry } from "../../data/locations-and-institutions.js";
 
 const schemeId = z.string().regex(/^[a-z0-9_]{2,60}$/);
 
@@ -18,6 +19,8 @@ export function publicScheme(s) {
     categories: s.categories, sourceUrl: s.sourceUrl,
     // Only an audited, working official link is offered as the application URL.
     applicationUrl: APPLICATION_LINKS[s.id] ? application.url : s.applicationUrl, application, status: s.status, deadline: s.deadline,
+    bankEnrolled: isBankEnrolledScheme(s),
+    worthCheckingReason: worthCheckingEntry(s)?.reason ?? null,
     verification: {
       reviewStatus: "APPROVED", humanVerified: s.version.humanVerified, humanVerifiedAt: s.version.humanVerifiedAt, completeness:s.version.assurance?.completeness ?? "UNKNOWN", knownGaps:s.version.assurance?.knownGaps ?? [], verificationMethod:s.version.assurance?.verificationMethod ?? "UNSPECIFIED", ruleVersion: s.version.version, origin: s.version.origin, reviewedAt: s.version.reviewedAt,
       lastVerifiedAt: s.lastVerifiedAt, sourceStatus: s.sourceStatus ?? "UNCHECKED", sourceCheckedAt: s.sourceCheckedAt, sourceChangedAt: s.sourceChangedAt,
@@ -47,7 +50,12 @@ export function schemeRoutes({ store, sources, dataGov, config }) {
       const t = q.data.search.toLowerCase();
       list = list.filter((s) => `${s.name} ${s.description} ${s.ministry}`.toLowerCase().includes(t));
     }
-    ok(res, { items: list.map(publicScheme), total: list.length, categories: [...new Set((await store.activeSchemes()).flatMap((s) => s.categories))].sort() });
+    ok(res, {
+      items: list.map(publicScheme),
+      total: list.length,
+      categories: [...new Set((await store.activeSchemes()).flatMap((s) => s.categories))].sort(),
+      worthCheckingNow: list.map(worthCheckingEntry).filter(Boolean),
+    });
   });
 
   r.get("/:id", async (req, res) => {

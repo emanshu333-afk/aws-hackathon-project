@@ -630,6 +630,9 @@ export function EvidenceSheet({
               Save status
             </button>
             {appSaveNotice && <span style={{ fontSize: '0.84rem', color: 'var(--eligible)' }}>{appSaveNotice}</span>}
+            <span style={{ flexBasis: '100%', fontSize: '0.78rem', color: 'var(--ink-muted)' }}>
+              Personal tracking only — saving a status does not submit an application to the government. FairShare helps you prepare; the implementing authority makes the final approval decision.
+            </span>
           </div>
         )}
       </header>
